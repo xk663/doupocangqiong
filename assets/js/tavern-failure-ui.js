@@ -11,7 +11,7 @@
  const phases={prepare:'组装请求',response:'接收模型响应',process:'处理回复',save:'保存回复'};
  return function create({getStorage=()=>null,getDocument=()=>null,getSecrets=()=>[]}={}){
   let rows=null,durable=true;
-  function sanitize(value){let text=String(value??''),secrets=[];try{const values=getSecrets();if(Array.isArray(values))secrets=values.filter(v=>typeof v==='string'&&v.length);}catch{}for(const secret of secrets.sort((a,b)=>b.length-a.length))text=text.split(secret).join('[密钥已隐藏]');return text;}
+  function sanitize(value){let text=String(value??''),secrets=[];try{const values=getSecrets();if(Array.isArray(values))secrets=values.filter(v=>typeof v==='string'&&v.length);}catch{}for(const secret of secrets.sort((a,b)=>b.length-a.length))text=text.split(secret).join('[密钥已隐藏]');return text.replace(/https?:\/\/[^\s<>"']+/gi,core.cleanAddress);}
   function load(){
    if(rows)return;rows=[];
    try{const raw=getStorage()?.getItem(key);if(!raw||raw.length>2200000)return;const data=core.parseJSON(raw);

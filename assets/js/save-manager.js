@@ -3,9 +3,172 @@
  const esc=core.escapeHtml,arg=core.handlerArg;let busy=false,ui={search:'',tab:'all',sort:'recent'};
  const text=(s,n)=>typeof s==='string'?s.trim().slice(0,n):'';
  const field=(id,key)=>'save-'+key+'-'+encodeURIComponent(id);
+ // v3 stores only the differing tail of each rewind history. Message IDs alone
+ // are insufficient because editing or regenerating can change a message in place.
+ const backupLimit = 32 * 1024 * 1024;
+ const expandedPrefixLimit = 128 * 1024 * 1024;
+ function checkBytes(size) {
+   if (size > backupLimit) throw Error('完整备份超过 32 MiB 限制');
+ }
+ function parseBackup(raw) {
+   checkBytes(new Blob([raw]).size);
+   let depth=0,quoted=false;
+   for(let i=0;i<raw.length;i++){
+     const c=raw[i];
+     if(quoted){if(c==='\\\\')i++;else if(c==='"')quoted=false;}
+     else if(c==='"')quoted=true;
+     else if(c==='{'||c==='['){if(++depth>128)throw Error('存档嵌套超过 128 层');}
+     else if(c==='}'||c===']')depth--;
+   }
+   return core.parseJSON(raw, backupLimit);
+ }
+ function pack(save) {
+   if (save.version !== 2 || !Array.isArray(save.snapshots) || save.snapshots.length > 20) return save;
+   const chats = new Map((save.tavern?.chats || []).map(chat => [chat.id, chat.messages]));
+   const prefixes = [];
+   const snapshots = save.snapshots.map(point => {
+     const history = chats.get(point?.chatId);
+     let count = 0;
+     if (Array.isArray(history) && Array.isArray(point?.messages)) {
+       const end = Math.min(history.length, point.messages.length);
+       while (count < end && JSON.stringify(history[count]) === JSON.stringify(point.messages[count])) count++;
+     }
+     prefixes.push(count);
+     return count ? {...point, messages:point.messages.slice(count)} : point;
+   });
+   if (!prefixes.some(Boolean)) return save;
+   const packed = {...save, version:3, rewindPrefixes:prefixes, snapshots};
+   checkPrefixes(packed);
+   return packed;
+ }
+ function checkPrefixes(save) {
+   if (save.version !== 3) return;
+   const points = save.snapshots, counts = save.rewindPrefixes;
+   if (!Array.isArray(points) || !Array.isArray(counts) || points.length !== counts.length || points.length > 20)
+     throw Error('回溯索引格式无效');
+   const chats = new Map((save.tavern?.chats || []).map(chat => [chat.id, chat.messages]));
+   const sizes = new Map();
+   let expandedBytes = 0;
+   counts.forEach((count, index) => {
+     if (count === 0) return;
+     const point = points[index], history = chats.get(point?.chatId);
+     if (!Number.isSafeInteger(count) || count < 0 || !Array.isArray(history) || count > history.length || !Array.isArray(point.messages))
+       throw Error('回溯点引用了无效的聊天记录');
+     // Cache cumulative byte lengths so each referenced message is measured once.
+     const prefix = sizes.get(history) || [0];
+     while (prefix.length <= count) {
+       const last = prefix.length - 1;
+       prefix.push(prefix[last] + new Blob([JSON.stringify(history[last])]).size + 1);
+     }
+     sizes.set(history, prefix);
+     expandedBytes += prefix[count];
+     if (expandedBytes > expandedPrefixLimit) throw Error('回溯记录展开超过 128 MiB 限制');
+   });
+ }
+ function restorePoints(save) {
+   if (save.version !== 3) return core.clone(Array.isArray(save.snapshots) ? save.snapshots : []);
+   checkPrefixes(save);
+   const chats = new Map((save.tavern?.chats || []).map(chat => [chat.id, chat.messages]));
+   return save.snapshots.map((point, index) => {
+     const count = save.rewindPrefixes[index];
+     if (!count) return core.clone(point);
+     return core.clone({...point, messages:chats.get(point.chatId).slice(0, count).concat(point.messages)});
+   });
+ }
+ function serialize(save) {
+   const packed = pack(core.redact(save));
+   checkPrefixes(packed);
+   if (usable(packed.previous)) {
+     packed.previous = pack(packed.previous);
+     checkPrefixes(packed.previous);
+   }
+   const json = JSON.stringify(packed);
+   checkBytes(new Blob([json]).size);
+   return json;
+ }
+ const object = v => !!v && typeof v === 'object' && !Array.isArray(v);
+ function validateShape(save) {
+   function fail(path) { throw Error('存档字段格式无效：'+path); }
+   function record(v,path){ if(v!=null && !object(v)) fail(path); }
+   function rows(v,path,valid,max=100000){ if(v!=null && (!Array.isArray(v)||v.length>max||v.some(x=>!valid(x)))) fail(path); }
+   function player(p) {
+     if(!object(p))fail('player');
+     for(const key of ['equipment','baseStats','performanceStats','bodySecrets','sexOrgan','sexMindset','beautyChronicle','sceneAgenda','storyQuests','summaryLedger'])record(p[key],'player.'+key);
+     for(const key of ['inventory','skills','relationships','history','sensitiveZones'])rows(p[key],'player.'+key,object);
+     for(const key of ['talents','freeTalents','douqiAttributes'])rows(p[key],'player.'+key,x=>typeof x==='string');
+     for(const key of ['active','completed','failed','pending'])rows(p.storyQuests?.[key],'storyQuests.'+key,object);
+     record(p.flameCase,'flameCase');
+     rows(p.flameCase?.seen,'flameCase.seen',i=>Number.isInteger(i)&&i>=0&&i<=2,3);
+     rows(p.breathPractice,'breathPractice',r=>object(r)&&typeof r.method==='string'&&typeof r.observation==='string',12);
+     record(p.beautyChronicle?.records,'beautyChronicle.records');
+     for(const r of Object.values(p.beautyChronicle?.records||{})){
+       if(!object(r))fail('beautyChronicle.records');
+       rows(r.events,'beautyChronicle.events',object);record(r.locks,'beautyChronicle.locks');
+     }
+     rows(p.beautyChronicle?.pending,'beautyChronicle.pending',object);
+     for(const item of Object.values(p.equipment||{}))record(item,'equipment');
+     for(const item of Object.values(p.bodySecrets||{}))record(item,'bodySecrets');
+     for(const key of ['surfaceKinks','deepKinks'])rows(p.sexMindset?.[key],key,x=>typeof x==='string');
+   }
+   player(save.player);
+   for(const k of ['settings','gameTime','worldState','economy','studioState','questSystem','tavern'])record(save[k],k);
+   record(save.settings?.beautyApi,'settings.beautyApi');
+   record(save.settings?.sceneDialogue,'settings.sceneDialogue');
+   for(const key of ['quests','completed','failed'])rows(save.questSystem?.[key],'questSystem.'+key,object);
+   rows(save.settings?.apis,'settings.apis',x=>object(x)&&typeof x.id==='string'&&typeof x.url==='string',1000);
+   rows(save.settings?.regexScripts,'regexScripts',r=>object(r)&&typeof r.id==='string'&&typeof r.findRegex==='string',256);
+   rows(save.snapshots,'snapshots',p=>object(p)&&typeof p.id==='string'&&Array.isArray(p.messages),20);
+   for(const p of save.snapshots||[]){player(p.player);if(typeof p.chatId!=='string')fail('snapshot.chatId');rows(p.messages,'snapshot.messages',validMessage);}
+   function validMessage(m){
+     if(!object(m)||!['user','assistant','system'].includes(m.role)||typeof m.content!=='string')return false;
+     if(m.turnBefore?.player)player(m.turnBefore.player);
+     return true;
+   }
+   const t=save.tavern;if(!t)return;
+   for(const key of ['chats','presets','lorebooks']){
+     const list=t[key];if(!Array.isArray(list)||new Set(list.map(x=>x?.id)).size!==list.length)fail('tavern.'+key);
+   }
+   if(t.activeChatId && !t.chats.some(c=>c.id===t.activeChatId))fail('activeChatId');
+   for(const c of t.chats){rows(c.messages,'chat.messages',validMessage);record(c.variables,'chat.variables');}
+   for(const b of t.lorebooks)rows(b.entries,'lorebook.entries',e=>object(e)&&
+     [e.keys,e.secondaryKeys].every(v=>v==null||Array.isArray(v)&&v.every(k=>typeof k==='string'))&&
+     (e.content==null||typeof e.content==='string'));
+   for(const p of t.presets){
+     record(p.settings,'preset.settings');rows(p.prompts,'preset.prompts',object);
+     rows(p.prompt_order,'preset.prompt_order',group=>object(group)&&Array.isArray(group.order)&&group.order.every(object));
+   }
+   record(t.settings,'tavern.settings');record(t.characterCard,'characterCard');
+   rows(t.activeLorebookIds,'activeLorebookIds',x=>typeof x==='string');
+ }
+ let lastRewind=null;
+ function rewindRecord(lifeId,points){
+   const pool=[],ids=new Map();
+   const snapshots=points.map(p=>({...p,messages:p.messages.map(m=>{
+     const key=JSON.stringify(m);
+     if(!ids.has(key)){ids.set(key,pool.length);pool.push(m);}
+     return ids.get(key);
+   })}));
+   return {id:'rewind:'+lifeId,version:1,pool,snapshots};
+ }
+ function loadRewind(row){
+   if(!row)return [];
+   if(row.version!==1||!Array.isArray(row.pool)||!Array.isArray(row.snapshots)||row.snapshots.length>20)throw Error('回溯索引损坏');
+   return row.snapshots.map(p=>({...p,messages:p.messages.map(i=>{
+     if(!Number.isSafeInteger(i)||i<0||i>=row.pool.length)throw Error('回溯引用无效');
+     return core.clone(row.pool[i]);
+   })}));
+ }
+ function persistRewind(){
+   if(typeof db==='undefined'||!db||!GameState.player.lifeId||tavernState.isLoading)return;
+   const life=GameState.player.lifeId,points=TimeRewind.snapshots;
+   if(lastRewind?.life===life&&points.length===lastRewind.points.length&&points.every((p,i)=>p===lastRewind.points[i]))return;
+   const current={life,points:points.slice()};lastRewind=current;
+   const failed=()=>{if(lastRewind===current){lastRewind=null;showToast('回溯点未写入，请导出完整备份','error');}};
+   try{db.tavernSettings.put(rewindRecord(life,points)).catch(failed);}catch{failed();}
+ }
  function key(){return typeof SAVES_KEY==='undefined'?'doupo_saves':SAVES_KEY;}
- function read(storage=localStorage){const raw=storage.getItem(key());if(!raw)return [];const rows=core.parseJSON(raw);if(!Array.isArray(rows))throw Error('存档库格式异常，已停止写入以保护原数据');return rows;}
- function write(rows,storage=localStorage){try{if(!Array.isArray(rows))throw Error('存档库格式异常');storage.setItem(key(),JSON.stringify(rows));try{if(typeof TitleMenu!=='undefined')TitleMenu.render();}catch{}return true;}catch(e){showToast('存档写入失败，请先导出备份或释放浏览器空间','error');return false;}}
+ function read(storage=localStorage){const raw=storage.getItem(key());if(!raw)return [];const rows=parseBackup(raw);if(!Array.isArray(rows))throw Error('存档库格式异常，已停止写入以保护原数据');return rows;}
+ function write(rows,storage=localStorage){if(typeof GameTabs!=='undefined'&&!GameTabs.canWrite())return false;try{if(!Array.isArray(rows))throw Error('存档库格式异常');const raw=JSON.stringify(rows);checkBytes(new Blob([raw]).size);storage.setItem(key(),raw);try{if(typeof TitleMenu!=='undefined')TitleMenu.render();}catch{}return true;}catch(e){showToast('存档写入失败，请先导出备份或释放浏览器空间','error');return false;}}
  function usable(s){return !!s&&typeof s.id==='string'&&!!s.player&&typeof s.player==='object'&&!Array.isArray(s.player);}
  function withoutPrevious(s){const c=core.clone(s);delete c.previous;return c;}
  function transition(rows,action,now=Date.now()){
@@ -76,11 +239,11 @@
    closeAllModals();showToast(save.tavern?'完整进度已恢复':'角色已恢复；旧版存档不包含聊天历史','success');return true;
   }catch(e){showToast('读取未完成：'+e.message+(checkpointSaved?'；读档前恢复点仍已保留':''),'error');return false;}finally{busy=false;refresh();}
  }
- function download(save){const name=text(save.player?.name,30).replace(/[\\/:*?"<>|]/g,'_')||'角色';const blob=new Blob([JSON.stringify(core.redact(save),null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='斗破苍穹_'+name+'_'+String(save.id).replace(/[^\w-]/g,'_').slice(0,60)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
- function exportOne(id){const rows=checkedRead();if(!rows)return false;const save=rows.find(s=>s?.id===id);if(!usable(save)){showToast('存档不存在或已损坏','error');return false;}download(save);showToast('已发起 JSON 存档下载，请妥善保管聊天与角色资料','info');return true;}
+ function download(save){const name=text(save.player?.name,30).replace(/[\\/:*?"<>|]/g,'_')||'角色';const blob=new Blob([serialize(save)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='斗破苍穹_'+name+'_'+String(save.id).replace(/[^\w-]/g,'_').slice(0,60)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+ function exportOne(id){const rows=checkedRead();if(!rows)return false;const save=rows.find(s=>s?.id===id);if(!usable(save)){showToast('存档不存在或已损坏','error');return false;}try{download(save);}catch(e){showToast('无法导出：'+e.message,'error');return false;}showToast('已发起 JSON 存档下载，请妥善保管聊天与角色资料','info');return true;}
  async function importFile(file){
   if(!file)return false;if(busy){showToast('正在读档，请稍后导入','info');return false;}
-  try{if(file.size>20*1024*1024)throw Error('文件超过20MB，请拆分或检查内容');const raw=await file.text();if(busy)throw Error('正在读档，请稍后重新导入');const save=core.redact(validateGameSnapshot(core.parseJSON(raw)));if(!usable(save)||!Number.isFinite(Number(save.timestamp))||Number(save.timestamp)<=0)throw Error('缺少有效的存档标识或日期');const rows=read();
+  try{checkBytes(file.size);const raw=await file.text();if(busy)throw Error('正在读档，请稍后重新导入');const save=pack(core.redact(validateGameSnapshot(parseBackup(raw))));if(!usable(save)||!Number.isFinite(Number(save.timestamp))||Number(save.timestamp)<=0)throw Error('缺少有效的存档标识或日期');const rows=read();
    const copy=core.clone(save);copy.id='save-'+crypto.randomUUID();delete copy.deletedAt;delete copy.recoveryBeforeLoad;copy.kind='manual';copy.name=text(copy.name,60)||'导入存档';if(rows.some(s=>s?.id===save.id))copy.name=text(copy.name+' · 导入副本',60);copy.importedAt=Date.now();if(!write([...rows,copy]))return false;refresh();showToast('存档已导入为独立副本，尚未加载','success');return true;
   }catch(e){showToast('导入失败：'+e.message,'error');return false;}
  }
@@ -88,5 +251,5 @@
  function open(){ui={search:'',tab:'all',sort:'recent'};showModal('<section class="save-library"><header><span>山河留卷 · SAVE LIBRARY</span><h2>存档管理</h2><p>留住此刻，也为下一段人生留一条归路。</p></header><div class="save-library-top"><button class="save-action-btn primary" onclick="createSave()">＋ 新建完整存档</button><button class="save-action-btn" onclick="document.getElementById(\'save-import-file\').click()">导入 JSON</button><input id="save-import-file" type="file" accept=".json" hidden onchange="importSave(this.files[0]);this.value=\'\'"></div><details class="save-new-options"><summary>新存档名称与备注（可选）</summary><label>名称<input id="save-new-name" maxlength="60" placeholder="默认使用角色名"></label><label>备注<textarea id="save-new-note" maxlength="300" placeholder="例如：进入魔兽山脉之前"></textarea></label></details>'+controls()+'<p id="save-library-status" class="save-library-status"></p><div id="save-list-container" class="save-library-grid"></div><p class="save-library-help">移入回收站后可恢复；覆盖保留上一版。读取前保留最近一次恢复点，置顶可保留旧恢复点。导出文件包含聊天与角色资料，不含 API 密钥。</p></section>');refresh();}
  function refresh(){const container=document.getElementById('save-list-container');if(!container)return;try{const rows=read();container.innerHTML=cards(rows);const status=document.getElementById('save-library-status');if(status)status.textContent=(busy?'正在读取存档… · ':'')+'显示 '+rowsFiltered(rows).length+' 份 · 本机 '+rows.filter(s=>!s?.deletedAt).length+' 份存档 · 回收站 '+rows.filter(s=>s?.deletedAt).length+' 份 · 存档库约 '+size(rows);}catch(e){container.innerHTML='<div class="save-library-empty"><h3>存档库暂时无法读取</h3><p>'+esc(e.message)+'</p><p>原数据未被覆盖，请保留浏览器数据并检查备份。</p></div>';}}
  function filter(key,value){if(key==='search')ui.search=text(value,120);else if(key==='tab'&&['all','pinned','recovery','trash'].includes(value))ui.tab=value;else if(key==='sort'&&['recent','oldest','name'].includes(value))ui.sort=value;refresh();}
- return {read,write,transition,rowsFiltered,summary,cards,create,act,edit,load,exportOne,importFile,open,refresh,filter,isBusy:()=>busy};
+ return {validateShape,rewindRecord,loadRewind,persistRewind,pack,serialize,parseBackup,checkPrefixes,restorePoints,read,write,transition,rowsFiltered,summary,cards,create,act,edit,load,exportOne,importFile,open,refresh,filter,isBusy:()=>busy};
 });

@@ -11,11 +11,14 @@ Thumbs.db
 /*.json
 !/package.json
 !/package-lock.json
+!/vercel.json
 *.local.json
 .env
 .env.*
 secrets/
 dist/
+node_modules/
+.vercel/
 # Explicitly kept local by the owner.
 assets/images/xiaoyan-xuner/
 docs/xiaoyan-xuner-art.md

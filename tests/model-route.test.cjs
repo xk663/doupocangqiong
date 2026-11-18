@@ -19,7 +19,7 @@ test('Gemini metadata arriving alone in the last fragmented SSE packet is retain
 
 test('compatible stream metadata prefers an explicit actual model over an echoed model name',async()=>{
   let audit;
-  const text=await core.request({...api,backend:'openai'},[],{onModelAudit:value=>audit=value},()=>{},async()=>sse([{model:requested,choices:[{delta:{content:'正文'}}]},{model:requested,actual_model:actual,choices:[]}]));
+  const text=await core.request({...api,backend:'openai'},[],{onModelAudit:value=>audit=value},()=>{},async()=>sse([{model:requested,choices:[{delta:{content:'正文'},finish_reason:'stop'}]},{model:requested,actual_model:actual,choices:[]}]));
   assert.equal(text,'正文');assert.deepEqual(audit.reportedModels,[actual]);assert.equal(audit.status,'mismatch');
 });
 

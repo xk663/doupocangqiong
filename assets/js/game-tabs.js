@@ -1,0 +1,188 @@
+/* One game writer per origin. A waiting page never starts the game's migrations or autosave. */
+const GameTabs = (() => {
+  const lockName = 'doupo-game-writer-v1';
+  const ownerKey = lockName + '-owner', signalKey = lockName + '-signal';
+  const draftKey = 'doupo-tab-composer';
+  const id = Math.random().toString(36).slice(2) + Date.now();
+  let mode = 'starting', boot, pending, release, viewRevision = 0, activeWrites = 0;
+  const el = id => document.getElementById(id);
+  const dialog = () => el('game-tab-reader');
+  const message = text => { el('game-tab-status').textContent = text; };
+
+  function rememberDraft() {
+    const input = el('tavern-input');
+    if (input?.value) sessionStorage.setItem(draftKey, JSON.stringify({
+      owner:input.draftOwner, text:input.value, scene:input.sceneDraft
+    }));
+  }
+  function draft() {
+    try { return JSON.parse(sessionStorage.getItem(draftKey)); } catch { return null; }
+  }
+  function restoreDraft(input) {
+    const saved = draft();
+    if (!saved || saved.owner !== input.draftOwner || input.value) return;
+    input.value = saved.text;
+    if (saved.scene) input.sceneDraft = saved.scene;
+    try { sessionStorage.removeItem(draftKey); } catch {}
+  }
+  function openReader(text) {
+    if (!dialog().open) dialog().showModal();
+    message(text);
+    el('game-tab-draft').textContent = draft()?.text || '';
+    el('game-tab-draft-wrap').hidden = !el('game-tab-draft').textContent;
+    el('game-tab-take').disabled = !navigator.locks || !!pending;
+  }
+
+  // Opening an absent database in read mode must not create or migrate a save.
+  function readChat() {
+    return new Promise((resolve, reject) => {
+      const open = indexedDB.open('DoupocangqiongTavern');
+      open.onupgradeneeded = () => open.transaction.abort();
+      open.onerror = () => open.error?.name === 'AbortError' ? resolve({}) : reject(open.error);
+      open.onsuccess = () => {
+        const database = open.result;
+        let settings, chat;
+        try {
+          const tx = database.transaction(['tavernSettings','chats'], 'readonly');
+          const get = tx.objectStore('tavernSettings').get('main');
+          get.onsuccess = () => {
+            settings = get.result;
+            if (!settings?.activeChatId) return;
+            const row = tx.objectStore('chats').get(settings.activeChatId);
+            row.onsuccess = () => { chat = row.result; };
+          };
+          tx.oncomplete = () => { database.close(); resolve({settings,chat}); };
+          tx.onabort = () => { database.close(); reject(tx.error); };
+        } catch (error) { database.close(); reject(error); }
+      };
+    });
+  }
+  async function refresh() {
+    const revision = ++viewRevision;
+    try {
+      const {settings,chat} = await readChat();
+      if (!dialog().open || revision !== viewRevision) return;
+      const runtime = JSON.parse(localStorage.getItem('doupo_runtime') || '{}');
+      const player = settings?.playerState && settings.playerStateAt > (runtime.settings?.playerSavedAt || 0)
+        ? settings.playerState : runtime.player;
+      el('game-tab-player').textContent = player?.name || '尚未创建角色';
+      const rows = chat && (!chat.lifeId || chat.lifeId === player?.lifeId) ? chat.messages : [];
+      el('game-tab-story').textContent = (rows || []).filter(m => m.role === 'user' || m.role === 'assistant')
+        .map(m => m.role === 'user' ? '你 · ' + m.content : TavernCore.proseText(TavernCore.parseOutput(m.content).maintext)).join('\n\n') || '暂无已保存的正文';
+    } catch { el('game-tab-story').textContent = '暂时无法读取已保存的剧情，可稍后刷新。'; }
+  }
+  function signal(data) {
+    localStorage.setItem(signalKey, JSON.stringify({...data, from:id, nonce:Math.random()}));
+  }
+  function busy() {
+    return document.body.inert || activeWrites > 0 || tavernState.isLoading || tavernState.isSending || tavernState.isEditingMemory ||
+      WorldMapBridge.isBusy() || BattleBridge.isSaving() || SaveManager.isBusy() ||
+      !!document.querySelector('.modal-overlay.show, #settings-panel.show');
+  }
+  function onSignal(event) {
+    if (event.key !== signalKey || !event.newValue) return;
+    let msg;
+    try { msg = JSON.parse(event.newValue); } catch { return; }
+    if (msg?.to !== id) return;
+    if (msg.type === 'busy' && pending && msg.request === pending.request) {
+      pending.controller.abort();
+      message('原页面正在操作。请结束推演、移动或关闭编辑窗口，再接管。');
+    }
+    if (msg.type !== 'take' || mode !== 'writer') return;
+    try {
+      if (busy()) { signal({type:'busy',to:msg.from,request:msg.request}); return; }
+      rememberDraft();
+    } catch { signal({type:'busy',to:msg.from,request:msg.request}); return; }
+    // The queued requester gets the lock only after this document leaves.
+    mode = 'leaving';
+    document.body.inert = true;
+    location.reload();
+  }
+  async function hold(lock) {
+    if (!lock) {
+      mode = 'reader';
+      openReader('另一个页面正在游玩。这里可以阅读已保存的剧情。');
+      await refresh();
+      return;
+    }
+    if (mode === 'leaving') return;
+    mode = 'writer';
+    try {
+      try { localStorage.setItem(ownerKey,id); } catch {}
+      await boot();
+      if (mode !== 'writer') return;
+      document.body.inert = false;
+      if (dialog().open) dialog().close();
+      await new Promise(resolve => { release = resolve; });
+    } finally {
+      release = null;
+      if (mode === 'writer') {
+        mode = 'reader';
+        document.body.inert = true;
+        openReader('游戏启动未完成，请刷新后重试。');
+      }
+    }
+  }
+  function take() {
+    if (mode !== 'reader' || pending || !navigator.locks) return;
+    const controller = new AbortController(), request = Math.random().toString(36);
+    pending = {controller, request};
+    el('game-tab-take').disabled = true;
+    message('正在等原页面交还写入权…');
+    const timer = setTimeout(() => {
+      controller.abort();
+      message('原页面尚未响应。可切回该页或关闭它，再尝试接管。');
+    }, 10000);
+    const job = navigator.locks.request(lockName,{signal:controller.signal},lock => {
+      clearTimeout(timer);
+      pending = null;
+      return hold(lock);
+    });
+    job.catch(e => { if (e.name !== 'AbortError') message('接管失败，请刷新后重试。'); })
+      .finally(() => { clearTimeout(timer); pending = null; el('game-tab-take').disabled = false; });
+    try { signal({type:'take',to:localStorage.getItem(ownerKey),request}); } catch {}
+  }
+  function start(initialize) {
+    boot = initialize;
+    dialog().addEventListener('cancel', e => e.preventDefault());
+    el('game-tab-take').addEventListener('click', take);
+    el('game-tab-refresh').addEventListener('click', refresh);
+    window.addEventListener('storage', onSignal);
+    window.addEventListener('pagehide', () => {
+      if (mode === 'writer') { try { rememberDraft(); } catch {} }
+      mode = 'leaving';
+      document.body.inert = true;
+      pending?.controller.abort();
+      if (typeof db !== 'undefined') db?.close();
+      release?.();
+    });
+    window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
+    if (!navigator.locks) {
+      mode = 'reader';
+      openReader('当前环境无法取得浏览器写入锁。请使用 HTTPS 或 localhost 打开游戏。');
+      refresh();
+      return;
+    }
+    navigator.locks.request(lockName,{ifAvailable:true},hold).catch(() => {
+      mode = 'reader';
+      openReader('浏览器未能取得写入权，请刷新后重试。');
+    });
+  }
+  function guardDatabase(database) {
+    database.use({stack:'dbcore',name:'game-writer',create:down => ({
+      ...down,
+      transaction(stores, access, ...args) {
+        if (access === 'readwrite' && mode !== 'writer') throw Error('此页面只读，请先接管游戏');
+        const tx = down.transaction(stores, access, ...args);
+        if (access === 'readwrite') {
+          activeWrites++;
+          const settled = () => { activeWrites--; };
+          tx.addEventListener('complete', settled, {once:true});
+          tx.addEventListener('abort', settled, {once:true});
+        }
+        return tx;
+      }
+    })});
+  }
+  return {start, guardDatabase, restoreDraft, canWrite:() => mode === 'writer'};
+})();

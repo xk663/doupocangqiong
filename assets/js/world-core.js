@@ -52,6 +52,18 @@
   for(const item of ctx.player.inventory||[]){if(item.name!==name)continue;const take=Math.min(count,Math.max(0,finite(item.qty)));item.qty-=take;count-=take;if(!count)break;}
   ctx.player.inventory=ctx.player.inventory.filter(i=>finite(i.qty)>0);
  }
+ const returnLines={
+  'su-merchant':['上回说的三份药材，账上还给你空着一格。凑不齐也别拿碎根充数。','上回那批药我记在你名下。今日帮我看看这包切片，哪几片不该混装？'],
+  'lin-guard':['去青山镇的路，若看见哪段车辙忽然变浅，回来也讲给我听。','你走过那条路，我才敢问你：下趟药车若遇拦路，是先护车还是先护人？若愿随行，先和车主说清责任。'],
+  'shen-herbalist':['药材先别洗净。把根上沾的土带回来，我好辨它长在哪种坡上。','你交的药没混错。想借炉的话，先把打算炼什么、谁来看火讲明白，我再答你。'],
+  'he-guide':['到瀑布别只看水声。回来告诉我，哪一岸能让伤员坐着歇脚。','你去过那处瀑布。要是雨后水涨，你上回走的那段路还能带人过吗？'],
+  'yan-supplier':['你应下的药材我还等着。沙里晒过的和阴干的，交时分开说。','上次你交过药，我认得你。若有人拿沙井青光当火种卖，先让他说清亲见的是光还是热。'],
+  'mo-guide':['绿洲的旧桩还在不在？先把人带回来，别为一个地名钻进流沙。','你的探路账已清。下回我想让驼队沿旧桩走，你愿说说哪一段最该绕开吗？']
+ };
+ function revisit(state,npc){
+   const quest=state.quests?.find(q=>q.id==='map-'+npc.id);
+   return quest && returnLines[npc.id]?.[quest.status==='completed'?1:0] || '';
+ }
  function log(s,type,text){s.turn++;s.journal.push({id:s.seed+'-'+s.turn,type,text,at:s.minutes});s.journal=s.journal.slice(-60);}
  function discover(s,id){if(id&&!s.discovered.includes(id))s.discovered.push(id);}
  function advance(ctx,hours){
@@ -180,7 +192,7 @@
    const comfortable=['city','town','inn','market','academy'].includes(here.type)&&Nav.distance(restingPose,restingSpot)<=4,price=comfortable?2:0;
    if(finite(ctx.economy.gold)<price)throw Error('金币不足，可在野外扎营或出售物资');ctx.economy.gold-=price;advance(ctx,comfortable?6:8);s.vigor=Math.min(100,s.vigor+(comfortable?65:40));message=comfortable?'在'+here.name+'歇息6小时，支付2金币，恢复65点行旅精力。':'在'+(s.pose.sceneId==='world'&&!Nav.arrival(data,s,'world',s.pose)?'大陆旷野':here.name)+'扎营8小时，恢复40点行旅精力。';log(s,'rest',message);
   }else if(action.type==='talk'){
-   const npc=currentNpc(data,ctx,action.npcId);advance(ctx,.25);s.trust[npc.id]=Math.min(100,(s.trust[npc.id]||0)+1);discover(s,npc.rumor);message=npc.name+'：'+npc.topic;log(s,'talk',message);
+   const npc=currentNpc(data,ctx,action.npcId);advance(ctx,.25);s.trust[npc.id]=Math.min(100,(s.trust[npc.id]||0)+1);discover(s,npc.rumor);message=npc.name+'：'+(revisit(s,npc)||npc.topic);log(s,'talk',message);
   }else if(action.type==='buy'||action.type==='sell'){
    const npc=currentNpc(data,ctx,action.npcId);if(!npc.shop)throw Error('此人不经营物资');const item=data.trade.find(x=>x.id===action.itemId);const qty=Number(action.qty||1);if(!item||!Number.isInteger(qty)||qty<1||qty>10)throw Error('交易数量无效');
    if(action.type==='buy'){const price=item.price*qty;if(finite(ctx.economy.gold)<price)throw Error('金币不足');ctx.economy.gold-=price;addItem(ctx,item.name,qty,item.icon);message='向'+npc.name+'购买'+item.name+'×'+qty+'，支付'+price+'金币。';}
@@ -216,5 +228,5 @@
   if(a.type==='talk'){if(!nearbyNpcs(data,ctx).some(n=>n.id===a.npcId&&n.available))return null;return {type:'talk',npcId:a.npcId};}
   return {type:a.type};
  }
- return {clone,hash,rank,node,rootOf,initial,normalize,inferLocation,inventoryCount,plan,walkPlan,roamPlan,nearbyNpcs,transition,promptContext,proposal,gate,advance};
+ return {clone,hash,rank,node,rootOf,initial,normalize,inferLocation,inventoryCount,plan,walkPlan,roamPlan,nearbyNpcs,transition,promptContext,proposal,gate,advance,revisit};
 });

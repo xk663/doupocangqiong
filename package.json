@@ -1,0 +1,10 @@
+{
+  "name": "doupocangqiong",
+  "private": true,
+  "scripts": {
+    "build:vercel": "node tools/release.cjs --vercel"
+  },
+  "dependencies": {
+    "@vercel/functions": "3.11.3"
+  }
+}

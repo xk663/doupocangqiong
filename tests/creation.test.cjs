@@ -10,7 +10,7 @@ const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
 function harness(){
  const elements=new Map(),storage=new Map(),notices=[];
  function element(id){if(!elements.has(id))elements.set(id,{id,innerHTML:'',textContent:'',style:{},value:'',classList:{add(){},remove(){},toggle(){}},focus(){},setAttribute(){},removeAttribute(){}});return elements.get(id);}
- const sandbox={CreationRules:rules,TavernCore:core,LoreCatalog:require('../assets/js/lore-catalog.js'),DoupoUserFlames:require('../assets/js/user-flames.js'),LoreCanon:require('../assets/js/lore-canon.js'),crypto:webcrypto,console:{warn(){},log(){},error(){}},AbortController,URL,URLSearchParams,Blob,FormData,structuredClone,
+ const sandbox={CreationRules:rules,TavernCore:core,LoreCatalog:require('../assets/js/lore-catalog.js'),LorebookCore:require('../assets/js/lorebook-core.js'),DoupoUserFlames:require('../assets/js/user-flames.js'),LoreCanon:require('../assets/js/lore-canon.js'),crypto:webcrypto,console:{warn(){},log(){},error(){}},AbortController,URL,URLSearchParams,Blob,FormData,structuredClone,
   document:{addEventListener(){},querySelectorAll(){return [];},querySelector(){return null;},getElementById:element},
   localStorage:{getItem(k){return storage.get(k)||null;},setItem(k,v){storage.set(k,v);}},
   setInterval(){return 1;},clearInterval(){},setTimeout(){return 1;},clearTimeout(){},requestAnimationFrame(){},cancelAnimationFrame(){}};
@@ -78,7 +78,7 @@ test('offline opening persists the chosen place, kit and session narrator withou
  const {s,p}=harness();p.name='行者';p.startLocation='shimo';p.starterKit='training';s.WorldState=rules.initialState(p).world;p.realm='斗之气·三段';p.soulRealm='凡境';p.inventory=rules.initialState(p).inventory;
  const records=[];s.db={chats:{async put(chat){records.push(core.clone(chat));}},tavernSettings:{async put(){}}};s.tavernState.isLoading=false;s.getTavernApi=()=>null;s.renderTavernSessionList=()=>{};s.renderTavernMessages=()=>{};
  s.objects.GameState.phase='game';s.fetch=()=>{throw Error('Network calls must not occur');};await s.generateOpeningScene();const chat=records.at(-1);
- assert.equal(chat.characterCard.name,'斗气大陆');assert.ok(chat.messages.some(m=>m.content.includes('石漠城')));assert.ok(chat.messages[0].content.includes('训练护腕×1'));assert.ok(chat.messages.at(-1).content.includes('风沙沿城墙掠过'));assert.equal(chat.messages.at(-1).content.includes('萧家后院'),false);assert.equal(s.parseGameModeOutput(chat.messages.at(-1).content).option.length,3);
+ assert.equal(chat.characterCard.name,'斗破苍穹');assert.ok(chat.messages.some(m=>m.content.includes('石漠城')));assert.ok(chat.messages[0].content.includes('训练护腕×1'));assert.ok(chat.messages.at(-1).content.includes('风沙沿城墙掠过'));assert.equal(chat.messages.at(-1).content.includes('萧家后院'),false);assert.equal(s.parseGameModeOutput(chat.messages.at(-1).content).option.length,3);
 });
 test('unfinished creation resumes at its saved step instead of starting an incomplete game',()=>{
  const {s,p,el}=harness();p.name='未完';p.creationStep=2;p.identity='alchemist';p.pointsSpent=0;el('creation-points-value').textContent='70';s.continueGame();assert.equal(s.creationCurrentStep,2);assert.equal(s.objects.GameState.phase,'creation');assert.equal(el('creation-points-value').textContent,'55');

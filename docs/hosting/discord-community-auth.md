@@ -44,17 +44,25 @@
 
 ## 发布边界
 
-对其他用户执行强制门禁，需要发布方控制的 Node 服务端。GitHub Pages 等纯静态托管，或发给用户自行修改的本地源码，不能提供可靠的强制授权。现有纯静态发布地址并不会因增加本地授权入口而自动受保护；真实发布时所有页面、脚本、图片请求都必须经过授权服务器，反向代理不能另设绕过授权的静态目录。
+所有受保护的页面、脚本和图片都必须经过发布方控制的门禁。旧 GitHub Pages 站点和公开仓库的访问权限需要单独管理；Vercel 上的门禁只覆盖该项目的部署。
 
-### Vercel 当前状态
+### Vercel 部署
 
-当前仓库尚无 Vercel Functions 授权入口和全站拦截配置。把 HTML/assets 作为静态项目直接部署到 Vercel，不会执行本机的 `tools/serve-discord.cjs`，因此不会自动保留 Discord 成员验证。仅添加 Discord 环境变量或前端登录按钮也不足以保护静态页面。
+从 Git 导入仓库。项目根目录是包含 `vercel.json` 的仓库根目录，Framework Preset 选 `Other`。构建命令 `npm run build:vercel` 检查静态引用，生成 `dist/vercel`，只包含 `index.html`、`map.html` 和发布白名单里的 `assets`。推送前在工作区运行 `node tools/release.cjs --require-tracked`，把审计列出的运行时文件随改动一起提交，确保 Git 部署拿到同一套文件。使用 `npm ci` 安装锁定的依赖后，运行 `node --test tests/vercel-gate.test.cjs` 可检查路由适配和模拟的跨实例会话。
 
-Vercel 适配需要把登录、回调、状态与退出转换为服务端函数；将当前进程内 Map 会话改成适合多实例的共享存储或其他经过验证的会话方案；通过 Routing Middleware／受保护路由覆盖所有页面与静态资源。还需在 Vercel 配置服务端环境变量，在 Discord 应用中添加准确的线上 `https://站点域名/auth/discord/callback`，并将 `DISCORD_PUBLIC_ORIGIN` 改为该 HTTPS origin。预览域名同样需明确处理，不能信任请求提供的任意 Host。此适配尚未实施或部署。
+在 Vercel 设置前表中的 `DISCORD_CLIENT_ID`、`DISCORD_CLIENT_SECRET`、`DISCORD_PUBLIC_ORIGIN`，以及可选的 `DISCORD_GUILD_ID`。再连接 Upstash Redis，设置 `UPSTASH_REDIS_REST_URL` 和 `UPSTASH_REDIS_REST_TOKEN`。Redis 使用单区域、无只读副本的数据库，以便各实例立即看到 OAuth 状态消费和退出。将正式站的 HTTPS origin 填入 `DISCORD_PUBLIC_ORIGIN`，并在 Discord 应用中登记准确的 `https://正式域名/auth/discord/callback`。
 
-官方能力参考：
-- https://vercel.com/docs/functions/runtimes/node-js
-- https://vercel.com/docs/routing-middleware
+给用于联调的 Preview 分支绑定固定 HTTPS 域名，在该分支的 Preview 环境设相应的 `DISCORD_PUBLIC_ORIGIN`，并在 Discord 应用另登记这个回调。中间件只接受环境中配置的 origin。其他自动生成的预览域名会拒绝访问。正式站和 Preview 会话按域名隔离。
+
+Routing Middleware 在缓存查找前处理匹配的每个请求，并共用本地服务器的 OAuth 与成员资格校验。Vercel 上的 OAuth 状态及会话保存在 Redis，分别最多十分钟和一小时。会话中包含用于定期复核的 Discord 访问令牌，Redis 凭据只放服务端。成员资格每五分钟复核，退出直接删除共享会话。配置缺失或 Redis 故障时，受影响的请求拒绝访问。
+
+先在 Preview 上验收，再切换正式域名：
+
+1. 退出登录后直接访问 `/`、`/map.html`、`/assets/js/tavern-core.js` 和地图图片，确认都返回 `401`，包括成员已经打开过的资源。访问其他部署域名应拒绝访问。
+2. 用实际的类脑成员账号完成回调并进入游戏，确认页面、脚本和图片正常。测试非成员账号被拒绝，退出后直接访问资源再次被拒绝。
+3. 在旧站导出一份完整备份，到 Preview 的「存档」导入并读档，检查角色、聊天和地图进度。使用目标浏览器连一次已配置的远程模型，检查流式回复和停止生成。
+
+平台文档见 [Vercel Routing Middleware](https://vercel.com/docs/routing-middleware) 和 [Upstash Redis 的 Vercel 集成](https://upstash.com/docs/redis/howto/vercelintegration)。
 
 正式站点使用 HTTPS，反向代理到本机 Node 端口，并保留与 `DISCORD_PUBLIC_ORIGIN` 一致的 Host。授权服务器只监听 127.0.0.1；不信任请求提供的 X-Forwarded-Host/Proto，也不把它们用于 OAuth 重定向。多实例部署需要额外的共享会话实现，目前适用于单实例。
 

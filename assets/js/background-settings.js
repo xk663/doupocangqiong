@@ -3,7 +3,6 @@
   'use strict';
   const TEMPLATES = [
     { id: 'original-title', name: '初见 · 原始主界面', src: 'assets/images/title/title-gu-reunion.webp', original: true },
-    { id: 'flame-duet', name: '异火相映 · 萧炎与薰儿', src: 'assets/images/backgrounds/flame-duet.webp' },
     { id: 'cloud-dawn', name: '云海晨曦 · 萧炎与薰儿', src: 'assets/images/backgrounds/cloud-dawn.png' },
     { id: 'herb-valley', name: '药谷清溪 · 萧炎与小医仙', src: 'assets/images/backgrounds/herb-valley.png' },
     { id: 'wutan-lanterns', name: '乌坦灯夜 · 萧炎与薰儿', src: 'assets/images/backgrounds/wutan-lanterns.png' },
@@ -17,10 +16,11 @@
 
   function normalize(value) {
     const v = value || {};
+    const template = TEMPLATES.find(t => !t.original && t.id === v.templateId);
     const number = (n, fallback) => Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : fallback;
     return {
-      mode: ['default', 'template', 'custom'].includes(v.mode) ? v.mode : 'default',
-      templateId: TEMPLATES.some(t => t.id === v.templateId) ? v.templateId : 'flame-duet',
+      mode: v.mode === 'custom' || (v.mode === 'template' && template) ? v.mode : 'default',
+      templateId: template?.id ?? TEMPLATES[0].id,
       dim: number(v.dim, 25), position: number(v.position, 50),
       custom: v.custom instanceof Blob && ['image/png', 'image/jpeg', 'image/webp'].includes(v.custom.type) ? v.custom : null,
       name: typeof v.name === 'string' ? v.name.slice(0, 180) : ''
@@ -35,8 +35,9 @@
     });
   }
   async function prepare(value) {
-    const template = TEMPLATES.find(t => t.id === value.templateId) || TEMPLATES.find(t => t.id === 'flame-duet');
-    const url = value.mode === 'template' ? template.src : value.mode === 'custom' && value.custom ? URL.createObjectURL(value.custom) : '';
+    const template = TEMPLATES.find(t => t.id === value.templateId);
+    // CSS resolves relative URLs against the stylesheet, not the page used by the image preview.
+    const url = value.mode === 'template' ? new URL(template.src, document.baseURI).href : value.mode === 'custom' && value.custom ? URL.createObjectURL(value.custom) : '';
     if (value.mode === 'custom' && !url) throw new Error('请先上传自定义背景。');
     try { if (url) await imageLoaded(url); return url; }
     catch (error) { if (url.startsWith('blob:')) URL.revokeObjectURL(url); throw error; }

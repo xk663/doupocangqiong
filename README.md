@@ -49,7 +49,7 @@ node tools/serve.cjs
 
 当前本机已配置自有应用并通过真实 Discord 授权及类脑成员核验，8090 使用授权入口。运行此服务的 Node 进程需要能访问 Discord 官方 API；受限沙箱可能阻止联网。
 
-当前直接作为静态项目部署到 Vercel 也不会带上这层验证；Vercel Functions、跨实例会话和全站页面／资源拦截尚未适配，详见上述授权文档。
+Vercel 部署使用 `vercel.json` 和固定的静态发布目录 `dist/vercel`。正式域名、Discord 回调和共享 Redis 的配置，以及 Preview 验收方式见 [Vercel 部署](docs/hosting/discord-community-auth.md#vercel-部署)。从旧域名迁移前，请在旧站导出存档，然后到新站的「存档」中导入。
 
 ### Gemini / AI Studio 本机反代
 

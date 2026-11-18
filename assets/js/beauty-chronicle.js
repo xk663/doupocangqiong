@@ -35,21 +35,56 @@
   return {year,month,day,hour,minute,label:`${year}年${month}月${day}日 ${String(hour).padStart(2,'0')}:${String(minute).padStart(2,'0')}`};
  }
  function age(row,time){if(!row||!Number.isFinite(row.age))return '未知';if(!row.ageAt||!time)return row.age+'岁（记录时）';const serial=t=>t.year*360+t.month*30+t.day;return Math.max(0,row.age+Math.floor((serial(time)-serial(row.ageAt))/360))+'岁（按正文历年估算）';}
+ function relationEvidence(key,value,sentence) {
+  if(/不|未|没有|如果|也许|传闻|听说|可能|假如|曾经|拒绝|以前|以为|猜测/.test(sentence))return false;
+  const target='(?:你|玩家)';
+  const before=new RegExp('(?:对|与|和)'+target+'(?:之间|保持|一直|始终|仍然|已经|目前|十分|很|是|只是|的关系)*$');
+  for(const clause of sentence.split(/[，,；;。！？!?]/)){
+    const at=clause.indexOf(value);
+    if(at>=0 && (before.test(clause.slice(0,at)) || new RegExp('^'+target).test(clause.slice(at+value.length))))return true;
+    if(key==='promises'){
+      const promise=value.match(/^(?:约定|答应|承诺)(.{2,})$/);
+      if(promise && /(?:答应|约好|承诺)(?:替|帮|陪|与你|和你)/.test(clause) &&
+         /你|玩家/.test(clause) && clause.includes(promise[1]))return true;
+    }
+    if(key==='stance' && ['合作','愿意合作'].includes(value) && /愿意(?:与你|和你)(?:一起)?合作/.test(clause))return true;
+  }
+  return false;
+ }
  function apply(previous,raw,body,time,turnId){
   if(typeof raw!=='string'||raw.length>20000)throw Error('人物档案响应过长');
   const data=core.parseJSON(raw.trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,''));
   if(!data||!Array.isArray(data.characters)||data.characters.length>10)throw Error('人物档案格式错误');
   const out=core.clone(previous||{records:{}});out.records=out.records||{};out.clock=time;
-  const source=body.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ');
+  const visible=body.replace(/<(thinking|think|sum|vars|option|ui_sys|[a-z_]+_updates)\b[^>]*>[\s\S]*?(?:<\/\1>|$)/gi,'');
+  const source=core.proseText(core.parseOutput(visible).maintext).replace(/\s+/g,' ');
+  function review(name,field,value,evidence){
+    out.pending=(Array.isArray(out.pending)?out.pending:[]).concat({turnId,name,field,value,evidence}).slice(-40);
+  }
   for(const item of data.characters){
    if(!item||typeof item!=='object')continue;const name=Object.hasOwn(aliases,item.name)?aliases[item.name]:item.name;if(!roster.list(out,true).some(c=>c.name===name))continue;
-   const evidence=clean(item.evidence,300);if(!evidence||!source.includes(evidence))continue;
+   const evidence=clean(item.evidence,300);const named=[name,...Object.keys(aliases).filter(k=>aliases[k]===name)];
+   if(!evidence||!source.includes(evidence)||!named.some(n=>evidence.includes(n))){
+     for(const k of roster.relations)if(clean(item[k],400))review(name,k,clean(item[k],400),evidence);
+     continue;
+   }
+   // Reconstruct the whole quoted context so a substring of a denial cannot establish a relationship.
+   const at=source.indexOf(evidence);
+   const start=Math.max(source.lastIndexOf('。',at-1),source.lastIndexOf('！',at-1),source.lastIndexOf('？',at-1))+1;
+   const tail=source.slice(at+evidence.length).match(/^[^。！？]*/)[0];
+   const context=source.slice(start,at)+evidence+(/[。！？]$/.test(evidence)?'':tail);
+   const definite=!/如果|误以为|以为|猜测|可能|也许|传闻|听说|据说|以前|曾经/.test(context);
    const row=out.records[name]||{events:[]};
    if(!row.locks?.age&&Number.isInteger(item.age)&&item.age>=0&&item.age<100000&&new RegExp('(?:年龄|年方|年仅|年纪|芳龄|今年)?[^。！？]{0,12}'+item.age+'\\s*岁').test(evidence)){row.age=item.age;row.ageAt=time;}
    const realm=clean(item.realm,60);if(!row.locks?.realm&&realm&&evidence.includes(realm))row.realm=realm;
-   for(const key of roster.relations){const value=clean(item[key],key==='promises'?400:180);if(value&&!row.locks?.[key])row[key]=value;}
-   if(!clean(item.closeness,180)&&!row.locks?.closeness){const explicit=explicitCloseness(name,evidence);if(explicit)row.closeness=explicit;}
-   const event=clean(item.event,400);if(event){row.events=(row.events||[]).filter(e=>e.turnId!==turnId);row.events.push({text:event,evidence,time:time?.label||'正文未标明日期',turnId});row.events=row.events.slice(-40);}
+   for(const key of roster.relations){const value=clean(item[key],key==='promises'?400:180);if(!value||row.locks?.[key])continue;
+     const sentence=source.split(/[。！？!?\n]/).find(s=>named.some(n=>s.includes(n)) && /你|玩家/.test(s) &&
+       evidence.includes(s.trim()) && !roster.list(out,true).some(c=>c.name!==name && s.includes(c.name)) && relationEvidence(key,value,s));
+     if(definite && (sentence || key==='closeness' && explicitCloseness(name,context)===value))row[key]=value;
+     else review(name,key,value,evidence);}
+   if(!clean(item.closeness,180)&&!row.locks?.closeness){const explicit=definite && explicitCloseness(name,context);if(explicit)row.closeness=explicit;}
+   const uncertain=(out.pending||[]).some(p=>p.name===name && p.turnId===turnId);
+   const event=uncertain?evidence:clean(item.event,400);if(event){row.events=(row.events||[]).filter(e=>e.turnId!==turnId);row.events.push({text:event,evidence,time:time?.label||'正文未标明日期',turnId});row.events=row.events.slice(-40);}
    row.updatedAt=time?.label||'正文未标明日期';out.records[name]=row;
   }
   out.lastTurn=turnId;out.error='';return out;
@@ -71,6 +106,6 @@
  const esc=core.escapeHtml;
  function settings(){const c=GameState.settings.beautyApi||{};return `<details class="journal-guide beauty-api"><summary>人物动态 · 独立 API 配置</summary><p>正文生成后额外请求一次，只更新有正文证据的人物。失败保留原档案；可随主聊天一起停止。配置后用于之后的新回合。</p><label><input id="beauty-enabled" type="checkbox" ${c.enabled?'checked':''}>启用每轮自动更新（额外消耗模型额度）</label><label>接口类型<select id="beauty-backend">${[['openai','OpenAI 兼容'],['gemini','Gemini 原生 / AI Studio 反代'],['ollama','Ollama'],['kobold','KoboldCPP']].map(([v,n])=>`<option value="${v}" ${c.backend===v?'selected':''}>${n}</option>`).join('')}</select></label><label>接口地址<input id="beauty-url" placeholder="https://服务地址/v1" value="${esc(c.url||'')}"></label><label>API Key（本地无认证可留空）<input id="beauty-key" type="password" autocomplete="off" value="${esc(c.apiKey||'')}"></label><label>模型标识<input id="beauty-model" value="${esc(c.model||'')}" placeholder="填写服务商的模型名称"></label><label><input id="beauty-relay" type="checkbox" ${c.localRelay?'checked':''}>本机反代同源通道（仅 Gemini localhost:8080）</label><p>反代未开放跨域时开启；页面需由 node tools/serve.cjs 启动。</p><label>Gemini 思考级别（其他接口忽略）<select id="beauty-thinking">${[['default','模型默认'],['low','低'],['medium','中'],['high','高']].map(([v,n])=>`<option value="${v}" ${(c.thinkingLevel||'default')===v?'selected':''}>${n}</option>`).join('')}</select></label><p>Gemini 地址填反代根地址或 /v1beta，使用原生协议。Gemini 2.5 请选择模型默认。</p><button class="journal-button" onclick="BeautyChronicle.save()">保存人物 API 配置</button><p>仅保存在本浏览器，Key 不随存档导出。以正文最后一个时间锚点为准；未写日期则沿用已知日期，年龄按已知岁数与正文历年估算。</p></details>`;}
  function save(){try{const get=id=>document.getElementById('beauty-'+id);const c={enabled:get('enabled').checked,backend:get('backend').value,url:get('url').value.trim(),apiKey:get('key').value.trim(),model:get('model').value.trim(),thinkingLevel:get('thinking').value,localRelay:get('relay').checked};if(c.enabled){core.endpoint(c.url,c.backend,c.model);if(!c.model)throw Error('请填写模型标识');}const before=GameState.settings;GameState.settings={...before,beautyApi:c};if(!saveToLocalStorage()){GameState.settings=before;return;}showToast('人物 API 配置已保存，下轮正文生效','success');}catch(e){showToast(e.message,'error');}}
- function card(name){const state=GameState.player.beautyChronicle,row=state?.records?.[name];return `<section class="beauty-current"><h4>当前故事档案</h4><dl><dt>年龄</dt><dd>${esc(age(row,state?.clock))}</dd><dt>实力</dt><dd>${esc(row?.realm||'未知')}${row?.locks?.realm?'<small> · 已锁定</small>':''}</dd></dl>${row?.events?.length?'<details><summary>已记录经历 · '+row.events.length+'</summary>'+row.events.slice().reverse().map(e=>`<p><small>${esc(e.time)}</small><br>${esc(e.text)}</p>`).join('')+'</details>':'<p>尚无正文经历记录。</p>'}</section>`;}
+ function card(name){const state=GameState.player.beautyChronicle,row=state?.records?.[name];return `<section class="beauty-current"><h4>当前故事档案</h4><dl><dt>年龄</dt><dd>${esc(age(row,state?.clock))}</dd><dt>实力</dt><dd>${esc(row?.realm||'未知')}${row?.locks?.realm?'<small> · 已锁定</small>':''}</dd></dl>${(state?.pending||[]).filter(r=>r.name===name).map(r=>'<p>待核对 · '+esc(roster.fields[r.field]||r.field)+'：'+esc(r.value)+'<br>'+esc(r.evidence||'无正文引文')+'</p>').join('')}${row?.events?.length?'<details><summary>已记录经历 · '+row.events.length+'</summary>'+row.events.slice().reverse().map(e=>`<p><small>${esc(e.time)}</small><br>${esc(e.text)}</p>`).join('')+'</details>':'<p>尚无正文经历记录。</p>'}</section>`;}
  return {names,clock,age,apply,update,settings,save,card};
 });

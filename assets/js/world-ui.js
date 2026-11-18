@@ -73,7 +73,7 @@ var WorldMapUI=(function(){
    }
    const proposal=WorldMapBridge.getProposal();if(proposal)html+='<section class="world-proposal"><h4>推演中的行动建议</h4><p>'+esc(proposal.type==='travel'?'前往 '+WorldCore.node(d,proposal.targetId).name:({explore:'探寻周边',rest:'休整',talk:'打听消息'}[proposal.type]))+'</p><p class="world-muted">确认后由地图规则检查并结算。</p>'+button('proposal','确认执行','',busy)+button('dismiss','忽略')+'</section>';
    const people=WorldCore.nearbyNpcs(d,c);if(people.length){html+='<section class="world-section"><h4>人间烟火 <small>原创地方人物</small></h4>';for(const npc of people){const quest=s.quests.find(q=>q.npcId===npc.id),available=npc.available;
-    html+='<article class="world-person"><div class="world-avatar">'+esc(npc.name[0])+'</div><div class="world-person-info"><strong>'+esc(npc.name)+'</strong><span>'+esc(npc.role)+' · 信任 '+(s.trust[npc.id]||0)+'</span><small>'+esc(WorldCore.node(d,npc.locationId)?.name)+' · '+(available?'可交谈':'需先靠近')+'</small></div><div class="world-person-actions">'+button('npc-place','寻人','data-id="'+npc.locationId+'"')+button('talk','打听','data-npc="'+npc.id+'"',busy||!available)+button('llm','自由交谈','data-npc="'+npc.id+'"',busy||!available)+button(quest?.status==='active'?'complete':'accept',quest?.status==='completed'?'已交付':quest?'交付委托':'接取委托','data-npc="'+npc.id+'"',busy||!available||quest?.status==='completed')+'</div>';
+    html+='<article class="world-person"><div class="world-avatar">'+esc(npc.name[0])+'</div><div class="world-person-info"><strong>'+esc(npc.name)+'</strong><span>'+esc(npc.role)+' · 信任 '+(s.trust[npc.id]||0)+'</span><small>'+esc(WorldCore.node(d,npc.locationId)?.name)+' · '+(available?'可交谈':'需先靠近')+'</small></div><div class="world-person-actions">'+button('npc-place','寻人','data-id="'+npc.locationId+'"')+button('talk','打听','data-npc="'+npc.id+'"',busy||!available)+button('llm','自由交谈','data-npc="'+npc.id+'"',busy||!available)+(npc.id==='lin-guard'?button('escort','问药车护送','data-npc="'+npc.id+'"',busy||!available):'')+button(quest?.status==='active'?'complete':'accept',quest?.status==='completed'?'已交付':quest?'交付委托':'接取委托','data-npc="'+npc.id+'"',busy||!available||quest?.status==='completed')+'</div>';
     if(quest?.status==='active')html+='<p class="world-muted">'+(quest.kind==='herbs'?'交付低阶药材 ×3（现有 '+WorldCore.inventoryCount(c,'低阶药材')+'）':'到访 '+esc(WorldCore.node(d,quest.target)?.name)+' 后返回')+'</p>';
     html+='</article>'; }html+='</section>';}
    html+='<section class="world-section"><h4>行旅手札 <small>'+s.visited.length+'处足迹</small></h4>'+(s.journal.length?'<ol class="world-journal">'+s.journal.slice(-5).reverse().map(e=>'<li>'+esc(e.text)+'</li>').join('')+'</ol>':'<p class="world-muted">旅程尚未落笔。与人交谈，或走向远方。</p>')+'</section>';
@@ -134,7 +134,7 @@ var WorldMapUI=(function(){
    if(type==='zoom-in'||type==='zoom-out'){this.renderer?.zoomAt(type==='zoom-in'?1.25:.8);return;}
    if(type==='reset'){this.renderer?.reset();return;}
    if(type==='locate'){this.scene=this.ctx().state.scene;this.selected=this.ctx().state.locationId;this.update();this.renderer?.centerActor();return;}
-   if(type==='llm'){WorldMapBridge.talkIntent(attrs.npc);return;}
+   if(type==='llm'||type==='escort'){WorldMapBridge.talkIntent(attrs.npc,type==='escort');return;}
    if(type==='dismiss'){WorldMapBridge.clearProposal();return;}
    let a={type};if(type==='travel')a={type,targetId:this.selected,mode:this.mode};if(['talk','accept','complete','buy','sell'].includes(type))a={type,npcId:attrs.npc,itemId:attrs.item,qty:1};if(type==='proposal')a=WorldMapBridge.getProposal();
    if(a?.type==='travel'){if(a.mode&&a.mode!==this.mode&&!WorldMapBridge.execute({type:'movement-mode',mode:a.mode}))return;this.move({nodeId:a.targetId});return;}
@@ -142,6 +142,6 @@ var WorldMapUI=(function(){
   }
   destroy(){this.destroyed=true;this.renderRequest=(this.renderRequest||0)+1;this.artDispose?.();this.queued=null;this.renderer?.stopWalking();WorldMapBridge.cancelMovement();this.unsubscribe?.();this.renderer?.destroy();instances.delete(this.host);}
  }
- async function mount(host){if(!host)return;const existing=instances.get(host);if(existing){existing.update();existing.renderer?.resize();return existing;}const view=new MapView(host);instances.set(host,view);await view.init();return view;}
+ async function mount(host){if(!host)return;if(typeof loadGameScenes==='function')await loadGameScenes();const existing=instances.get(host);if(existing){existing.update();existing.renderer?.resize();return existing;}const view=new MapView(host);instances.set(host,view);await view.init();return view;}
  return {mount,async focus(host,id){const view=await mount(host);if(!view)throw Error('地图容器不存在');const ctx=view.ctx(),node=view.data.nodes.find(n=>n.id===id);if(!node||!ctx.state.discovered.includes(id))throw Error('地点尚未发现');view.scene=node.scene||'world';view.selected=id;view.query='';view.filter='all';view.update();view.renderer?.reset();view.host.querySelector('.world-directory').open=true;view.status('已查看线索地点，尚未开始旅行。');return true;}};
 })();

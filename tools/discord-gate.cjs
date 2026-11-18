@@ -2,6 +2,7 @@
 'use strict';
 const {randomBytes}=require('node:crypto');
 const access=require('./discord-access.cjs');
+const {createMemoryStore}=require('./discord-session-store.cjs');
 const random=()=>randomBytes(32).toString('base64url');
 const opaque=value=>typeof value==='string'&&/^[A-Za-z0-9_-]{43}$/.test(value);
 const snowflake=value=>typeof value==='string'&&/^[0-9]{15,20}$/.test(value);
@@ -44,14 +45,13 @@ function configuration(env=process.env){
  if(!requirements.configured)throw Error('Set DISCORD_GUILD_ID to the verified community server ID');
  return {origin:origin.origin,clientId:env.DISCORD_CLIENT_ID,clientSecret:env.DISCORD_CLIENT_SECRET,requirements};
 }
-function createGate({origin,clientId,clientSecret,requirements,fetcher=fetch,now=Date.now,onDiagnostic=event=>console.warn('[Discord authorization]',JSON.stringify(event))}={}){
+function createGate({origin,clientId,clientSecret,requirements,fetcher=fetch,now=Date.now,store=createMemoryStore(now),onDiagnostic=event=>console.warn('[Discord authorization]',JSON.stringify(event))}={}){
  // Validate again for callers that do not use the environment helper.
  const config=configuration({DISCORD_PUBLIC_ORIGIN:origin,DISCORD_CLIENT_ID:clientId,DISCORD_CLIENT_SECRET:clientSecret,DISCORD_GUILD_ID:requirements?.guildId});
  if(!requirements?.configured||requirements.roleIds?.length)throw Error('This gate is configured for community membership only');
  origin=config.origin;requirements=config.requirements;
  const secure=origin.startsWith('https:'),prefix=secure?'__Host-':'',sessionName=prefix+'doupo_discord_session',stateName=prefix+'doupo_discord_state';
- const states=new Map(),sessions=new Map(),attempts=new Map();
- const callback=origin+'/auth/discord/callback',limit=1000,recheck=5*60*1000;
+ const callback=origin+'/auth/discord/callback',recheck=5*60*1000;
  const cookie=(name,value,age)=>name+'='+value+'; Path=/; HttpOnly; SameSite=Lax; Max-Age='+age+(secure?'; Secure':'');
  const readCookie=(req,name)=>{
   const entries=String(req.headers.cookie||'').slice(0,8192).split(';').map(x=>x.trim()).filter(x=>x.startsWith(name+'='));
@@ -79,7 +79,6 @@ function createGate({origin,clientId,clientSecret,requirements,fetcher=fetch,now
   try{onDiagnostic(event);}catch{}
   redirect(res,'/auth/discord/failed?reason='+reason);
  };
- const prune=()=>{for(const map of [states,sessions,attempts])for(const[key,value]of map)if(value.expires<=now())map.delete(key);};
  async function discord(url,options={}){
   let response;const stage=url.endsWith('/token')?'token':'identity';
   try{response=await fetcher(url,{...options,signal:AbortSignal.timeout(10000),redirect:'error'});}
@@ -99,38 +98,39 @@ function createGate({origin,clientId,clientSecret,requirements,fetcher=fetch,now
   try{return await response.json();}catch{throw new DiscordFailure(url.endsWith('/token')?'token':'identity');}
  }
  async function authorized(req){
-  const id=readCookie(req,sessionName),session=opaque(id)&&sessions.get(id);
+  const id=readCookie(req,sessionName);
   if(!id)return {allowed:false,reason:'login-required'};
+  const session=opaque(id)&&await store.getSession(id);
   if(!session||session.expires<=now())return {allowed:false,reason:'login-expired'};
   if(now()-session.checked>=recheck){
-   // Coalesce parallel asset loads into one check, never grant while a check is pending.
-   session.checking??=access.verify({accessToken:session.token,requirements,userId:session.userId,fetcher}).then(result=>{
-    if(result.allowed&&session.expires>now())session.checked=now();else sessions.delete(id);
-    return result;
-   }).finally(()=>{session.checking=null;});
-   const result=await session.checking;if(!result.allowed)return result;
+   return store.refreshSession(id,async()=>{
+    const current=await store.getSession(id);
+    if(!current||current.expires<=now())return {allowed:false,reason:'login-expired'};
+    if(now()-current.checked<recheck)return {allowed:true};
+    const result=await access.verify({accessToken:current.token,requirements,userId:current.userId,fetcher});
+    if(!result.allowed){await store.deleteSession(id);return result;}
+    const updated=current.expires>now()&&await store.setSession(id,{...current,checked:now()},true);
+    return updated?{allowed:true}:{allowed:false,reason:'login-expired'};
+   });
   }
-  return session.expires>now()&&sessions.has(id)?{allowed:true}:{allowed:false,reason:'login-expired'};
+  return {allowed:true};
  }
  return async function gate(req,res,url){
-  prune();
   if(url.pathname==='/auth/discord/login'){
    if(req.method!=='POST')return json(res,405,{error:'Use POST to sign in'}),true;
    if(req.headers.origin!==origin)return json(res,403,{error:'Origin denied'}),true;
-   const address=req.socket.remoteAddress||'unknown',attempt=attempts.get(address)||{count:0,expires:now()+60000};
-   if(attempt.count>=10||states.size>=limit||(!attempts.has(address)&&attempts.size>=limit))return page(res,429,'登录尝试过于频繁，请稍后重试。',false),true;
-   attempt.count++;attempts.set(address,attempt);
-   const previous=readCookie(req,stateName);for(const[id,value]of states)if(value.binding===previous)states.delete(id);
-   const state=random(),binding=random();states.set(state,{binding,expires:now()+10*60*1000});
+   const address=req.socket.remoteAddress||'unknown',previous=readCookie(req,stateName);
+   const state=random(),binding=random();
+   if(!await store.start(binding,state,opaque(previous)?previous:'',address))return page(res,429,'登录尝试过于频繁，请稍后重试。',false),true;
    const target=new URL('https://discord.com/oauth2/authorize');
    target.search=new URLSearchParams({client_id:clientId,redirect_uri:callback,response_type:'code',scope:access.scopes.join(' '),state}).toString();
    redirect(res,target.href,[cookie(stateName,binding,600)]);return true;
   }
   if(url.pathname==='/auth/discord/callback'){
    if(req.method!=='GET')return json(res,405,{error:'Use GET for the callback'}),true;
-   const state=url.searchParams.get('state'),pending=opaque(state)&&states.get(state),binding=readCookie(req,stateName);
-   if(url.searchParams.getAll('state').length!==1||!pending||pending.binding!==binding)return fail(res,'session'),true;
-   states.delete(state);res.setHeader('Set-Cookie',cookie(stateName,'',0));
+   const state=url.searchParams.get('state'),binding=readCookie(req,stateName);
+   if(url.searchParams.getAll('state').length!==1||!opaque(state)||!opaque(binding)||!await store.consume(binding,state))return fail(res,'session'),true;
+   res.setHeader('Set-Cookie',cookie(stateName,'',0));
    if(url.searchParams.has('error'))return redirect(res,'/auth/discord/cancelled'),true;
    const code=url.searchParams.get('code');
    if(url.searchParams.getAll('code').length!==1||!code||code.length>2048)return fail(res,'code'),true;
@@ -142,18 +142,20 @@ function createGate({origin,clientId,clientSecret,requirements,fetcher=fetch,now
     if(!snowflake(user?.id))throw new DiscordFailure('identity');
     const result=await access.verify({accessToken:token.access_token,requirements,userId:user.id,fetcher});
     if(!result.allowed)return redirect(res,'/auth/discord/denied?reason='+encodeURIComponent(reasons[result.reason]?result.reason:'unavailable')),true;
-    if(sessions.size>=limit)throw new DiscordFailure('capacity');
-    const old=readCookie(req,sessionName);sessions.delete(old);
     const id=random(),seconds=Math.min(3600,Math.floor(token.expires_in));
     if(seconds<1)throw new DiscordFailure('token');
-    sessions.set(id,{token:token.access_token,userId:user.id,expires:now()+seconds*1000,checked:now(),checking:null});
+    const old=readCookie(req,sessionName);
+    if(opaque(old))await store.deleteSession(old);
+    if(!await store.setSession(id,{token:token.access_token,userId:user.id,expires:now()+seconds*1000,checked:now()}))throw new DiscordFailure('capacity');
     redirect(res,'/',[cookie(stateName,'',0),cookie(sessionName,id,seconds)]);return true;
    }catch(error){return fail(res,error instanceof DiscordFailure?error.reason:'unknown',error),true;}
   }
   if(url.pathname==='/auth/discord/logout'){
    if(req.method!=='POST')return json(res,405,{error:'Use POST to sign out'}),true;
    if(req.headers.origin!==origin)return json(res,403,{error:'Origin denied'}),true;
-   sessions.delete(readCookie(req,sessionName));redirect(res,'/',[cookie(sessionName,'',0)]);return true;
+   const id=readCookie(req,sessionName);
+   if(opaque(id))await store.deleteSession(id);
+   redirect(res,'/',[cookie(sessionName,'',0)]);return true;
   }
   if(url.pathname==='/auth/discord/cancelled')return page(res,401,'你已取消 Discord 授权，可以重新登录。'),true;
   if(url.pathname==='/auth/discord/failed')return page(res,503,Object.hasOwn(failures,url.searchParams.get('reason'))?failures[url.searchParams.get('reason')]:failures.unknown),true;

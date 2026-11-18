@@ -95,11 +95,11 @@ function streamResponse(text,step=1,type='text/event-stream'){
 test('SSE handles UTF-8 boundaries, CRLF, data without space, DONE and EOF remainder',async()=>{
   const payload='data:{"choices":[{"delta":{"content":"你好"}}]}\r\n\r\ndata: {"choices":[{"delta":{"content":"世界"}}]}\r\n\r\ndata:[DONE]\r\n\r\n';
   assert.equal(await core.readStream(streamResponse(payload),'openai',()=>{}),'你好世界');
-  assert.equal(await core.readStream(streamResponse('data:{"choices":[{"delta":{"content":"尾部"}}]}'),'openai'),'尾部');
+  assert.equal(await core.readStream(streamResponse('data:{"choices":[{"delta":{"content":"尾部"},"finish_reason":"stop"}]}'),'openai'),'尾部');
   await assert.rejects(core.readStream(streamResponse('data:{"error":{"message":"provider failed"}}\n\n'),'openai'),/provider failed/);
 });
 test('Ollama NDJSON preserves final record without newline',async()=>{
-  assert.equal(await core.readStream(streamResponse('{"message":{"content":"a"}}\n{"message":{"content":"b"}}'),'ollama'),'ab');
+  assert.equal(await core.readStream(streamResponse('{"message":{"content":"a"}}\n{"message":{"content":"b"},"done":true}'),'ollama'),'ab');
 });
 test('endpoint normalization accepts both base URLs and full local endpoints',()=>{
   assert.equal(core.endpoint('http://localhost:11434/api/chat','ollama'),'http://localhost:11434/api/chat');
@@ -127,6 +127,53 @@ test('JSON and PNG tEXt character cards preserve Unicode; invalid cards fail cle
   await assert.rejects(core.importCard({name:'bad.json',size:2,text:async()=>'{}'}),/名称和描述/);
 });
 const turnFunctions=['runTavernTurn','setTavernSendingUI','stopTavernStream','regenerateLastTavern','parseUpstore','extractVariables','mergeVariables'];
+
+test('stream completion gates the real turn commit and preserves an incomplete final packet', async () => {
+  const partial = '正文。<upstore>addSmallSum:gold:3</upstore>';
+  for (const scenario of [
+    {reason:'stop', commits:true}, {done:true, commits:true},
+    {reason:'length',done:true}, {}, {allow:true, commits:true},
+    {allow:true,reason:'length',done:true}, {allow:true,invalid:true}, {allow:true,abort:true}
+  ]) {
+    const failure = require('../assets/js/tavern-failure-ui.js').create();
+    const api = {backend:'openai',url:'https://example.invalid',allowUnmarkedEOF:scenario.allow};
+    const packet = {choices:[{delta:{content:partial},finish_reason:scenario.reason}]};
+    let calls = 0;
+    const wire = 'data: ' + JSON.stringify(packet) + '\n\n' +
+      (scenario.done ? 'data: [DONE]\n\n' : scenario.invalid ? 'data: {bad}\n\n' : '');
+    const {state} = context(turnFunctions, {
+      TavernFailureUI:failure, callLLMStream:(messages, opts, onChunk) =>
+        core.request(api, messages, opts, chunk => {
+          onChunk(chunk);
+          if (scenario.abort) state.stopTavernStream();
+        }, async () => { calls++; return streamResponse(wire); })
+    });
+    const player = JSON.stringify(state.GameState.player);
+    await state.runTavernTurn('观察', false);
+    assert.equal(calls, 1);
+    assert.equal(state.getActiveChat().messages.length, scenario.commits ? 2 : 1);
+    assert.equal(state.getActiveChat().variables.gold, scenario.commits ? 13 : 10);
+    assert.equal(state.tavernState.isSending, false);
+    if (scenario.commits || scenario.abort) assert.equal(failure.get('chat-a'), null);
+    else {
+      const row = failure.get('chat-a');
+      assert.equal(row.phase,'response');
+      assert.equal(row.body,partial);
+      assert.equal(JSON.stringify(state.GameState.player),player);
+    }
+  }
+});
+
+test('Ollama terminal records and JSON fallback respect explicit truncation on a tolerant channel', async () => {
+  const api = {backend:'ollama',url:'http://localhost:11434',allowUnmarkedEOF:true};
+  const packet = {message:{content:'尾部'},done:true,done_reason:'length'};
+  for (const response of [streamResponse(JSON.stringify(packet),3,'application/x-ndjson'),Response.json(packet)]) {
+    let received = '';
+    await assert.rejects(core.request(api,[],{onResponseText:t=>received+=t},()=>{},async()=>response),/长度上限/);
+    assert.equal(received,'尾部');
+  }
+  await assert.rejects(core.readStream(streamResponse('{"message":{"content":"片段"},"done":false}'),'ollama'),/结束标记/);
+});
 
 function sceneGame() {
   const requests=[];
@@ -420,6 +467,62 @@ test('quota failure does not show a false save success',()=>{
   const {state,notices}=context(['buildGameSnapshot','createSave','saveSaves','getSaves'],{localStorage:{getItem(){return null;},setItem(){throw Error('QuotaExceeded');}}});
   assert.equal(state.createSave(),false);assert.equal(notices.some(n=>n.type==='success'),false);
 });
+
+test('a 500-message life with 20 rewind points round-trips through JSON import and actual restore', async t => {
+  const {state} = context(['buildGameSnapshot','validateGameSnapshot','restoreGameSnapshot','stopTavernStream']);
+  const saves = state.SaveManager;
+  const player = {name:'备份旅人', lifeId:'roundtrip', inventory:[{id:'food', qty:3}]};
+  state.GameState.player = core.clone(player);
+  const chat = state.getActiveChat();
+  chat.lifeId = player.lifeId;
+  chat.messages = Array.from({length:500}, (_,i) => ({
+    id:'m'+i, role:i%2?'assistant':'user', content:'x'.repeat(2048)
+  }));
+  const originalChat = core.clone(chat);
+  const points = Array.from({length:20}, (_,i) => ({
+    id:'rewind'+i, chatId:chat.id, player:{...player, chapter:i}, variables:{floor:i},
+    gameTime:{day:i+1}, messages:chat.messages.slice(0,460+i*2)
+  }));
+  // Same message ID, different historic content and metadata after a replay.
+  points[3].messages[430] = {...chat.messages[430], content:'重演前的正文', turnBefore:{branch:'old'}};
+  state.TimeRewind.snapshots = points;
+  const packed = state.buildGameSnapshot();
+  assert.equal(packed.version,3);
+  assert.equal(packed.rewindPrefixes[3],430);
+  const json = saves.serialize(packed);
+  const legacy = {...packed, version:2, snapshots:points};
+  delete legacy.rewindPrefixes;
+  const oldJson = JSON.stringify(legacy);
+  assert.ok(Buffer.byteLength(oldJson) > 20*1024*1024);
+  assert.ok(Buffer.byteLength(json) < 2*1024*1024);
+  t.diagnostic('Backup bytes: ' + Buffer.byteLength(oldJson) + ' (v2), ' + Buffer.byteLength(json) + ' (v3)');
+  for (const file of [json, oldJson]) {
+    assert.equal(await saves.importFile(new Blob([file])), true);
+    const row = saves.read().at(-1);
+    assert.equal(row.version,3);
+    state.TimeRewind.snapshots = [];
+    state.GameState.player = {name:'临时角色'};
+    state.tavernState.chats = [];
+    await state.restoreGameSnapshot(row);
+    assert.equal(JSON.stringify(state.getActiveChat()), JSON.stringify(originalChat));
+    assert.equal(JSON.stringify(state.GameState.player), JSON.stringify(player));
+    assert.equal(JSON.stringify(state.TimeRewind.snapshots), JSON.stringify(points));
+    state.TimeRewind.snapshots[0].messages[0].content = '独立修改';
+    assert.equal(state.getActiveChat().messages[0].content, originalChat.messages[0].content);
+    assert.equal(state.TimeRewind.snapshots[1].messages[0].content, originalChat.messages[0].content);
+  }
+});
+
+test('invalid rewind references fail before restore publishes player or database changes', async () => {
+  const {state,records} = context(['buildGameSnapshot','validateGameSnapshot','restoreGameSnapshot','stopTavernStream']);
+  const save = {...state.buildGameSnapshot(), version:3, snapshots:[{chatId:'missing',messages:[]}], rewindPrefixes:[1]};
+  const original = state.GameState.player;
+  assert.equal(await state.SaveManager.importFile(new Blob([JSON.stringify(save)])), false);
+  assert.deepEqual(Array.from(state.SaveManager.read()), []);
+  await assert.rejects(state.restoreGameSnapshot(save), /回溯/);
+  assert.equal(records.size,0);
+  assert.equal(state.GameState.player,original);
+});
 test('save names and handler arguments remain escaped',()=>{
   const {state}=context(['renderSaveListInner','escapeHtml']);
   const result=state.renderSaveListInner([{id:'x\');alert(1);//',name:'<img src=x onerror=alert(1)>',timestamp:1,player:{name:'<svg>'}}]);
@@ -447,11 +550,11 @@ test('the actual application assembler includes defaults alongside custom preset
   assert.equal(result.messages.filter(m=>m.content==='CURRENT_INPUT').length,1);
 });
 
-test('actual outbound chat request includes global lore, prompt regex and player name once',async()=>{
+test('actual outbound chat request includes role-card lore, prompt regex and player name once',async()=>{
   let outbound;
   const {state}=context([...turnFunctions,'assembleTavernPrompt'],{regexScripts:[{findRegex:'原词',replaceString:'青莲',placement:1}],callLLMStream:async(messages)=>{outbound=messages;return '回复';}});
   state.GameState.player.name='测试旅人';state.getActiveChat().userName='玩家';
-  state.tavernState.activeLorebookIds=['global'];
+  state.tavernState.characterCard.lorebookIds=['global'];
   state.tavernState.lorebooks=[{id:'global',name:'已启用',entries:[entry('l',['青莲'],'{{user}}的 UNIQUE_GLOBAL_LORE')]}];
   await state.runTavernTurn('原词',false);
   assert.ok(outbound);const all=outbound.map(m=>m.content).join('\n');assert.ok(all.includes('测试旅人的 UNIQUE_GLOBAL_LORE'));
@@ -462,7 +565,7 @@ test('actual outbound chat request includes global lore, prompt regex and player
 
 test('request inspection detects preset-blocked lore and preview does not generate dice',()=>{
   let rolls=0;const {state}=context(['prepareTavernRequest','assembleTavernPrompt'],{generateDicePool(){rolls++;},getDicePoolText(){return 'DICE';}});
-  state.GameState.player.name='测试者';state.tavernState.activeLorebookIds=['b'];
+  state.GameState.player.name='测试者';state.tavernState.characterCard.lorebookIds=['b'];
   state.tavernState.lorebooks=[{id:'b',name:'书',entries:[entry('e',['关键词'],'HIDDEN_LORE')]}];
   state.tavernState.presets=[{id:'preset',prompt_order:[{identifier:'worldInfoBefore',enabled:false}],settings:{}}];
   const before=JSON.stringify(state.GameState);const out=state.prepareTavernRequest(state.getActiveChat(),'关键词',[],true);
@@ -470,13 +573,31 @@ test('request inspection detects preset-blocked lore and preview does not genera
   assert.ok(!out.result.messages.some(m=>m.content.includes('HIDDEN_LORE')));
 });
 
-test('lore selection save failure preserves both global and chat binding',async()=>{
-  const {state,notices}=context(['toggleLorebookActive'],{renderSettingsTab(){},stopTavernStream(){}});
-  state.db.tavernSettings.put=async()=>{throw Error('quota');};
-  await state.toggleLorebookActive('book',true);
-  assert.equal(state.tavernState.activeLorebookIds.length,0);assert.equal(state.getActiveChat().lorebookIds.length,0);
-  assert.ok(notices.some(n=>n.type==='error'));
+test('lorebook effects commit with the reply and regeneration uses the pre-turn state',async()=>{
+  const sent=[];
+  let fail=true;
+  const {state}=context([...turnFunctions,'assembleTavernPrompt'],{callLLMStream:async messages=>{
+    sent.push(messages);
+    if(fail)throw Error('network');
+    return '回复';
+  }});
+  state.tavernState.characterCard.lorebookIds=['effects'];
+  state.tavernState.lorebooks=[{id:'effects',name:'测试世界书',entries:[
+    entry('sticky',['触发词'],'TIMED_LORE',{placement:'before',sticky:5,cooldown:3})
+  ]}];
+  await state.runTavernTurn('触发词',false);
+  assert.equal(state.getActiveChat().loreEffects,undefined);
+  assert.equal(state.getActiveChat().messages.length,1);
+  fail=false;
+  await state.runTavernTurn('',true);
+  const active=state.getActiveChat().loreEffects;
+  assert.equal(active.length,1);
+  assert.equal(state.getActiveChat().messages.length,2);
+  await state.runTavernTurn('其他话题',false);
+  assert.ok(sent[2].some(m=>m.content.includes('TIMED_LORE')));
+  assert.deepEqual(state.getActiveChat().loreEffects,active);
 });
+
 test('a failed cloud upload retains the old backup and performs no deletion',async()=>{
   const calls=[];
   const {state,notices}=context(['syncToCloud','validateWebhook','buildGameSnapshot'],{fetch:async(url,opts)=>{calls.push({url,...opts});return new Response('',{status:503});}});
@@ -567,16 +688,54 @@ test('flame catalogue has unique ranks and names matching user modifications',()
   for(const f of fires.filter(f=>f.sourceType==='user-supplement')){assert.ok(f.summary.length<65);assert.ok(rendered.includes(f.summary));assert.ok(!rendered.includes(f.desc));}
 });
 
-test('gameplay preference appears once in budgeted payload and never mutates history',()=>{
+test('gameplay preference appears once after the current user input in the budgeted payload',()=>{
  const {state}=context(['assembleTavernPrompt']);const history=[{role:'user',content:'旧对话'}];
  state.GameState.settings.gameplayPrompt={enabled:true,text:'CUSTOM_GAMEPLAY_MARKER'};
  const opts={history,userInput:'本轮输入',preview:true};const r=state.assembleTavernPrompt(opts);
- assert.equal(r.messages.filter(m=>m.content.includes('CUSTOM_GAMEPLAY_MARKER')).length,1);
+ const containingPrompt=r.messages.filter(m=>m.content.includes('CUSTOM_GAMEPLAY_MARKER'));
+ assert.equal(containingPrompt.length,1);
+ assert.equal(containingPrompt[0].role,'user');
+ assert.match(containingPrompt[0].content,/^本轮输入\n\n【本轮附加提示】/);
+ assert.equal(r.messages.filter(m=>m.content.includes('本轮输入')).length,1);
+ assert.equal(r.messages.find(m=>m.content==='旧对话').role,'user');
  assert.equal(history.length,1);assert.equal(history[0].content,'旧对话');
  state.GameState.settings.gameplayPrompt.enabled=false;
  assert.ok(!JSON.stringify(state.assembleTavernPrompt(opts)).includes('CUSTOM_GAMEPLAY_MARKER'));
  state.GameState.settings.gameplayPrompt={enabled:true,text:'   '};
- assert.ok(!JSON.stringify(state.assembleTavernPrompt(opts)).includes('【玩家玩法偏好】'));
+ assert.ok(!JSON.stringify(state.assembleTavernPrompt(opts)).includes('【本轮附加提示】'));
+});
+
+test('gameplay preferences travel with each turn and regenerate without entering chat saves',async()=>{
+ const requests=[];
+ const {state,records}=context([...turnFunctions,'assembleTavernPrompt'],{
+  callLLMStream:async messages=>{requests.push(messages);return '回复';}
+ });
+ state.GameState.settings.gameplayPrompt={enabled:true,text:'HIDDEN_GAMEPLAY_MARKER'};
+ await state.runTavernTurn('第一句',false);
+ await state.runTavernTurn('第二句',false);
+ await state.regenerateLastTavern();
+ assert.equal(requests.length,3);
+ for(const [index,messages] of requests.entries()){
+  const withPrompt=messages.filter(m=>m.content.includes('HIDDEN_GAMEPLAY_MARKER'));
+  assert.equal(withPrompt.length,1);
+  assert.equal(withPrompt[0].role,'user');
+  assert.match(withPrompt[0].content,index===0?/^第一句\n\n/:/^第二句\n\n/);
+  if(index>0)assert.ok(messages.some(m=>m.role==='user'&&m.content==='第一句'));
+ }
+ for(const chat of [state.getActiveChat(),records.get('chats:chat-a')]){
+  assert.equal(JSON.stringify(chat.messages).includes('HIDDEN_GAMEPLAY_MARKER'),false);
+  assert.deepEqual(Array.from(chat.messages,m=>m.content),['第一句','回复','第二句','回复']);
+ }
+});
+
+test('assistant prefill stays verbatim while gameplay prompts accompany continuation',()=>{
+ const {state}=context(['assembleTavernPrompt']);
+ state.GameState.settings.gameplayPrompt={enabled:true,text:'CONTINUATION_GAMEPLAY_MARKER'};
+ const result=state.assembleTavernPrompt({preset:{settings:{continue_prefill:true}},generationType:'continue',userInput:'原有续写前缀'});
+ assert.equal(result.messages.filter(m=>m.role==='assistant'&&m.content==='原有续写前缀').length,1);
+ const withPrompt=result.messages.filter(m=>m.content.includes('CONTINUATION_GAMEPLAY_MARKER'));
+ assert.equal(withPrompt.length,1);
+ assert.equal(withPrompt[0].role,'system');
 });
 test('gameplay save persists enabled text and rolls back in-memory config on storage error',()=>{
  const {state,el,notices}=context(['saveGameplayPrompt','saveToLocalStorage'],{Economy:{},StudioState:{},QuestSystem:{}});
@@ -605,7 +764,7 @@ test('optional gameplay switches never alter the enabled clear prompt',()=>{
  for(const [a,b] of [[false,false],[true,false],[false,true],[true,true],[true,false],[false,false]]){
   extras.shushan.enabled=a;extras.intense.enabled=b;
   const messages=state.assembleTavernPrompt({userInput:'行动',preview:true}).messages;
-  const block=messages.find(m=>m.content.includes('【玩家玩法偏好 · 清水】')).content;
+  const block=messages.find(m=>m.role==='user'&&m.content.includes('【本轮附加提示】')).content;
   assert.ok(block.includes(line));assert.ok(block.includes('保留前文。'));assert.ok(block.includes('保留后文。'));
   assert.equal(extras.clear.text,original);
  }
@@ -613,7 +772,7 @@ test('optional gameplay switches never alter the enabled clear prompt',()=>{
 
 test('story quests commit with the assistant turn, survive saving and regenerate without duplicates',async()=>{
  const update={action:'create',name:'商道补给',desc:'商人提出补水建议',objective:'买到水囊',grade:'黄',reward:'约定报酬'};
- const {state,records}=context(turnFunctions,{callLLMStream:async()=> '正文<quest_updates>'+JSON.stringify([update])+'</quest_updates>'});
+ const {state,records}=context(turnFunctions,{callLLMStream:async()=> '商人提出补水建议。<quest_updates>'+JSON.stringify([update])+'</quest_updates>'});
  await state.runTavernTurn('问商人',false);assert.equal(state.GameState.player.storyQuests.active.length,1);
  assert.ok(!state.getActiveChat().messages.at(-1).content.includes('quest_updates'));
  assert.equal(records.get('tavernSettings:main').playerState.storyQuests.active.length,1);

@@ -19,7 +19,7 @@ var SummaryUI=(function(){
  function tab(key){switchSummaryTab(key);}
  function go(view){switchGameView(view,document.querySelector('[data-view="'+view+'"]'));}
  function people(){DoupoPanels.rankTab='beauties';go('flames');DoupoPanels.rankings('beauties');}
- function source(id){const row=chat()?.messages?.find(m=>m.id===id);if(!row){showToast('原文不在当前会话中，记录仍保留','info');return;}go('tavern');renderTavernMessages();const anchor=Array.from(document.querySelectorAll('[data-summary-message]')).find(e=>e.dataset.summaryMessage===id);if(anchor)anchor.scrollIntoView({block:'start'});else showToast('已打开当前会话，请查看对应正文','info');}
+ function source(id){const row=chat()?.messages?.find(m=>m.id===id);if(!row){showToast('原文不在当前会话中，记录仍保留','info');return;}go('tavern');renderTavernMessages(id);const anchor=Array.from(document.querySelectorAll('[data-summary-message]')).find(e=>e.dataset.summaryMessage===id);if(anchor)anchor.scrollIntoView({block:'start'});else showToast('已打开当前会话，请查看对应正文','info');}
  function draft(index){if(busy()){showToast('请先结束推演或移动','info');return;}const input=document.getElementById('tavern-input');if(!input)return;if(input.value.trim()){showToast('聊天中已有草稿，请先整理','info');return;}const s=view?.suggestions[index];let text;if(index==='free'){text=document.getElementById('sum-free-intent').value.trim();if(!text){showToast('请先填写自己的打算','info');return;}}else if(s)text=s.text;else return;input.value='【下一步打算】'+text+'\n先核对已知条件、实际地点、身体状况与代价，不预设成功。时间与资源只按真实发生的行为结算。';go('tavern');input.focus();showToast('已写入草稿，尚未发送','info');}
  return {render,field,commit,addGoal,toggle,correct,tab,go,people,source,draft,isBusy:()=>saving};
 })();

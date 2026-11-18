@@ -21,10 +21,11 @@
   if(picker)picker.value=modelNames(a.models||[]).includes(a.model)?a.model:'';
  }
  function change(id,field,value){
-  const allowed=['name','url','apiKey','model','backend','enabled','thinkingLevel','localRelay'];if(!allowed.includes(field))return false;
+  const allowed=['name','url','apiKey','model','backend','enabled','thinkingLevel','localRelay','allowUnmarkedEOF','idleTimeoutSeconds'];if(!allowed.includes(field))return false;
   const next=core.clone(GameState.settings),a=(next.apis||[]).find(x=>x.id===id);if(!a)return false;
+  if(field==='idleTimeoutSeconds'){value=Number(value);if(!Number.isFinite(value)||value<0||value>3600)return false;}
   if(field==='backend'&&!['openai','ollama','kobold','gemini'].includes(value))return false;
-  if(field==='localRelay'&&typeof value!=='boolean')return false;
+  if(['localRelay','allowUnmarkedEOF'].includes(field)&&typeof value!=='boolean')return false;
   if(field==='thinkingLevel'&&!['default','minimal','low','medium','high'].includes(value))return false;
   const invalidate=['url','backend','apiKey','localRelay'].includes(field)&&a[field]!==value;
   a[field]=value;if(field==='apiKey')a.key=value;
@@ -60,6 +61,12 @@
   }catch(e){if(jobs.get(id)===ctl)message(ctl.signal.aborted?'查询已取消或超时；当前模型已保留':e instanceof TypeError?'无法查询：请检查地址、网络及服务端 CORS；当前模型已保留':e.message);}
   finally{clearTimeout(timeout);if(jobs.get(id)===ctl){jobs.delete(id);queryState(id,false);}}
  }
+ function streamSettings(api) {
+   if (!['openai','ollama'].includes(api.backend || 'openai')) return '';
+   return `<label class="api-enabled"><input type="checkbox" ${api.allowUnmarkedEOF === true ? 'checked' : ''}
+     onchange="if(!ApiSettings.change(${arg(api.id)},'allowUnmarkedEOF',this.checked))this.checked=!this.checked">接受无结束标记的流式回复</label>
+     <p class="wiring-help">仅在此渠道从不发送结束标记时开启。提前关闭的连接可能被当作完整正文。</p>`;
+ }
  function render(openId){
   const host=document.getElementById('api-cards-container');if(!host)return;
   const opened=new Map(Array.from(host.querySelectorAll?.('details[data-api-id]')||[],node=>[node.dataset.apiId,node.open]));
@@ -75,6 +82,8 @@
     <div class="api-model-controls"><label class="api-field">4 · 选择模型<select id="api-model-select-${esc(a.id)}" aria-label="选择可用模型" ${models.length?'':'disabled'} onchange="ApiSettings.pickModel(${arg(a.id)},this.value)"><option value="" ${listed?'':'selected'} disabled>${models.length?'请选择渠道返回的模型':'请先查询模型列表'}</option>${models.map(m=>`<option value="${esc(m)}" ${a.model===m?'selected':''}>${esc(m)}</option>`).join('')}</select></label><button id="api-model-query-${esc(a.id)}" class="text-btn" ${busy?'disabled':''} onclick="ApiSettings.sync(${arg(a.id)})">${busy?'查询中…':'查询模型'}</button></div>
     <p id="sync-status-${esc(a.id)}" class="wiring-help" role="status" aria-live="polite" aria-busy="${busy}">${busy?'正在查询模型…':models.length?'已保存 '+models.length+' 个模型，可直接下拉选择。'+(a.model&&!listed?' 当前手填模型已保留。':''):'填写地址与 Key 后查询。只获取模型列表，不发送聊天。'}</p>
     <label class="api-field">当前模型标识（也可手填）<input id="api-model-input-${esc(a.id)}" value="${esc(a.model)}" placeholder="填写服务商给出的模型标识" onchange="ApiSettings.change(${arg(a.id)},'model',this.value)"></label>
+    <label class="api-field">无数据等待时限（秒，0 表示手动停止）<input type="number" min="0" max="3600" value="${esc(a.idleTimeoutSeconds??300)}" onchange="if(!ApiSettings.change(${arg(a.id)},'idleTimeoutSeconds',this.value))ApiSettings.render(${arg(a.id)})"></label>
+    ${streamSettings(a)}
     ${geminiSettings(a)}<div class="api-actions"><button class="text-btn" onclick="ApiSettings.validate(${arg(a.id)})">保存并校验</button><button class="text-btn" ${a.enabled===false?'disabled':''} onclick="ModelProbeUI.openApi(${arg(a.id)})">路由测试</button><button class="text-btn" onclick="ApiSettings.select(${arg(a.id)})">用于主聊天</button></div>
     <label class="api-enabled"><input type="checkbox" ${a.enabled===false?'':'checked'} onchange="ApiSettings.change(${arg(a.id)},'enabled',this.checked)">启用接口</label><button class="text-btn danger" onclick="ApiSettings.remove(${arg(a.id)})">删除接口</button>
    </details>`;
@@ -82,6 +91,6 @@
  }
  function geminiSettings(a){if(a.backend!=='gemini')return '';return '<label><input type="checkbox" '+(a.localRelay?'checked':'')+' onchange="ApiSettings.change('+arg(a.id)+',&quot;localRelay&quot;,this.checked)">本机反代同源通道（localhost:8080）</label><p class="wiring-help">反代未允许跨域时开启；页面需由 node tools/serve.cjs 启动。</p><label class="api-field">Gemini 思考级别<select onchange="ApiSettings.change('+arg(a.id)+',&quot;thinkingLevel&quot;,this.value)">'+[['default','模型默认'],['low','低'],['medium','中'],['high','高'],['minimal','极低（仅部分模型支持）']].map(([v,t])=>'<option value="'+v+'" '+((a.thinkingLevel||'default')===v?'selected':'')+'>'+t+'</option>').join('')+'</select></label><p class="wiring-help">地址填反代根地址或 /v1beta；系统自动补齐原生端点。模型填 gemini 名称。Gemini 2.5 请选择模型默认。</p>';}
  function backup(body){body.innerHTML=`<details class="settings-card backup-card"><summary><strong>存档与备份</strong><span>本地／Discord</span></summary><h4>本地存档</h4><p class="wiring-help">导出完整进度，或导入JSON后在存档管理中加载；不含API密钥。</p><div class="api-actions"><button class="text-btn" onclick="ApiSettings.exportProgress()">导出当前进度</button><label class="text-btn">导入存档<input type="file" accept=".json" hidden onchange="importSave(this.files[0])"></label><button class="text-btn" onclick="openSaveManager()">管理与加载</button></div><h4>Discord 云备份</h4><p class="wiring-help">① 保存你自己的 Webhook　② 备份进度　③ 从云端恢复。会上传聊天与角色档案，不含API密钥，无需账号授权。</p><label class="api-field">Webhook 地址<input id="discord-webhook-input" type="password" autocomplete="off" value="${esc(GameState.settings.discordWebhook||'')}" placeholder="https://discord.com/api/webhooks/…"></label><button class="text-btn" onclick="saveDiscordConfig()">保存地址</button><div class="api-actions"><button class="text-btn" onclick="syncToCloud()">备份到云端</button><button class="text-btn" onclick="restoreFromCloud()">从云端恢复</button><button class="text-btn" onclick="restoreFromLocal()">恢复上次备份副本</button></div><details><summary>API 配置的本机备份</summary><p class="wiring-help">含Key，仅存本浏览器，不随存档上传。</p><button class="text-btn" onclick="backupApiConfig()">备份配置</button><button class="text-btn" onclick="restoreApiConfig()">恢复配置</button></details></details>`;}
- function exportProgress(){try{const data=buildGameSnapshot(),url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='doupo-save-'+Date.now()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(e){showToast('无法导出：'+e.message,'error');}}
+ function exportProgress(){try{const data=buildGameSnapshot(),url=URL.createObjectURL(new Blob([SaveManager.serialize(data)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='doupo-save-'+Date.now()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(e){showToast('无法导出：'+e.message,'error');}}
  return {modelsURL,modelNames,fetchModels,commit,change,pickModel,select,add,remove,validate,sync,render,backup,exportProgress};
 });

@@ -2,6 +2,19 @@ const {test}=require('node:test'),assert=require('node:assert/strict'),fs=requir
 const data=require('../assets/js/world-data.js'),core=require('../assets/js/world-core.js');
 function fresh(id='wutan'){const state=core.initial(data,id,'regression');if(id==='wutan')state.pose={sceneId:'wutan',x:48,y:50,direction:0};return {state,player:{name:'旅人',realm:'斗之气·三段',inventory:[{name:'干粮',qty:10},{name:'水囊',qty:10},{name:'低阶药材',qty:3}],exploration:state},economy:{gold:100},gameTime:{era:'斗气历',year:1,month:1,day:1,hour:8,minute:0,totalHours:0},worldState:{location:'乌坦城'},questSystem:{quests:[{id:'custom'}],completed:[],failed:[]}};}
 const step=(c,type,extra={})=>core.transition(data,c,{type,...extra});
+test('revisiting a merchant follows the actual commission and never repeats its payout',()=>{
+ const npcId='su-merchant',npc=data.npcs.find(n=>n.id===npcId);
+ let c=fresh();
+ c=step(c,'talk',{npcId});assert.ok(c.message.endsWith(npc.topic));
+ c=step(c,'accept',{npcId});
+ c=step(c,'talk',{npcId});assert.match(c.message,/空着一格/);
+ const before=c.economy.gold;
+ c=step(c,'complete',{npcId});assert.equal(c.economy.gold,before+12);
+ c=step(JSON.parse(JSON.stringify(c)),'talk',{npcId});
+ assert.match(c.message,/记在你名下/);
+ assert.equal(c.economy.gold,before+12);
+ assert.equal(c.questSystem.completed.filter(q=>q.id==='map-'+npcId).length,1);
+});
 function approach(c,npcId){const npc=core.nearbyNpcs(data,c).find(n=>n.id===npcId),n=core.node(data,npc.locationId);return step(c,'walk',{sceneId:npc.scene,x:n.x,y:n.y});}
 test('catalogue: unique IDs, valid routes, connected playable nodes and real local assets',()=>{
  assert.equal(data.nodes.length,323);assert.equal(new Set(data.nodes.map(n=>n.id)).size,323);assert.equal(data.scenes.length,44);

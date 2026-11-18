@@ -74,3 +74,14 @@ test('blank endpoints report the missing address without a request',async()=>{
  const s=setup(),nodes=controls(s);s.GameState.settings.apis[0].url='';s.fetch=()=>{throw Error('Must not request');};
  await s.ApiSettings.sync('one');assert.match(nodes['sync-status-one'].textContent,/请先填写接口地址/);
 });
+test('EOF compatibility is a boolean preference of one channel', () => {
+  const s = setup();
+  s.GameState.settings.apis.push({id:'two',backend:'openai'});
+  assert.equal(s.ApiSettings.change('one','allowUnmarkedEOF',true),true);
+  assert.equal(s.GameState.settings.apis[0].allowUnmarkedEOF,true);
+  assert.equal(s.GameState.settings.apis[1].allowUnmarkedEOF,undefined);
+  assert.equal(s.ApiSettings.change('one','allowUnmarkedEOF','true'),false);
+  s.saveToLocalStorage = () => false;
+  assert.equal(s.ApiSettings.change('one','allowUnmarkedEOF',false),false);
+  assert.equal(s.GameState.settings.apis[0].allowUnmarkedEOF,true);
+});

@@ -1,18 +1,31 @@
 /* Shared, framework-free chat logic. Also importable by the Node regression suite. */
 (function(root, factory) {
-  var api = factory(typeof module === 'object' && module.exports ? require('./preset-core.js') : root.PresetCore,typeof module === 'object' && module.exports ? require('./model-route-core.js') : root.ModelRouteCore,typeof module === 'object' && module.exports ? require('./model-profile-core.js') : root.ModelResponseProfile);
+  var api = factory(typeof module === 'object' && module.exports ? require('./preset-core.js') : root.PresetCore,typeof module === 'object' && module.exports ? require('./model-route-core.js') : root.ModelRouteCore,typeof module === 'object' && module.exports ? require('./model-profile-core.js') : root.ModelResponseProfile,typeof module === 'object' && module.exports ? require('./lorebook-core.js') : root.LorebookCore);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.TavernCore = api;
-})(typeof globalThis !== 'undefined' ? globalThis : this, function(PresetCore,ModelRouteCore,ModelResponseProfile) {
+})(typeof globalThis !== 'undefined' ? globalThis : this, function(PresetCore,ModelRouteCore,ModelResponseProfile,LorebookCore) {
   'use strict';
   var blocked = new Set(['__proto__', 'prototype', 'constructor']);
   var secrets = /^(api_?key|key|authorization|access_?token|refresh_?token|token|password|secret|discordWebhook|discordAuthCode)$/i;
+  function credentialParam(name) {
+    return /^(?:key|api[_-]?key|token|access[_-]?token|refresh[_-]?token|client[_-]?secret|x-amz-signature|auth(?:orization)?|secret|signature|sig|x-api-key|x-goog-api-key)$/i.test(name);
+  }
+  function cleanAddress(value) {
+    try {
+      const url = new URL(value);
+      const sensitive = [...url.searchParams.keys()].filter(credentialParam);
+      if (!sensitive.length && !url.password && !url.username) return value;
+      sensitive.forEach(k => url.searchParams.delete(k));
+      url.password = ''; url.username = '';
+      return url.href;
+    } catch { return value; }
+  }
   function clone(value, redact) {
     if (Array.isArray(value)) return value.map(function(v) { return clone(v, redact); });
     if (!value || typeof value !== 'object') return value;
     var out = {};
     Object.keys(value).forEach(function(k) {
-      if (!blocked.has(k) && !(redact && secrets.test(k))) out[k] = clone(value[k], redact);
+      if (!blocked.has(k) && !(redact && secrets.test(k))) out[k] = redact && /^(?:url|endpoint|baseurl|base_url)$/i.test(k) && typeof value[k] === 'string' ? cleanAddress(value[k]) : clone(value[k], redact);
     });
     return out;
   }
@@ -38,6 +51,7 @@
     url.pathname=path;url.search='';url.hash='';return url.href.replace(/\/$/,'');
   }
   function endpoint(base, backend, model, stream) {
+    if(cleanAddress(base)!==base)throw Error('接口地址含认证信息，请将密钥移到 Key 栏');
     if(backend==='gemini'){
       var prefix=geminiBase(base);if(!model)return prefix;
       model=String(model).replace(/^models\//,'');
@@ -65,72 +79,51 @@
   }
   function checkAbort(signal) { if (signal && signal.aborted) throw abortError(); }
 
+  function evaluateLorebooks(text, books, options) {
+    return LorebookCore.evaluate(String(text || ''), books || [], options || {}, estimateTokens);
+  }
   function matchLorebooks(text, books, options) {
-    options = options || {};
-    var maxDepth = options.maxDepth == null ? 3 : options.maxDepth;
-    var budget = options.budget == null ? 8192 : options.budget;
-    var seen = new Set(options.existing || []), used = 0, result = [], queue = [];
-    var entries = [];
-    var trace = options.trace;
-    function record(item, status, depth) {
-      if (!trace) return;
-      var id=item.book.id+':'+item.entry.id, row=trace.find(function(x){return x.id===id;});
-      if(row && row.status==='matched')return;
-      var value={id:id,bookId:item.book.id,bookName:item.book.name,entryId:item.entry.id,label:item.entry.comment || (item.entry.keys || []).join('、') || '无名称条目',status:status,depth:depth};
-      if(row)Object.assign(row,value);else trace.push(value);
-    }
-    (books || []).forEach(function(b) { (b.entries || []).forEach(function(e) { entries.push({ book:b, entry:e }); }); });
-    entries.sort(function(a, b) { return (b.entry.priority ?? b.entry.order ?? 0) - (a.entry.priority ?? a.entry.order ?? 0); });
-    function hits(keys, input) { return (keys || []).filter(Boolean).map(function(k) { return input.includes(String(k).toLowerCase()); }); }
-    function matches(e, input) {
-      if (!hits(e.keys, input).some(Boolean)) return false;
-      if (!e.selective || !(e.secondaryKeys || []).filter(Boolean).length) return true;
-      var values = hits(e.secondaryKeys, input), logic = e.selectiveLogic ?? 0;
-      if (logic === 1 || logic === 'not_all') return !values.every(Boolean);
-      if (logic === 2 || logic === 'not_any') return !values.some(Boolean);
-      if (logic === 3 || logic === 'and') return values.every(Boolean);
-      return values.some(Boolean);
-    }
-    function scan(input, depth) {
-      entries.forEach(function(item) {
-        var e = item.entry, identity = item.book.id + ':' + e.id;
-        if (e.enabled === false || e.disable === true) {record(item,'disabled',depth);return;}
-        if (seen.has(identity) || seen.has(e.id)) return;
-        if (depth > 0 && (e.excludeRecursion || e.exclude_recursion || e.constant)) return;
-        if (!(depth === 0 && e.constant) && !matches(e, input)) {record(item,'no-match',depth);return;}
-        var cost = estimateTokens(e.content);
-        if (used + cost > budget) {record(item,'budget',depth);return;}
-        record(item,'matched',depth);
-        seen.add(identity); used += cost;
-        result.push({bookId:item.book.id, bookName:item.book.name, entry:e, position:e.position || 0, isConstant:!!e.constant, isRecursive:depth > 0});
-        if (!e.noRecurse && !e.preventRecursion && !e.prevent_recursion && depth < maxDepth) queue.push({text:String(e.content || '').toLowerCase(), depth:depth + 1});
-      });
-    }
-    scan(String(text || '').toLowerCase(), 0);
-    while (queue.length) { var next = queue.shift(); scan(next.text, next.depth); }
-    return result;
+    return evaluateLorebooks(text, books, options).matches;
   }
 
   function promptPlan(options) {
-    var preset = options.preset || {}, card = options.characterCard || {}, groups = {before:[], after:[], depth:[]};
+    var preset = options.preset || {}, card = options.characterCard || {};
+    var groups = Object.fromEntries(['before','after','examples-before','examples-after','an-top','an-bottom'].map(k=>[k,[]]));
+    var outlets = new Map(), depthInjections = [];
     var ps=PresetCore ? PresetCore.settings(preset) : {}, generationType=options.generationType||'normal';
     function format(template,text,key){return text?String(template??key).split(key).join(text):'';}
-    (options.lorebookMatches || []).forEach(function(m) {
-      var p = Number(m.position) || 0;
-      if (p < 2) groups[p === 0 ? 'before' : 'after'].push('[' + m.bookName + '] ' + m.entry.content);
-      else groups.depth.push({role:'system', content:'[' + m.bookName + '] ' + m.entry.content, depth:p - 2, order:m.entry.order ?? 100});
+    function body(rows) { return rows.map(r=>r.content).join('\n\n'); }
+    function loreIds(rows) { return rows.map(r=>r.id).filter(Boolean); }
+    var lore = (options.lorebookMatches || []).slice().sort((a,b)=>LorebookCore.priority(a.entry)-LorebookCore.priority(b.entry));
+    lore.forEach(function(m) {
+      var p = m.placement || LorebookCore.placement({...m.entry,position:m.position ?? m.entry.position});
+      var content = (p.legacy?'[' + m.bookName + '] ':'') + (m.content ?? m.entry.content);
+      var id = m.bookId==null||m.entry.id==null?null:LorebookCore.identity(m.bookId,m.entry.id);
+      if (p.slot === 'depth') {
+        depthInjections.push({role:p.role,content,depth:p.depth,order:LorebookCore.priority(m.entry),loreIds:id?[id]:[],worldDepth:!p.legacy});
+      } else if (p.slot === 'outlet') {
+        var key = String(m.entry.outletName || '').trim();
+        if (key) outlets.set(key,[{content,id},...(outlets.get(key)||[])]);
+      } else groups[p.slot].push({content,id});
     });
+    var an = options.authorNote;
+    if (an?.active) {
+      var note = [...groups['an-top'],{content:an.content||''},...groups['an-bottom']];
+      var noteContent = body(note.filter(r=>r.content.trim()));
+      if (noteContent) depthInjections.push({role:an.role,content:noteContent,depth:an.depth,order:100,loreIds:loreIds(note),worldDepth:true});
+    }
     var aliases = {system_main:'main', system_nsfw:'nsfw', world_info_before:'worldInfoBefore', world_info_after:'worldInfoAfter', char_description:'charDescription', char_personality:'charPersonality', world_info:'worldInfo'};
     function id(v) { return aliases[v] || v; }
     var dynamic = {
       main:preset.prompt_main || '', nsfw:preset.prompt_nsfw || '', jailbreak:preset.jailbreak || '',
-      worldInfoBefore:groups.before.join('\n\n'), worldInfoAfter:groups.after.join('\n\n'), worldInfo:groups.before.concat(groups.after).join('\n\n'),
+      worldInfoBefore:body(groups.before), worldInfoAfter:body(groups.after), worldInfo:body(groups.before.concat(groups.after)),
       charDescription:card.description || '', charPersonality:card.personality || '', scenario:card.scenario || '',
-      personaDescription:options.persona || '', dialogueExamples:card.mes_example || '', chatHistory:null, userInput:null
+      personaDescription:options.persona || '', dialogueExamples:[body(groups['examples-before']),card.mes_example || card.exampleDialogue || '',body(groups['examples-after'])].filter(Boolean).join('\n\n'), chatHistory:null, userInput:null
     };
-    dynamic.worldInfoBefore=format(ps.wi_format,dynamic.worldInfoBefore,'{0}');
-    dynamic.worldInfoAfter=format(ps.wi_format,dynamic.worldInfoAfter,'{0}');
-    dynamic.worldInfo=format(ps.wi_format,dynamic.worldInfo,'{0}');
+    var loreFormat = String(ps.wi_format||'').trim() ? ps.wi_format : '{0}';
+    dynamic.worldInfoBefore=format(loreFormat,dynamic.worldInfoBefore,'{0}');
+    dynamic.worldInfoAfter=format(loreFormat,dynamic.worldInfoAfter,'{0}');
+    dynamic.worldInfo=format(loreFormat,dynamic.worldInfo,'{0}');
     dynamic.scenario=format(ps.scenario_format,dynamic.scenario,'{{scenario}}');
     dynamic.charPersonality=format(ps.personality_format,dynamic.charPersonality,'{{personality}}');
     var prompts = (preset.prompts || []).map(function(p) { return Object.assign({}, p, {identifier:id(p.identifier)}); });
@@ -142,7 +135,21 @@
     if (!configured.length && !preset.st_fields && !preset.explicitOrder) configured = (preset.promptOrder || []).map(function(p) { return {identifier:id(p.id), enabled:p.enabled}; });
     if (!configured.length && !preset.st_fields && !preset.explicitOrder) configured = prompts.map(function(p) { return {identifier:p.identifier, enabled:p.enabled}; });
     if (!configured.length && !preset.st_fields && !preset.explicitOrder) configured = Object.keys(dynamic).filter(function(k) { return k !== 'worldInfo'; }).map(function(k) { return {identifier:k}; });
-    var has = new Set(), blocks = [], depth = groups.depth.slice();
+    var has = new Set(), blocks = [], depth = depthInjections;
+    var idsByBlock = {worldInfoBefore:loreIds(groups.before),worldInfoAfter:loreIds(groups.after),
+      worldInfo:loreIds(groups.before.concat(groups.after)),dialogueExamples:loreIds(groups['examples-before'].concat(groups['examples-after']))};
+    if (!loreFormat.includes('{0}')) {
+      idsByBlock.worldInfoBefore=[];
+      idsByBlock.worldInfoAfter=[];
+      idsByBlock.worldInfo=[];
+    }
+    function resolveOutlets(content, ids) {
+      return String(content).replace(/\{\{outlet::([^{}]+)\}\}/gi, function(_, key) {
+        var rows = outlets.get(key.trim()) || [];
+        ids.push(...loreIds(rows));
+        return body(rows);
+      });
+    }
     function add(config) {
       var identifier = id(config.identifier || config.id), p = prompts.find(function(v) { return v.identifier === identifier; });
       if (has.has(identifier)) return;
@@ -160,7 +167,10 @@
       if(identifier==='dialogueExamples'&&ps.new_example_chat_prompt)content=ps.new_example_chat_prompt+'\n'+content;
       var replacements = {user:options.userName || '玩家', char:card.name || '角色', scenario:card.scenario || '', personality:card.personality || '', description:card.description || '', location:options.location || ''};
       content = String(content).replace(/\{\{(user|char|scenario|personality|description|location)\}\}/g, function(_, key) { return replacements[key]; });
-      var block = {role:['system','user','assistant'].includes(p.role) ? p.role : 'system', content:content};
+      var included = (idsByBlock[identifier] || []).slice();
+      if (!Object.hasOwn(idsByBlock,identifier)) content = resolveOutlets(content,included);
+      if (!content.trim()) return;
+      var block = {role:['system','user','assistant'].includes(p.role) ? p.role : 'system',content,loreIds:included};
       if ([1,6].includes(Number(p.injection_position))) { block.depth = Number(p.injection_position) === 6 ? 4 : Math.max(0, Number(p.injection_depth) || 0); block.order = p.injection_order ?? 100; depth.push(block); }
       else blocks.push(block);
     }
@@ -170,8 +180,17 @@
     ['charDescription','charPersonality','scenario','worldInfoBefore','worldInfoAfter'].forEach(function(k) {
       if (!preset.st_fields && !preset.explicitOrder && !has.has(k) && !(k.startsWith('worldInfo') && has.has('worldInfo'))) add({identifier:k});
     });
+    if (!preset.st_fields && !preset.explicitOrder && !has.has('dialogueExamples') &&
+        (groups['examples-before'].length || groups['examples-after'].length)) {
+      add({identifier:'dialogueExamples'});
+      if (blocks.at(-1)?.loreIds?.some(id=>idsByBlock.dialogueExamples.includes(id))) {
+        var examples = blocks.pop();
+        var historyIndex = blocks.findIndex(b=>b.marker==='chatHistory'||b.marker==='userInput');
+        blocks.splice(historyIndex<0?blocks.length:historyIndex,0,examples);
+      }
+    }
     // History/input cannot be silently disabled: they define the turn itself.
-    if (!has.has('chatHistory') && !blocks.some(function(b) { return b.marker === 'chatHistory'; })) blocks.push({marker:'chatHistory'});
+    if (!blocks.some(function(b) { return b.marker === 'chatHistory'; })) blocks.push({marker:'chatHistory'});
     if (!blocks.some(function(b) { return b.marker === 'userInput'; })) blocks.push({marker:'userInput'});
     // Depth-injected lore uses the same macros as ordinary preset blocks.
     depth.forEach(function(d){d.content=String(d.content||'').replace(/\{\{(user|char|location)\}\}/g,function(_,key){return key==='user'?(options.userName||'玩家'):key==='char'?(card.name||'角色'):(options.location||'');});});
@@ -183,17 +202,25 @@
     var maxContext = Number(options.maxContext) || 32768, reserve = Number(options.maxOutput) || 1024;
     var limit = maxContext - reserve;
     if (limit <= 0) throw new Error('最大回复长度必须小于上下文容量');
+    var includedLore = new Set();
     function build() {
+      includedLore.clear();
+      function emit(out,m) {
+        (m.loreIds || []).forEach(id=>includedLore.add(id));
+        out.push({role:m.role,content:m.content});
+      }
       var inserted = history.map(function() { return []; }); inserted.push([]);var tail=[];
       plan.depth.slice().sort(function(a,b) { return a.order - b.order; }).forEach(function(d) {
-        if(plan.strictDepth && d.depth===0)tail.push({role:d.role,content:d.content});else inserted[Math.max(0, history.length - d.depth+(plan.strictDepth&&options.userInput?1:0))].push({role:d.role, content:d.content});
+        const offset = (plan.strictDepth || d.worldDepth) && options.userInput ? 1 : 0;
+        if ((plan.strictDepth || d.worldDepth) && d.depth===0) tail.push(d);
+        else inserted[Math.min(history.length,Math.max(0,history.length-d.depth+offset))].push(d);
       });
       history.forEach(function(m, i) { inserted[i].push(m); });
       var result = options.system ? [{role:'system', content:options.system}] : [];
       plan.blocks.forEach(function(b) {
-        if (b.marker === 'chatHistory') inserted.forEach(function(items) { result.push.apply(result, items); });
-        else if (b.marker === 'userInput') { if (options.userInput) result.push({role:plan.generationType==='continue'&&plan.settings.continue_prefill?'assistant':'user', content:options.userInput});tail.forEach(function(m){result.push(m);}); }
-        else result.push({role:b.role, content:b.content});
+        if (b.marker === 'chatHistory') inserted.forEach(items=>items.forEach(m=>emit(result,m)));
+        else if (b.marker === 'userInput') { if (options.userInput) result.push({role:plan.generationType==='continue'&&plan.settings.continue_prefill?'assistant':'user', content:options.userInput});tail.forEach(m=>emit(result,m)); }
+        else emit(result,b);
       });
       if(plan.settings && (plan.settings.squash_system_messages || plan.settings.custom_prompt_post_processing==='merge'))result=result.reduce(function(out,m){var last=out[out.length-1];if(last&&last.role==='system'&&m.role==='system')last.content+='\n\n'+m.content;else out.push(Object.assign({},m));return out;},[]);
       return result;
@@ -207,7 +234,7 @@
       messages = build();
     }
     if (cost() > limit) throw new Error('角色、世界书和固定规则超出上下文预算，请减少启用内容或提高上下文容量');
-    return {messages:messages, estimatedTokens:cost(), removedMessages:removed, estimateOnly:true};
+    return {messages:messages, estimatedTokens:cost(), removedMessages:removed, estimateOnly:true, includedLore:[...includedLore]};
   }
 
   // Content protocol parser: retain the entire accumulated response; chunks are not sections.
@@ -363,10 +390,27 @@
     return {feed:function(chunk) { text += chunk; emit(); }, onTag:function(fn) { listeners.push(fn); }, reset:function() { text = ''; }, flushBuffer:function() { emit(); return text; }};
   }
 
-  async function readStream(response, backend, onChunk, signal, onMetadata, onResponseText) {
+  // A transport sentinel confirms delivery, but cannot override a generation failure.
+  function completedReply(data, backend, eventType) {
+    if (backend === 'gemini' || backend === 'kobold') return false;
+    const ollama = backend === 'ollama';
+    const reason = ollama ? data.done_reason : data.choices?.[0]?.finish_reason;
+    const response = data.response;
+    if (reason === 'length' || response?.incomplete_details?.reason === 'max_output_tokens')
+      throw new Error('输出达到长度上限，已接收的内容可在失败记录查看，本轮未提交');
+    const failed = ['response.incomplete','response.failed','response.cancelled','error'];
+    if ((reason != null && reason !== 'stop') || failed.includes(eventType) || failed.includes(data.type) ||
+        ['incomplete','failed','cancelled'].includes(response?.status))
+      throw new Error('模型报告回复未正常完成，本轮未提交');
+    if (ollama) return data.done === true;
+    return reason === 'stop' || eventType === 'response.completed' || data.type === 'response.completed';
+  }
+
+  async function readStream(response, backend, onChunk, signal, onMetadata, onResponseText, allowUnmarkedEOF = false, activity) {
     var reader = response.body.getReader(), decoder = new TextDecoder(), pending = '', eventData = [], eventType = '', full = '', done = false, geminiFinish=null;
+    let confirmed = false;
     function accept(payload) {
-      if (payload === '[DONE]') { done = true; return; }
+      if (backend !== 'ollama' && payload === '[DONE]') { done = true; return; }
       var data;
       try { data = JSON.parse(payload); } catch (_) { throw new Error('模型返回了无法解析的流式数据'); }
       if (data.error) throw new Error(backend==='gemini'?'Gemini 返回错误，请检查模型和接口配置':typeof data.error === 'string' ? data.error : data.error.message || '模型返回错误');
@@ -375,6 +419,10 @@
       if(gemini&&gemini.finish)geminiFinish=gemini.finish;
       var content = gemini?gemini.text:backend === 'ollama' ? data.message && data.message.content : backend === 'kobold' ? data.token : data.choices && data.choices[0] && data.choices[0].delta && data.choices[0].delta.content;
       if(!gemini&&typeof content==='string'&&content&&onResponseText)onResponseText(content);
+      if (completedReply(data, backend, eventType)) {
+        confirmed = true;
+        if (backend === 'ollama') done = true;
+      }
       if (content) { full += content; if (onChunk) onChunk(content, full); }
     }
     function flushEvent() { if (eventData.length) { accept(eventData.join('\n')); eventData = []; } eventType = ''; }
@@ -402,10 +450,14 @@
         var chunk = await reader.read();
         checkAbort(signal);
         if (chunk.done) { pending += decoder.decode(); drain(true); break; }
+        if(activity)activity();
         pending += decoder.decode(chunk.value, {stream:true}); drain(false);
       }
       if(backend==='gemini'&&geminiFinish!=='STOP')throw new Error('Gemini 流式回复不完整：未收到 STOP 结束标记（已接收 '+full.length+' 字符），本轮未提交');
       if(backend==='gemini'&&!full.trim())throw new Error('Gemini 已结束但没有返回正文，可能仅返回了思考内容，本轮未提交');
+      checkAbort(signal);
+      if (backend !== 'gemini' && !done && !confirmed && !allowUnmarkedEOF)
+        throw new Error('流式回复未收到结束标记，本轮未提交。可查看已接收的内容');
       return full;
     } finally { if(signal)signal.removeEventListener('abort',onAbort);try { await reader.cancel(); } catch (_) {} reader.releaseLock(); }
   }
@@ -421,6 +473,27 @@
     return Object.assign(body,sampling);
   }
   async function request(api, messages, options, onChunk, fetcher) {
+    if(!options?.monitorIdle)return sendRequest(api,messages,options,onChunk,fetcher);
+    const parent=options.signal, controller=new AbortController(), abort=()=>controller.abort();
+    checkAbort(parent);
+    parent?.addEventListener('abort',abort,{once:true});
+    const seconds=Number(api.idleTimeoutSeconds??300);
+    const limit=(Number.isFinite(seconds)?Math.min(3600,Math.max(0,seconds)):300)*1000;
+    let timer, expired=false;
+    function activity(){
+      clearTimeout(timer);
+      if(limit)timer=setTimeout(()=>{expired=true;controller.abort();},limit);
+    }
+    try{
+      activity();
+      return await sendRequest(api,messages,{...options,signal:controller.signal,activity},onChunk,fetcher);
+    }catch(e){
+      checkAbort(parent);
+      if(expired)throw Error('渠道连续 '+seconds+' 秒未返回数据，本轮未提交。可在渠道设置调整等待时间');
+      throw e;
+    }finally{clearTimeout(timer);parent?.removeEventListener('abort',abort);}
+  }
+  async function sendRequest(api, messages, options, onChunk, fetcher) {
     options = options || {}; checkAbort(options.signal);
     var audit=ModelRouteCore.create(options.model||api.model,api.backend);
     var profile=null;
@@ -435,10 +508,18 @@
     var response = await (fetcher || fetch)(transportURL(api,endpoint(api.url, backend,options.model||api.model,stream)), {method:'POST', headers:headers, body:JSON.stringify(body), signal:options.signal});
     checkAbort(options.signal);
     if (!response.ok) { var error = new Error('模型请求失败（HTTP ' + response.status + '）'); error.status = response.status; throw error; }
+    options.activity?.();options.onConnected?.();
     audit.headers(response.headers);
     var contentType = (response.headers.get('content-type') || '').toLowerCase();
     if (backend === 'kobold' || !stream || contentType.includes('application/json')) {
-      var data = await response.json(); checkAbort(options.signal);
+      var data;
+      if(options.activity && response.body){
+        const reader=response.body.getReader(),decoder=new TextDecoder();let json='';
+        try{while(true){const part=await reader.read();checkAbort(options.signal);if(part.done)break;options.activity();json+=decoder.decode(part.value,{stream:true});}}
+        finally{reader.releaseLock();}
+        data=JSON.parse(json+decoder.decode());
+      }else data=await response.json();
+      checkAbort(options.signal);
       if (data.error) throw new Error('模型返回错误，请检查模型和接口配置');
       observe(data);
       if(backend==='gemini'){
@@ -448,10 +529,12 @@
       var content = backend === 'kobold' ? data.results && data.results[0] && data.results[0].text : backend === 'ollama' ? data.message && data.message.content : data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
       if (typeof content !== 'string') throw new Error('模型回复缺少正文，请检查接口协议');
       if(content&&options.onResponseText)options.onResponseText(content);
+      completedReply(data, backend);
+      if (backend === 'ollama' && data.done === false) throw new Error('Ollama 回复尚未完成，本轮未提交');
       if (onChunk) onChunk(content, content);
       return finish(content);
     }
-    return finish(await readStream(response, backend, onChunk, options.signal,observe,options.onResponseText));
+    return finish(await readStream(response, backend, onChunk, options.signal,observe,options.onResponseText,api.allowUnmarkedEOF === true,options.activity));
   }
 
   function applyOperations(current, operations) {
@@ -473,33 +556,37 @@
     if (!before) throw new Error('该旧回合没有状态快照，请通过时空回溯或新回合继续');
     return {content:user.content, messages:clone(chat.messages.slice(0,last + 1)), before:clone(before)};
   }
-  function parseJSON(text) {
-    if (String(text).length > 20 * 1024 * 1024) throw new Error('文件超过 20 MB 限制');
+  function parseJSON(text, limit = 20 * 1024 * 1024) {
+    if (String(text).length > limit) throw new Error('文件超过 20 MB 限制');
     return JSON.parse(text, function(k,v) { if (blocked.has(k)) return undefined; return v; });
+  }
+  async function importPngMetadata(file, keys) {
+    if (file.size > 20 * 1024 * 1024) throw new Error('PNG 超过 20 MB 限制');
+    const bytes = new Uint8Array(await file.arrayBuffer()), decoder = new TextDecoder();
+    if ([137,80,78,71,13,10,26,10].some((n,i)=>bytes[i]!==n)) throw new Error('无效的 PNG 文件');
+    const view = new DataView(bytes.buffer);
+    for (let offset=8; offset+12<=bytes.length;) {
+      const size = view.getUint32(offset), type = decoder.decode(bytes.subarray(offset+4,offset+8));
+      if (offset+12+size>bytes.length) throw new Error('PNG 数据不完整');
+      if (type==='IEND') break;
+      if (type==='tEXt') {
+        const chunk = bytes.subarray(offset+8,offset+8+size), zero = chunk.indexOf(0);
+        const key = zero>=0?decoder.decode(chunk.subarray(0,zero)):'';
+        if (keys.includes(key)) {
+          const decoded = atob(decoder.decode(chunk.subarray(zero+1)));
+          const body = Uint8Array.from(decoded,c=>c.charCodeAt(0));
+          try { return parseJSON(new TextDecoder('utf-8',{fatal:true}).decode(body)); }
+          catch (error) { if (key==='naidata') return parseJSON(decoded); throw error; }
+        }
+      }
+      offset += size+12;
+    }
+    throw new Error('PNG 不包含支持的 '+keys.join('/')+' tEXt 数据');
   }
   async function importCard(file) {
     if (file.size > 20 * 1024 * 1024) throw new Error('角色卡超过 20 MB 限制');
-    var json;
-    if (/\.png$/i.test(file.name) || file.type === 'image/png') {
-      var bytes = new Uint8Array(await file.arrayBuffer());
-      if ([137,80,78,71,13,10,26,10].some(function(n,i) { return bytes[i] !== n; })) throw new Error('无效的 PNG 文件');
-      var view = new DataView(bytes.buffer), offset = 8;
-      while (offset + 12 <= bytes.length) {
-        var size = view.getUint32(offset), type = String.fromCharCode.apply(null, bytes.slice(offset + 4, offset + 8));
-        if (offset + 12 + size > bytes.length) throw new Error('PNG 数据不完整');
-        if (type === 'tEXt') {
-          var chunk = bytes.slice(offset + 8, offset + 8 + size), zero = chunk.indexOf(0);
-          var key = new TextDecoder().decode(chunk.slice(0,zero));
-          if (zero >= 0 && (key === 'chara' || key === 'ccv3')) {
-            var encoded = new TextDecoder().decode(chunk.slice(zero + 1));
-            var decoded = Uint8Array.from(atob(encoded), function(c) { return c.charCodeAt(0); });
-            json = parseJSON(new TextDecoder('utf-8', {fatal:true}).decode(decoded)); break;
-          }
-        }
-        offset += size + 12;
-      }
-      if (!json) throw new Error('PNG 不包含支持的 chara/ccv3 tEXt 角色卡数据');
-    } else json = parseJSON(await file.text());
+    const json = /\.png$/i.test(file.name) || file.type==='image/png'?
+      await importPngMetadata(file,['chara','ccv3']):parseJSON((await file.text()).replace(/^\uFEFF/,''));
     var data = json && (json.data || json);
     if (!data || typeof data.name !== 'string' || !data.name.trim() || typeof data.description !== 'string') throw new Error('角色卡必须包含名称和描述');
     var card = clone(data);
@@ -507,5 +594,5 @@
     ['personality','scenario','firstMessage'].forEach(function(k) { if (card[k] != null && typeof card[k] !== 'string') throw new Error('角色卡字段类型错误：' + k); });
     return card;
   }
-  return {presetOptions:function(p){return PresetCore.options(p);}, presetReport:function(p,b){return PresetCore.report(p,b);}, requestBody:requestBody, clone:clone, redact:function(v) { return clone(v,true); }, escapeHtml:escapeHtml, handlerArg:handlerArg, estimateTokens:estimateTokens, endpoint:endpoint, transportURL:transportURL, abortError:abortError, checkAbort:checkAbort, matchLorebooks:matchLorebooks, promptPlan:promptPlan, composePrompt:composePrompt, parseOutput:parseOutput, proseText:proseText, streamParser:streamParser, visibleBranches:visibleBranches, visibleUpstore:visibleUpstore, request:request, readStream:readStream, applyOperations:applyOperations, regeneration:regeneration, parseJSON:parseJSON, importCard:importCard};
+  return {cleanAddress:cleanAddress,presetOptions:function(p){return PresetCore.options(p);}, presetReport:function(p,b){return PresetCore.report(p,b);}, requestBody:requestBody, clone:clone, redact:function(v) { return clone(v,true); }, escapeHtml:escapeHtml, handlerArg:handlerArg, estimateTokens:estimateTokens, endpoint:endpoint, transportURL:transportURL, abortError:abortError, checkAbort:checkAbort, matchLorebooks:matchLorebooks, evaluateLorebooks:evaluateLorebooks, promptPlan:promptPlan, composePrompt:composePrompt, parseOutput:parseOutput, proseText:proseText, streamParser:streamParser, visibleBranches:visibleBranches, visibleUpstore:visibleUpstore, request:request, readStream:readStream, applyOperations:applyOperations, regeneration:regeneration, parseJSON:parseJSON, importCard:importCard, importPngMetadata:importPngMetadata};
 });

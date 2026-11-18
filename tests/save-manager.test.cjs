@@ -1,5 +1,15 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),{webcrypto}=require('node:crypto');
 const saves=require('../assets/js/save-manager.js'),core=require('../assets/js/tavern-core.js');
+test('backup size is checked in UTF-8 bytes before export, parsing, or reading an oversized file', async () => {
+ const tooLarge = '界'.repeat(Math.ceil(32 * 1024 * 1024 / 3));
+ const save = {version:2,player:{name:'合成角色'},note:tooLarge};
+ assert.throws(() => saves.serialize(save), /32 MiB/);
+ assert.throws(() => saves.parseBackup(JSON.stringify(save)), /32 MiB/);
+ const {m} = ui();
+ let reads = 0;
+ assert.equal(await m.importFile({size:32 * 1024 * 1024 + 1,text:async() => {reads++;return '{}';}}),false);
+ assert.equal(reads,0);
+});
 const snapshot=(id='one',name='测试旅人')=>({id,name:'山河一卷',type:'doupo-save',version:2,timestamp:100,player:{name,realm:'斗师',beautyChronicle:{records:{'小医仙':{closeness:'普通相识'}}},exploration:{locationId:'wutan'}},settings:{apis:[{apiKey:'SECRET',url:'https://example.org'}],beautyApi:{apiKey:'SECRET'}},tavern:{activeChatId:'chat',chats:[{id:'chat',messages:[{role:'assistant',content:'原有正文'}]}],lorebooks:[],presets:[]}});
 test('overwrite preserves exactly one previous complete revision and both versions stay redacted',()=>{
  const first=saves.transition([],{type:'add',snapshot:snapshot(),name:'入山之前',note:'备齐药材'},100);

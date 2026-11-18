@@ -29,17 +29,28 @@ function audit(){
   for(const ref of references(file,source))if(!set.has(ref))missing.push({file,ref});
   if(file.endsWith('.html'))for(const m of source.matchAll(/(?:src|href)\s*=\s*["'](https?:\/\/[^"']+)["']/g))external.add(m[1]);
  }
- const tracked=new Set(execFileSync('git',['ls-files','-z'],{cwd:root,encoding:'utf8'}).split('\0'));
- const inventory=selected.map(file=>{const bytes=fs.readFileSync(path.join(root,file));return{file,bytes:bytes.length,sha256:crypto.createHash('sha256').update(bytes).digest('hex'),tracked:tracked.has(file)};});
- return {inventory,missing,external:[...external],bytes:inventory.reduce((sum,x)=>sum+x.bytes,0),untracked:inventory.filter(x=>!x.tracked).map(x=>x.file)};
+ const tracked=fs.existsSync(path.join(root,'.git'))
+  ? new Set(execFileSync('git',['ls-files','-z'],{cwd:root,encoding:'utf8'}).split('\0')) : null;
+ const inventory=selected.map(file=>{const bytes=fs.readFileSync(path.join(root,file));return{file,bytes:bytes.length,sha256:crypto.createHash('sha256').update(bytes).digest('hex'),tracked:tracked?.has(file)??null};});
+ return {inventory,missing,external:[...external],bytes:inventory.reduce((sum,x)=>sum+x.bytes,0),untracked:tracked?inventory.filter(x=>!x.tracked).map(x=>x.file):null};
 }
-function build(report){
+function build(report,{vercel=false}={}){
  if(report.missing.length)throw Error('引用检查未通过，未生成发布包');
- // Never delete/overwrite an existing output directory; each release is independently reviewable.
- const output=fs.mkdtempSync(path.join(root,'dist','release-'));
+ const dist=path.join(root,'dist');
+ fs.mkdirSync(dist,{recursive:true});
+ if(fs.lstatSync(dist).isSymbolicLink())throw Error('dist must be a local directory');
+ const output=fs.mkdtempSync(path.join(dist,vercel?'vercel-stage-':'release-'));
  for(const {file,sha256}of report.inventory){
   const target=path.join(output,file);fs.mkdirSync(path.dirname(target),{recursive:true});fs.copyFileSync(path.join(root,file),target);
   if(crypto.createHash('sha256').update(fs.readFileSync(target)).digest('hex')!==sha256)throw Error('文件在检查后发生变化，请重新生成发布包：'+file);
+ }
+ if(vercel){
+  const target=path.join(dist,'vercel');
+  const previous=fs.lstatSync(target,{throwIfNoEntry:false});
+  if(previous&&!previous.isDirectory())throw Error('Vercel output must be a local directory');
+  fs.rmSync(target,{recursive:true,force:true});
+  fs.renameSync(output,target);
+  return target;
  }
  fs.writeFileSync(path.join(output,'release-manifest.json'),JSON.stringify({createdAt:new Date().toISOString(),...report},null,2));
  fs.writeFileSync(path.join(output,'_headers'),'/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n  Cache-Control: no-cache\n/assets/images/*\n  Cache-Control: public, max-age=86400\n');
@@ -48,8 +59,8 @@ function build(report){
 if(require.main===module){
  const report=audit();
  console.log(JSON.stringify({files:report.inventory.length,totalMiB:Number((report.bytes/1024/1024).toFixed(2)),missing:report.missing,untracked:report.untracked,external:report.external,largest:report.inventory.slice().sort((a,b)=>b.bytes-a.bytes).slice(0,6)},null,2));
- if(report.missing.length)process.exitCode=1;
- else if(process.argv.includes('--build')){fs.mkdirSync(path.join(root,'dist'),{recursive:true});console.log('发布目录：'+build(report));}
- if(process.argv.includes('--require-tracked')&&report.untracked.length)process.exitCode=1;
+ const vercel=process.argv.includes('--vercel');
+ if(report.missing.length||(process.argv.includes('--require-tracked')&&report.untracked?.length!==0))process.exitCode=1;
+ else if(vercel||process.argv.includes('--build'))console.log('发布目录：'+build(report,{vercel}));
 }
 module.exports={plan,references,audit};
