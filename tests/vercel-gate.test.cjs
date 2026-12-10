@@ -17,7 +17,7 @@ const env = {
 };
 
 function fixture() {
- let time = Date.now(), member = true, redisOnline = true, memberChecks = 0;
+ let time = Date.now(), member = true, redisOnline = true, memberChecks = 0, providerStatus = 200;
  const values = new Map();
  const get = key => values.get(key)?.expires > time ? values.get(key).value : null;
 
@@ -33,12 +33,12 @@ function fixture() {
    return 'OK';
   }
   assert.equal(command, 'EVAL');
+  if (value === 1 && key.trim() === "return redis.call('GET', KEYS[1])") return get(condition);
   if (value === 1) return get(condition) === unit ? Number(values.delete(condition)) : 0;
-  assert.equal(value, 3);
-  const [rateKey, stateKey, oldStateKey, state] = args.slice(2);
-  const count = (get(rateKey) || 0) + 1;
-  values.set(rateKey, { value: count, expires: count === 1 ? time + 60_000 : values.get(rateKey).expires });
-  if (count > 10) return 0;
+  assert.equal(value, 4);
+  const [rateKey, browserKey, stateKey, oldStateKey, state, ipLimit, browserLimit] = args.slice(2);
+  if((get(rateKey)||0)>=ipLimit||(get(browserKey)||0)>=browserLimit)return 0;
+  for(const key of [rateKey,browserKey]){const count=(get(key)||0)+1;values.set(key,{value:count,expires:count===1?time+60_000:values.get(key).expires});}
   values.delete(oldStateKey);
   values.set(stateKey, { value: state, expires: time + 600_000 });
   return 1;
@@ -54,11 +54,12 @@ function fixture() {
   if (url.endsWith('/users/@me')) return Response.json({ id: user });
   assert.match(url, /^https:\/\/discord\.com\/api\/v10\/users\/@me\/guilds\/\d+\/member$/);
   memberChecks++;
+  if(providerStatus!==200)return Response.json({retry_after:6},{status:providerStatus});
   return member ? Response.json({ user: { id: user }, roles: [] }) : new Response(null, { status: 404 });
  }
 
  const instance = (settings = env) => createHandler({ next, ipAddress, env: settings, fetcher, now: () => time });
- const request = (path, init) => new Request(new URL(path, origin), init);
+ const request = (path, init={}) => new Request(new URL(path, origin), {...init,headers:{'x-real-ip':'192.0.2.1',...init.headers}});
  async function login(first, second) {
   const begin = await first(request('/auth/discord/login', { method: 'POST', headers: { Origin: origin } }));
   assert.equal(begin.status, 303);
@@ -78,7 +79,7 @@ function fixture() {
   return session;
  }
 
- return { instance, request, login, advance: ms => { time += ms; }, leave: () => { member = false; }, outage: () => { redisOnline = false; }, checks: () => memberChecks };
+ return { instance, request, login, advance: ms => { time += ms; }, leave: () => { member = false; }, outage: () => { redisOnline = false; }, checks: () => memberChecks, provider:status=>{providerStatus=status;} };
 }
 
 test('Vercel rejects anonymous direct assets, unauthorized hosts, and missing configuration', async () => {
@@ -101,7 +102,8 @@ test('OAuth callback and logout work across Vercel instances with the shared ses
  const headers = { Cookie: session };
  const staticResponse = await first(request('/assets/js/tavern-core.js', { headers }));
  assert.equal(staticResponse.headers.get('x-middleware-next'), '1');
- assert.equal(staticResponse.headers.get('cache-control'), 'no-store');
+ assert.equal(staticResponse.headers.get('cache-control'), 'private, no-cache');
+ assert.equal(staticResponse.headers.get('vercel-cdn-cache-control'),'no-store');
  assert.equal((await first(request('/auth/discord/status', { headers }))).status, 200);
  const logout = await second(request('/auth/discord/logout', { method: 'POST', headers: { ...headers, Origin: origin } }));
  assert.equal(logout.status, 303);
@@ -118,10 +120,21 @@ test('simultaneous asset requests recheck membership once across instances and R
  assert.equal(checks(), 2);
  leave();
  advance(300_001);
- assert.equal((await first(request('/map.html', { headers }))).status, 401);
+ assert.equal((await first(request('/map.html', { headers }))).status, 403);
  assert.equal((await second(request('/assets/js/tavern-core.js', { headers }))).status, 401);
  outage();
  const denied = await second(request('/map.html', { headers }));
  assert.equal(denied.status, 503);
  assert.equal(denied.headers.get('x-middleware-next'), null);
+});
+
+test('temporary provider failure and recovery are shared across Vercel instances',async()=>{
+ const {instance,request,login,advance,provider,checks}=fixture(),first=instance(),second=instance();
+ const session=await login(first,second),headers={Cookie:session};advance(300001);provider(429);
+ const denied=await first(request('/assets/js/tavern-core.js',{headers}));assert.equal(denied.status,503);assert.equal(denied.headers.get('set-cookie'),null);assert.equal(denied.headers.get('retry-after'),'6');
+ assert.equal((await second(request('/map.html',{headers}))).status,503);assert.equal(checks(),2);
+ advance(6001);provider(200);const recovered=await second(request('/map.html',{headers}));assert.equal(recovered.headers.get('x-middleware-next'),'1');assert.equal(checks(),3);
+});
+test('missing platform client address denies login instead of sharing an unknown bucket',async()=>{
+ const {instance,request}=fixture();const response=await instance()(request('/auth/discord/login',{method:'POST',headers:{Origin:origin,'x-real-ip':''}}));assert.equal(response.status,503);
 });

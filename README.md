@@ -2,6 +2,8 @@
 
 基于《斗破苍穹》世界观的独立 LLM 聊天与角色扮演前端，使用原生 HTML、CSS 和 JavaScript，无需构建即可部署。
 
+应用按聊天核心、斗破内容和可选玩法整理。无旧进度的新环境默认关闭地图、驻地、名录及委托修炼，可在「偏好设置 → 扩展玩法」开启；旧存档沿用旧行为，关闭保留已有进度。图片和视频保持原文件与画质，当前仍有共享核心，并非已经完成通用平台改造。边界见[模块架构说明](docs/architecture/feature-modules.md)。
+
 [![在线体验](https://img.shields.io/badge/在线体验-GitHub%20Pages-brightgreen)](https://xk663.github.io/doupocangqiong/)
 ![Version](https://img.shields.io/badge/version-v1.0-gold)
 
@@ -15,19 +17,20 @@
 | 预设工作台 | 采样与开关、提示词编排、请求与兼容报告；酒馆 Chat Completion JSON 导入导出、复制、草稿保存、角色与插入深度 |
 | 世界书 | 默认校订目录 202 条、10 类；别名、关键词、常驻、次关键词与有界递归扫描；命中、预算和实际插入可预览 |
 | 交互大地图 | 大陆与乌坦城、青山镇、石漠城插画；平移缩放、道路寻路、动态角色、徒步／骑乘／化翼、镜头跟随与中途停步 |
-| 地图互动 | 地点发现、距离约束、日夜人物、交易、委托、补给和行旅记录；深度街区互动目前集中于三个出发地 |
+| 地图互动 | 地点发现、距离约束、日夜人物、互动草稿和行旅记录；调查与交涉的确定结算先覆盖乌坦城三项轮换委托 |
 | 驻地 | 乌坦城、青山镇、石漠城实景图、设施交互与居所登记；休整、静修、备药、研习等先写入聊天草稿，按正文核对结果 |
 | 排行榜 · 异火榜 | 23 种异火独立意象图、搜索筛选、线索可信度、持有记录、调查与融合草稿；阅览资料不会授予火种 |
 | 排行榜 · 美人榜 | 10 位人物立绘及全屏查看；随正文时间更新档案，可新增原创人物、排序、隐藏、纠错和锁定字段；支持独立人物 API |
 | 玩家概要 | 处境、近期变化、任务与自定目标、真实资源、人物牵连和历程；有证据的正文更新及带原因的手动纠错 |
-| 任务 | 正文情景任务与地图委托；天地玄黄分级，区分进行、完成与失败，状态更新需正文依据 |
+| 任务 | 乌坦行旅三项轮换案例：登记、调查、交涉、领取；选择前列明代价和结果，声望解锁凭证。正文情景任务另按天地玄黄分级 |
+| 修炼 | 概要中切换自由叙事／规则修炼；委托获得历练，消耗金币、历练与时间修炼后突破，规则范围为斗之气至斗者一星 |
 | 本地战斗 | 正文遭遇、速度行动、本地结算、战报续写、正文技能核对；偏好设置中启用 |
 | 记忆 | 本地正文摘录、来源楼层、确认事实、未完事项与技能待核对记录 |
-| 存档 | 搜索排序、置顶备注、上一版恢复、回收站、读档恢复点、完整导入导出、本地备份与可选 Discord Webhook 备份 |
+| 存档 | 搜索排序、置顶备注、上一版恢复、回收站、完整导入导出；所有恢复入口先留恢复点，下载期间进度变化会阻止旧备份覆盖 |
 
 ## 本地运行
 
-安装 Node.js 20 或更高版本，在仓库目录执行：
+安装 Node.js 24，在仓库目录执行：
 
 ```powershell
 node tools/serve.cjs
@@ -42,6 +45,8 @@ node tools/serve.cjs
 2. 设置 → 预设：编辑默认预设或导入酒馆对话补全 JSON，选择接口与模型，检查兼容报告后保存、启用。
 3. 设置 → 世界书：启用所需世界书；可先用“预览当前请求”检查命中、插入位置与参数。
 4. 开启新人生，或继续浏览器内已保存的进度。
+
+不配置模型也可体验本地成长循环：在「扩展玩法」开启「委托与规则修炼」→ 从乌坦城启程 →「任务」办理乌坦行旅委托 → 领取金币与历练 →「概要」选择规则修炼，积累进展后突破。正文负责故事与人物反应，委托奖励、历练与规则模式的境界由本地规则结算；没有修炼模式记录的旧存档默认自由叙事。具体选择与当前范围见 [乌坦行旅与规则修炼](docs/gameplay/wutan-progression.md)。
 
 ### Discord 社区授权入口
 
@@ -97,6 +102,9 @@ doupocangqiong/
 │   ├── data/                  # 地图与图集配置
 │   └── js/
 │       ├── tavern-core.js     # 提示词、上下文预算、请求与流式解析
+│       ├── doupo-content.js   # 斗破静态目录与默认设定
+│       ├── feature-modules.js # 可信模块依赖与按需加载
+│       ├── feature-runtime.js # 玩法开关、持久化与入口衔接
 │       ├── preset-core.js     # 预设导入导出、字段校验与采样映射
 │       ├── preset-ui.js       # 预设草稿工作台
 │       ├── tavern-wiring.js   # 世界书、预设和会话选择
@@ -105,10 +113,14 @@ doupocangqiong/
 │       ├── beauty-*.js        # 人物档案、互动、独立 API 与立绘
 │       ├── flame-*.js         # 异火事实档案、界面与意象图
 │       ├── summary-*.js       # 玩家概要与纠错
+│       ├── wutan-journey-*.js # 乌坦委托规则与交涉
+│       ├── cultivation-*.js  # 修炼模式与成长规则
+│       ├── progression-runtime.js # 成长、自动保存与回溯衔接
 │       └── save-manager.js    # 存档管理
 ├── tools/                     # 本地服务、资源制作、地图编辑与发布工具
 ├── tests/                     # Node 回归测试与隔离浏览器页面
 └── docs/                      # 文档导航见 docs/README.md
+    ├── architecture/          # 聊天、内容与可选玩法边界
     ├── chat/                  # 聊天、预设、世界书与模型接口
     ├── world/                 # 地图、移动与地点互动
     ├── gameplay/              # 创角、驻地、战斗与存档
@@ -134,12 +146,13 @@ node --test tests/*.test.cjs
 
 | 内容 | 说明 |
 | --- | --- |
+| 架构边界 | [聊天核心、内容与可选玩法](docs/architecture/feature-modules.md) |
 | 预设与请求 | [预设工作台](docs/chat/preset-workbench.md) · [世界书与请求组装](docs/chat/tavern-request-wiring.md) |
 | 模型接口 | [Gemini 原生](docs/chat/gemini-native.md) · [聊天内核](docs/chat/chat-core-optimization.md) |
 | 世界与角色 | [创角](docs/gameplay/character-creation-redesign.md) · [地图架构](docs/world/world-map.md) · [动态移动](docs/world/world-movement.md) |
 | 驻地 | [驻地规则](docs/gameplay/residence.md) · [实景素材](docs/art/residence-art.md) |
 | 排行榜 | [异火榜](docs/gameplay/flame-atlas.md) · [人物动态](docs/gameplay/beauty-chronicle.md) · [人物立绘](docs/art/beauty-art.md) |
-| 玩家与保存 | [概要](docs/gameplay/summary-dashboard.md) · [存档管理](docs/gameplay/save-library.md) |
+| 玩家与保存 | [概要](docs/gameplay/summary-dashboard.md) · [乌坦行旅与修炼](docs/gameplay/wutan-progression.md) · [存档管理](docs/gameplay/save-library.md) |
 | 主界面 | [动态与字标素材](docs/art/title-motion-art.md) |
 
 ## 状态与发布准备
@@ -174,7 +187,7 @@ node --test tests/*.test.cjs
 
 ### 回归验证方法
 
-安装 Node.js 20 或更高版本后，在项目目录执行，无需安装测试依赖：
+安装 Node.js 24 后，在项目目录执行；Vercel 适配测试需先运行 `npm ci`：
 
 ```bash
 node --test tests/creation.test.cjs tests/tavern-core.test.cjs

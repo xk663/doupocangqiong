@@ -4,22 +4,28 @@ var SceneDialogue = (() => {
   const kinds = {visit:'人物约定', affair:'驻地事务', facility:'设施状况'};
   const states = {open:'待跟进', done:'已完成', cancelled:'已取消'};
   const short = (v,n) => typeof v === 'string' ? v.trim().slice(0,n) : '';
-  const enabled = () => GameState.settings.sceneDialogue?.enabled !== false;
+  const feature = id => typeof FeatureRuntime === 'undefined' || FeatureRuntime.enabled(id);
+  const enabled = source => GameState.settings.sceneDialogue?.enabled !== false &&
+    (source === 'map' ? feature('world') : source === 'residence' ? feature('residence') : feature('world') || feature('residence'));
   const place = () => ({location:short(WorldState.location,120),specificSpot:short(WorldState.specificSpot,120)});
   const composer = () => document.getElementById('tavern-input');
 
   function draft(text, source, npc) {
+    if ((source === 'map' && !feature('world')) || (source === 'residence' && !feature('residence'))) {
+      showToast('该玩法已关闭，可在偏好设置中重新开启。','info'); return false;
+    }
     if (composer()?.value.trim()) { showToast('聊天已有草稿，请先发送或整理。','info'); return false; }
     switchGameView('tavern',document.getElementById('sidebar-tavern'));
     const input = composer();
     if (!input) return false;
     input.value = text;
-    if (enabled()) input.sceneDraft = {source, npcId:npc?.id || '', name:npc?.name || '',
+    if (enabled(source)) input.sceneDraft = {source, npcId:npc?.id || '', name:npc?.name || '',
       chatId:tavernState.activeChatId || '', lifeId:GameState.player.lifeId || '', placeId:ResidenceCore.key(place()),
       anchor:source === 'map' ? text.split('交谈，')[0] : text.split('\n')[0]};
+    else delete input.sceneDraft;
     showBinding();
     input.focus();
-    showToast(enabled()?'草稿已就绪。发送后通过'+(source === 'map'?'地图':'驻地')+'场景的聊天接口推演。':'草稿已就绪。发送后由主聊天推演。','info');
+    showToast(enabled(source)?'草稿已就绪。发送后通过'+(source === 'map'?'地图':'驻地')+'场景的聊天接口推演。':'草稿已就绪。发送后由主聊天推演。','info');
     return true;
   }
 
@@ -27,7 +33,7 @@ var SceneDialogue = (() => {
     const holder=document.getElementById('scene-draft-label');
     if (!holder) return;
     const bound=composer()?.sceneDraft;
-    holder.hidden=!bound || !enabled();
+    holder.hidden=!bound || !enabled(bound.source);
     if (!holder.hidden) {
       const label=holder.querySelector?.('span');
       if (label) label.textContent=bound.source === 'map' ? '地图交谈 · '+bound.name : '驻地行动';
@@ -43,11 +49,13 @@ var SceneDialogue = (() => {
   }
   function intent(content) {
     const binding = composer()?.sceneDraft;
-    if (!enabled() || !binding) return null;
+    if (!binding || !enabled(binding.source)) return null;
     if (binding.chatId !== (tavernState.activeChatId || '') || binding.lifeId !== (GameState.player.lifeId || '') ||
         binding.placeId !== ResidenceCore.key(place()) || !(content.startsWith(binding.anchor) || (content && content === binding.edit)))
       throw Error('草稿的对象、地点或会话已变。请重新拟定，或再次发送作为普通聊天。');
     if (binding.source === 'map') {
+      if (typeof WorldMapBridge === 'undefined' || typeof WorldCore === 'undefined')
+        throw Error('地图尚未载入，请重新打开地图确认交谈对象，或解除场景绑定后作为普通聊天发送。');
       const ctx = WorldMapBridge.getContext(false);
       const npc = WorldCore.nearbyNpcs(WorldMapBridge.data(),ctx).find(n => n.available && n.id === binding.npcId);
       if(!content.startsWith(binding.anchor) && WorldCore.nearbyNpcs(WorldMapBridge.data(),ctx).some(n=>n.id!==binding.npcId && n.name!==binding.name && content.includes(n.name) && !content.includes(binding.name)))
@@ -62,13 +70,20 @@ var SceneDialogue = (() => {
     return {source:'residence'};
   }
 
+  function clock() {
+    const label = GameState.player.beautyChronicle?.clock?.label;
+    if (label) return label;
+    const time = typeof GameTime === 'undefined' ? {} : GameTime;
+    return Number.isFinite(Number(time.year)) ? `${time.year}年${time.month || '?'}月${time.day || '?'}日 ${String(time.hour ?? 0).padStart(2,'0')}:${String(time.minute ?? 0).padStart(2,'0')}` : '正文时间尚未明确';
+  }
   function capture(target) {
-    return {version:1, target, world:place(), time:ResidenceUI.clock(), mapFacts:WorldMapBridge.promptContext()};
+    return {version:1, target:target && enabled(target.source) ? target : null, world:place(), time:clock(),
+      mapFacts:feature('world') && typeof WorldMapBridge !== 'undefined' ? WorldMapBridge.promptContext() : ''};
   }
 
   function route(options, scene) {
     const source = scene?.target?.source;
-    if (!['map','residence'].includes(source)) return;
+    if (!['map','residence'].includes(source) || !enabled(source)) return;
     const id = GameState.settings.sceneDialogue?.[source];
     if (!id) return;
     if (!(GameState.settings.apis || []).some(api => api.id === id && api.enabled !== false))
@@ -86,6 +101,7 @@ var SceneDialogue = (() => {
       (npcId && row.npcId ? row.npcId === npcId : row.placeId === placeId));
   }
   function context(value, scene, history=[], compact=false) {
+    if (!enabled(scene?.target?.source || 'residence')) return '';
     const rows = relevant(value,scene);
     const selected = rows.filter(r => r.status === 'open').slice(-8).concat(rows.filter(r => r.status !== 'open').slice(-2));
     if (!scene.target && !selected.length) return '';
@@ -134,7 +150,7 @@ var SceneDialogue = (() => {
   }
   const prospective = /打算|答应|计划|明日|明天|将会|准备|如果|未能|没能|不会|未曾|一旦|若|将于|要是|约定|承诺|未到|没来|未来访|不来|将来|盼望|希望|取消|作罢|撤销/;
   function apply(value, updates, body, scene, turnId, homes) {
-    if (!scene || (value && value.version !== 1)) return value;
+    if (!scene || !enabled(scene.target?.source || 'residence') || (value && value.version !== 1)) return value;
     const original = records(value), items = original.slice(), quotes = sentences(body);
     const placeId = ResidenceCore.key(scene.world);
     const oldContacts = Array.isArray(value?.contacts) ? value.contacts : [];
@@ -203,5 +219,5 @@ var SceneDialogue = (() => {
     if (old === undefined) delete GameState.settings.sceneDialogue; else GameState.settings.sceneDialogue = old;
     showToast('场景接口保存失败','error');
   }
-  return {enabled,draft,showBinding,detach,edited,intent,capture,route,context,apply,residenceUpdates,relevant,kinds,states,settingsHTML,saveSettings};
+  return {enabled,draft,showBinding,detach,edited,intent,clock,capture,route,context,apply,residenceUpdates,relevant,kinds,states,settingsHTML,saveSettings};
 })();

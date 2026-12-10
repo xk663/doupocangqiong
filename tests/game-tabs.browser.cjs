@@ -71,18 +71,21 @@ async function main() {
       return states.includes('writer') && states.includes('reader') && tabs[states.indexOf('writer')];
     },'simultaneous startup');
     const a=owner, b=tabs.find(t=>t!==owner); await writer(a);
+    if(process.argv.includes('--editors'))await require('./frontend-editors.browser.cjs')({a,send});
     if(process.argv.includes('--journey')){
       const outcome=await a.run(`(async()=>{
         GameState.phase='game';GameState.player.name='合成旅人';showView('view-game');initGameWorld();
         await createNewTavernChat();
-        switchGameView('flames',document.querySelector('[data-view="flames"]'));
+        await FeatureRuntime.toggle('atlas',true);
+        await FeatureRuntime.toggle('residence',true);
+        await switchGameView('flames',document.querySelector('[data-view="flames"]'));
         FlameUI.select(19);
         const click=(root,text)=>{const btn=[...document.querySelectorAll(root+' button')].find(b=>b.textContent.includes(text));if(!btn)throw Error('missing '+text);btn.click();};
         for(const title of ['翻查守井人','翻查驼队','翻查旧窑','井底藏着','两处可能'])click('#game-view-flames',title);
         click('#game-view-flames','带入正文');
         if(!document.querySelector('#tavern-input').value.includes('沙井青光'))throw Error('missing investigation draft');
         document.querySelector('#tavern-input').value='';
-        await loadGameScenes();switchGameView('studio',document.querySelector('[data-view="studio"]'));
+        await loadGameScenes();await switchGameView('studio',document.querySelector('[data-view="studio"]'));
         click('#game-view-studio','数息收气');
         const input=document.querySelector('#tavern-input');
         if(!input.value.startsWith('【静修课'))throw Error('missing practice draft');
@@ -101,7 +104,7 @@ async function main() {
           reply='放松肩头后，气息在第三次换息时稳住了。';
           await regenerateLastTavern();
           if(GameState.player.breathPractice.length!==1 || GameState.player.breathPractice[0].observation!==reply)throw Error('practice replay kept stale observations');
-          switchGameView('studio',document.querySelector('[data-view="studio"]'));
+          await switchGameView('studio',document.querySelector('[data-view="studio"]'));
           click('#game-view-studio','复验并尝试过关');
           if(!document.querySelector('#tavern-input').value.includes(reply))throw Error('follow-up lost evidence');
           document.querySelector('#tavern-input').value='';SceneDialogue.detach();
@@ -160,4 +163,4 @@ async function main() {
     socket?.close(); child.kill(); server.closeAllConnections(); server.close();
   }
 }
-main().catch(error=>{console.error(error.message);process.exitCode=1;});
+main().catch(error=>{console.error(error);process.exitCode=1;});

@@ -105,7 +105,7 @@ test('state expires; cancellation cleans callback URLs without network calls; lo
  assert.equal(response.headers.get('location'),'/auth/discord/cancelled');assert.equal(calls.length,0);
  const expired=await begin();time+=600001;
  assert.equal((await get('/auth/discord/callback?code=OLD&state='+expired.state,{headers:{Cookie:expired.cookie}})).headers.get('location'),'/auth/discord/failed?reason=session');
- for(let i=0;i<10;i++)assert.equal((await post('/auth/discord/login')).status,303);
+ for(let i=0;i<60;i++)assert.equal((await post('/auth/discord/login')).status,303);
  assert.equal((await post('/auth/discord/login')).status,429);assert.equal(calls.length,0);
 });
 test('membership is rechecked after five minutes and parallel asset loads share one check; leaving denies access',async t=>{
@@ -117,7 +117,7 @@ test('membership is rechecked after five minutes and parallel asset loads share 
  const responses=await Promise.all(['/index.html','/assets/js/preset-ui.js','/auth/discord/status'].map(path=>fixture.get(path,{headers})));
  assert.ok(responses.every(response=>response.status===200));assert.equal(fixture.calls.length,4);
  time+=300001;joined=false;
- assert.equal((await fixture.get('/assets/js/preset-ui.js',{headers})).status,401);
+ assert.equal((await fixture.get('/assets/js/preset-ui.js',{headers})).status,403);
  assert.equal((await fixture.get('/index.html',{headers})).status,401);assert.equal(fixture.calls.length,5);
 });
 test('sessions expire at one hour and logout requires a same-origin POST',async t=>{

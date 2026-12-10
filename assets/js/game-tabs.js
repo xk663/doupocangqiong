@@ -76,7 +76,7 @@ const GameTabs = (() => {
   }
   function busy() {
     return document.body.inert || activeWrites > 0 || tavernState.isLoading || tavernState.isSending || tavernState.isEditingMemory ||
-      WorldMapBridge.isBusy() || BattleBridge.isSaving() || SaveManager.isBusy() ||
+      (typeof WorldMapBridge!=='undefined'&&WorldMapBridge.isBusy()) || BattleBridge.isSaving() || SaveManager.isBusy() ||
       !!document.querySelector('.modal-overlay.show, #settings-panel.show');
   }
   function onSignal(event) {

@@ -11,19 +11,22 @@
 #view-title .landing-description-line{font-size:12px;letter-spacing:.5px;color:#c2d0cc}
 #view-title #title-menu{width:300px;max-width:100%;margin-left:-15px;gap:12px}
 #view-title #title-menu .title-btn{position:relative;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:6px;min-height:66px;padding:12px 15px;border:1px solid #9eae9b55;border-radius:3px;background:linear-gradient(135deg,#173a3ee8,#102d33eb);color:#dbe5dc;box-shadow:inset 0 1px 0 #f4e3b60b,0 4px 15px #06171c20;text-align:left;overflow:hidden;transition:border-color .25s,box-shadow .25s,background .25s,transform .25s}
-#view-title #title-menu .title-btn.primary{background:linear-gradient(135deg,#28504d,#173c41);color:#fff0cd;border-color:#c4ad7b;box-shadow:inset 0 0 20px #d1bc7e08,0 0 22px #be9b4a13}
+#view-title #title-menu .title-btn.primary{background:linear-gradient(112deg,#f5e3b9,#d8ba82);color:#253d37;border-color:#f6e7be;box-shadow:inset 0 0 0 3px #fbefcc44,0 4px 20px #081a2545}
 #view-title #title-menu .title-btn::before{content:'';position:absolute;inset:5px auto auto 5px;width:8px;height:8px;border-left:1px solid #d0bb8580;border-top:1px solid #d0bb8580;pointer-events:none}
 #view-title #title-menu .title-btn::after{content:'';position:absolute;width:55%;height:200%;top:-50%;left:-80%;background:linear-gradient(110deg,transparent,#e7d6a61a,transparent);transform:skewX(-15deg);transition:left .65s;pointer-events:none}
 #view-title #title-menu .title-btn:hover:not(:disabled){background:linear-gradient(135deg,#315c56,#1e464b);border-color:#e3cf9d;transform:translateY(-2px);box-shadow:0 5px 22px #bfa46c1c}
 #view-title #title-menu .title-btn:hover:not(:disabled)::after{left:130%}
 #view-title #title-menu .title-btn:disabled{opacity:.48;cursor:not-allowed;box-shadow:none}
-#view-title .title-button-label{font-size:13px;letter-spacing:1px;white-space:nowrap}
+#view-title .title-button-label{font-family:var(--font-serif);font-weight:600;font-size:16px;letter-spacing:1px;white-space:nowrap}
 #view-title .title-btn small{font-size:11px;color:#adbdaf;letter-spacing:2px;font-weight:400}
-#view-title .title-btn.primary small{color:#cfbd95}
+#view-title .title-btn.primary small{color:#4e5741}
+#view-title #title-menu .title-btn.primary:hover{background:linear-gradient(112deg,#fff1cd,#ead09b);color:#213d34}
+#view-title #title-menu .title-btn.primary::before{border-color:#78683e}
+#view-title .title-resume-mark{display:grid;place-items:center;width:32px;height:36px;flex-shrink:0}
 #view-title .title-button-arrow{position:absolute;right:12px;bottom:13px;font-size:12px;margin:0;opacity:.6}
 #view-title .title-resume{width:300px;max-width:100%;margin:12px 0 0 -15px;display:flex;align-items:center;gap:11px;min-height:45px;padding:0 3px;color:#d8dfd3}
-#view-title .title-resume-mark{font-family:var(--font-serif);color:#c6b383;font-size:16px;border-right:1px solid #bfa77742;padding-right:12px}
-#view-title .title-resume>div{min-width:0}#title-resume-source{display:block;font-size:9px;color:#b5c6bb;line-height:1.5;margin-bottom:4px;letter-spacing:.3px}
+#view-title .title-resume-mark{font-family:var(--font-serif);color:#c6b383;font-size:16px;border:1px solid #bfaa7788;border-radius:2px;background:#102c30a8}
+#view-title .title-resume>div{min-width:0}#title-resume-source{display:block;font-size:11px;color:#c6d6ca;line-height:1.5;margin-bottom:4px;letter-spacing:.3px}
 #view-title .title-resume strong{display:block;max-width:250px;font-weight:400;font-size:12px;letter-spacing:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #view-title .title-resume p{margin:5px 0 0;color:#a7bdb9;font-size:11px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:250px}
 #view-title .landing-links{display:grid;grid-template-columns:1fr 1fr;width:300px;max-width:100%;margin:17px 0 0 -15px;gap:4px 19px}

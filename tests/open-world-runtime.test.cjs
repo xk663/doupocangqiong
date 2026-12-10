@@ -28,10 +28,13 @@ test('actual assembled model prompt receives the open-world guardrails',()=>{
 for(const [format,newline] of [['LF','\n'],['CRLF','\r\n']]){
 test('NPC and style defaults do not use unrelated realm or magic systems ('+format+')',()=>{
   const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8').replace(/\r\n?/g,'\n').replace(/\n/g,newline);
-  const npc=html.match(/var NPC_DYNAMIC_RULES = \[([\s\S]*?)\r?\n\];/);
-  const style=html.match(/var DEFAULT_STYLE_GUIDE =([\s\S]*?)\r?\n\r?\nfunction getStyleGuide/);
+  const npc=html.match(/var NPC_DYNAMIC_RULES = [^;]+;/);
+  const style=html.match(/var DEFAULT_STYLE_GUIDE = [^;]+;/);
   assert.ok(npc&&style);
-  const rules=npc[0]+'\n'+style[0];
+  const source=fs.readFileSync(path.join(__dirname,'../assets/js/doupo-content.js'),'utf8').replace(/\r\n?/g,'\n').replace(/\n/g,newline);
+  const sandbox={DoupoUserFlames:require('../assets/js/user-flames.js')};
+  vm.createContext(sandbox);vm.runInContext(source+'\n'+npc[0]+'\n'+style[0],sandbox);
+  const rules=sandbox.NPC_DYNAMIC_RULES.join('\n')+'\n'+sandbox.DEFAULT_STYLE_GUIDE;
   assert.match(rules,/斗之气九段/);
   assert.match(rules,/普通守卫不得无背景地高出玩家多个大境界/);
   assert.doesNotMatch(rules,/筑基以上每层人数锐减|修仙界冷酷/);

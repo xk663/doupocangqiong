@@ -15,7 +15,7 @@
    let depth=0,quoted=false;
    for(let i=0;i<raw.length;i++){
      const c=raw[i];
-     if(quoted){if(c==='\\\\')i++;else if(c==='"')quoted=false;}
+     if(quoted){if(c==='\\')i++;else if(c==='"')quoted=false;}
      else if(c==='"')quoted=true;
      else if(c==='{'||c==='['){if(++depth>128)throw Error('存档嵌套超过 128 层');}
      else if(c==='}'||c===']')depth--;
@@ -209,7 +209,7 @@
    const m=summary(s),id=arg(s.id);return `<article class="save-library-card"><div class="save-card-top"><span class="save-kind">${s.deletedAt?'回收站':s.kind==='recovery'?'读档恢复点':'手动存档'}${s.pinned?' · 已置顶':''}</span><small>${size(s)}</small></div><h3>${esc(s.name||'未命名存档')}</h3><p class="save-person">${esc(m.player)} <span>${esc(m.realm)}</span></p><p>${esc(m.place)}</p><div class="save-facts"><span>${esc(m.time)}</span><span>${m.full?m.messages+' 条当前会话消息':'旧版角色存档'}</span></div><p class="save-note">${esc(s.note||'尚未填写备注')}</p><small>${s.deletedAt?'移入回收站于':'记录于'} ${date(s.deletedAt||s.updatedAt||s.timestamp)}</small><div class="save-library-actions">${s.deletedAt?`<button class="save-action-btn primary" onclick="SaveManager.act('restore',${id})">恢复存档</button><button class="save-action-btn" onclick="exportSave(${id})">导出</button><button class="save-action-btn danger" onclick="SaveManager.act('purge',${id})">永久删除</button>`:`<button class="save-action-btn primary" onclick="loadSave(${id})">读取此卷</button><button class="save-action-btn" onclick="exportSave(${id})">导出</button><button class="save-action-btn" onclick="SaveManager.act('pin',${id})">${s.pinned?'取消置顶':'置顶'}</button>`}</div>${s.deletedAt?'':`<details><summary>管理这一卷</summary><label>存档名称<input id="${esc(field(s.id,'name'))}" maxlength="60" value="${esc(s.name||'未命名存档')}"></label><label>备注<textarea id="${esc(field(s.id,'note'))}" maxlength="300">${esc(s.note||'')}</textarea></label><div class="save-library-actions"><button class="save-action-btn" onclick="SaveManager.edit(${id})">保存名称与备注</button><button class="save-action-btn" onclick="SaveManager.act('overwrite',${id})">用当前进度覆盖</button>${usable(s.previous)?`<button class="save-action-btn" onclick="SaveManager.act('previous',${id})">恢复上一版</button>`:''}<button class="save-action-btn danger" onclick="deleteSave(${id})">移入回收站</button></div></details>`}</article>`;
   }).join('');
  }
- function blocked(){return tavernState.isLoading||(tavernState.isSending||tavernState.isEditingMemory)||((typeof SummaryUI!=='undefined'&&SummaryUI.isBusy())||(typeof ResidenceUI!=='undefined'&&ResidenceUI.isBusy()))||(typeof WorldMapBridge!=='undefined'&&WorldMapBridge.isMoving())||(typeof BeautyRoster!=='undefined'&&BeautyRoster.isBusy());}
+ function blocked(){return tavernState.isLoading||(tavernState.isSending||tavernState.isEditingMemory||tavernState.isEditingLore)||((typeof SummaryUI!=='undefined'&&SummaryUI.isBusy())||(typeof ResidenceUI!=='undefined'&&ResidenceUI.isBusy()))||(typeof WorldMapBridge!=='undefined'&&WorldMapBridge.isMoving())||(typeof BeautyRoster!=='undefined'&&BeautyRoster.isBusy())||(typeof BattleBridge!=='undefined'&&BattleBridge.isSaving());}
  function checkedRead(){try{return read();}catch(e){showToast('存档库读取失败：'+e.message,'error');return null;}}
  function create(){
   if(busy||blocked()){showToast('请先结束推演、移动或人物编辑，再保存进度','info');return false;}
@@ -225,19 +225,74 @@
   }catch(e){showToast('未更改存档：'+e.message,'error');return false;}
  }
  function edit(id){return act('edit',id,{name:document.getElementById(field(id,'name'))?.value,note:document.getElementById(field(id,'note'))?.value});}
- async function load(id){
-  if(busy||blocked()){showToast('请先停止推演、移动或人物编辑，再读取存档','info');return false;}
-  const rows=checkedRead();if(!rows)return false;const save=rows.find(s=>s?.id===id&&!s.deletedAt);if(!usable(save)){showToast('存档不存在或已损坏','error');return false;}
-  try{validateGameSnapshot(save);}catch(e){showToast('无法读取：'+e.message,'error');return false;}
-  const protect=!!GameState.player?.name;
-  if(!confirm('读取「'+(save.name||'未命名存档')+'」？'+(protect?'会先保存当前进度为读档恢复点。':'此操作会进入该存档的人生。')))return false;
-  busy=true;let checkpointSaved=false;refresh();
+ let restoreGeneration=0;
+ const restoreGuards=new WeakMap();
+ function ensureRestoreReady(){
+  if(typeof GameTabs!=='undefined'&&!GameTabs.canWrite())throw Error('此页面只读，请先接管游戏');
+  if(busy||blocked())throw Error('请先停止推演、移动或人物编辑，再读取存档');
+ }
+ function restoreFingerprint(){
+  const settings=core.clone(GameState.settings||{}),tavernSettings=core.clone(tavernState.tavernSettings||{});
+  // Persistence timestamps alone do not mean the player advanced the story.
+  delete settings.playerSavedAt;delete tavernSettings.playerStateAt;delete tavernSettings.runtimeStateAt;
+  return JSON.stringify({phase:GameState.phase,player:GameState.player,settings,
+   activeChatId:tavernState.activeChatId,chats:tavernState.chats,tavernSettings,
+   lorebooks:tavernState.lorebooks,presets:tavernState.presets,characterCard:tavernState.characterCard,
+   activeLorebookIds:tavernState.activeLorebookIds,openWorldState:GameState.openWorldState,
+   gameTime:typeof GameTime==='undefined'?null:GameTime,worldState:typeof WorldState==='undefined'?null:WorldState,
+   economy:typeof Economy==='undefined'?null:Economy,studioState:typeof StudioState==='undefined'?null:StudioState,
+   questSystem:typeof QuestSystem==='undefined'?null:QuestSystem,snapshots:typeof TimeRewind==='undefined'?null:TimeRewind.snapshots});
+ }
+ function captureRestoreGuard(){
+  ensureRestoreReady();
+  const guard=Object.freeze({});
+  restoreGuards.set(guard,{generation:++restoreGeneration,player:GameState.player,fingerprint:restoreFingerprint()});
+  return guard;
+ }
+ function assertRestoreGuard(guard){
+  const captured=restoreGuards.get(guard);
+  if(!captured||captured.generation!==restoreGeneration)throw Error('已有更新的恢复请求，已取消这次过期恢复');
+  if(typeof GameTabs!=='undefined'&&!GameTabs.canWrite())throw Error('此页面只读，请先接管游戏');
+  if(captured.player!==GameState.player||captured.fingerprint!==restoreFingerprint())throw Error('读取备份期间人生进度或配置已变化，请重新发起恢复');
+ }
+ async function restore(input,options={}){
+  let guard=options.guard,locked=false,checkpointSaved=false;
   try{
-   if(protect){const next=transition(rows,{type:'checkpoint',snapshot:buildGameSnapshot()});if(!write(next))return false;checkpointSaved=true;}
-   const entering=GameState.phase!=='game';await restoreGameSnapshot(save);
-   if(entering){GameState.phase='game';showView('view-game');initGameWorld();}
-   closeAllModals();showToast(save.tavern?'完整进度已恢复':'角色已恢复；旧版存档不包含聊天历史','success');return true;
-  }catch(e){showToast('读取未完成：'+e.message+(checkpointSaved?'；读档前恢复点仍已保留':''),'error');return false;}finally{busy=false;refresh();}
+   ensureRestoreReady();
+   const save=validateGameSnapshot(core.redact(input));
+   if(!guard)guard=captureRestoreGuard();
+   assertRestoreGuard(guard);
+   const protect=!!GameState.player?.name&&GameState.phase!=='creation';
+   const name=text(options.name,60)||text(save.name,60)||text(save.player?.name,30)||'未命名存档';
+   if(!confirm('读取「'+name+'」？'+(protect?'会先保存当前进度为读档恢复点。':'此操作会进入该存档的人生。')))return false;
+   ensureRestoreReady();assertRestoreGuard(guard);
+   busy=true;locked=true;refresh();
+   if(protect){
+    const next=transition(read(),{type:'checkpoint',snapshot:buildGameSnapshot()});
+    assertRestoreGuard(guard);
+    if(!write(next))return false;
+    checkpointSaved=true;
+   }
+   const entering=GameState.phase!=='game';
+   const result=await restoreGameSnapshot(save,{assertCurrent:()=>assertRestoreGuard(guard)});
+   let persisted=result?.persisted!==false;
+   if(entering){
+    GameState.phase='game';showView('view-game');initGameWorld();
+    if(typeof saveToLocalStorage==='function')persisted=saveToLocalStorage()!==false;
+   }
+   closeAllModals();
+   if(!persisted)showToast('进度已加载，浏览器本地备份未保存；'+(checkpointSaved?'读档前恢复点已保留，':'')+'请导出备份','info');
+   else showToast(save.tavern?'完整进度已恢复':'角色已恢复；旧版存档不包含聊天历史','success');
+   return true;
+  }catch(e){showToast('读取未完成：'+e.message+(checkpointSaved?'；读档前恢复点仍已保留':''),'error');return false;}
+  finally{
+   if(guard){if(restoreGuards.get(guard)?.generation===restoreGeneration)restoreGeneration++;restoreGuards.delete(guard);}
+   if(locked){busy=false;refresh();}
+  }
+ }
+ async function load(id){
+  const rows=checkedRead();if(!rows)return false;const save=rows.find(s=>s?.id===id&&!s.deletedAt);if(!usable(save)){showToast('存档不存在或已损坏','error');return false;}
+  return restore(save);
  }
  function download(save){const name=text(save.player?.name,30).replace(/[\\/:*?"<>|]/g,'_')||'角色';const blob=new Blob([serialize(save)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='斗破苍穹_'+name+'_'+String(save.id).replace(/[^\w-]/g,'_').slice(0,60)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
  function exportOne(id){const rows=checkedRead();if(!rows)return false;const save=rows.find(s=>s?.id===id);if(!usable(save)){showToast('存档不存在或已损坏','error');return false;}try{download(save);}catch(e){showToast('无法导出：'+e.message,'error');return false;}showToast('已发起 JSON 存档下载，请妥善保管聊天与角色资料','info');return true;}
@@ -251,5 +306,5 @@
  function open(){ui={search:'',tab:'all',sort:'recent'};showModal('<section class="save-library"><header><span>山河留卷 · SAVE LIBRARY</span><h2>存档管理</h2><p>留住此刻，也为下一段人生留一条归路。</p></header><div class="save-library-top"><button class="save-action-btn primary" onclick="createSave()">＋ 新建完整存档</button><button class="save-action-btn" onclick="document.getElementById(\'save-import-file\').click()">导入 JSON</button><input id="save-import-file" type="file" accept=".json" hidden onchange="importSave(this.files[0]);this.value=\'\'"></div><details class="save-new-options"><summary>新存档名称与备注（可选）</summary><label>名称<input id="save-new-name" maxlength="60" placeholder="默认使用角色名"></label><label>备注<textarea id="save-new-note" maxlength="300" placeholder="例如：进入魔兽山脉之前"></textarea></label></details>'+controls()+'<p id="save-library-status" class="save-library-status"></p><div id="save-list-container" class="save-library-grid"></div><p class="save-library-help">移入回收站后可恢复；覆盖保留上一版。读取前保留最近一次恢复点，置顶可保留旧恢复点。导出文件包含聊天与角色资料，不含 API 密钥。</p></section>');refresh();}
  function refresh(){const container=document.getElementById('save-list-container');if(!container)return;try{const rows=read();container.innerHTML=cards(rows);const status=document.getElementById('save-library-status');if(status)status.textContent=(busy?'正在读取存档… · ':'')+'显示 '+rowsFiltered(rows).length+' 份 · 本机 '+rows.filter(s=>!s?.deletedAt).length+' 份存档 · 回收站 '+rows.filter(s=>s?.deletedAt).length+' 份 · 存档库约 '+size(rows);}catch(e){container.innerHTML='<div class="save-library-empty"><h3>存档库暂时无法读取</h3><p>'+esc(e.message)+'</p><p>原数据未被覆盖，请保留浏览器数据并检查备份。</p></div>';}}
  function filter(key,value){if(key==='search')ui.search=text(value,120);else if(key==='tab'&&['all','pinned','recovery','trash'].includes(value))ui.tab=value;else if(key==='sort'&&['recent','oldest','name'].includes(value))ui.sort=value;refresh();}
- return {validateShape,rewindRecord,loadRewind,persistRewind,pack,serialize,parseBackup,checkPrefixes,restorePoints,read,write,transition,rowsFiltered,summary,cards,create,act,edit,load,exportOne,importFile,open,refresh,filter,isBusy:()=>busy};
+ return {validateShape,rewindRecord,loadRewind,persistRewind,pack,serialize,parseBackup,checkPrefixes,restorePoints,read,write,transition,rowsFiltered,summary,cards,create,act,edit,captureRestoreGuard,assertRestoreGuard,restore,load,exportOne,importFile,open,refresh,filter,isBusy:()=>busy};
 });

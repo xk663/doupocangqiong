@@ -1,0 +1,44 @@
+name: Backend and release checks
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [24]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm test
+        env:
+          BACKEND_LOG_LEVEL: silent
+      - run: npm run check:release
+      - run: npm run build:vercel
+  redis-integration:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Require dedicated Redis test configuration
+        env:
+          REDIS_TEST_REST_URL: ${{ secrets.REDIS_TEST_REST_URL }}
+          REDIS_TEST_REST_TOKEN: ${{ secrets.REDIS_TEST_REST_TOKEN }}
+        run: node -e "if(!process.env.REDIS_TEST_REST_URL || !process.env.REDIS_TEST_REST_TOKEN) process.exit(1)"
+      - run: npm run test:redis
+        env:
+          REDIS_TEST_REST_URL: ${{ secrets.REDIS_TEST_REST_URL }}
+          REDIS_TEST_REST_TOKEN: ${{ secrets.REDIS_TEST_REST_TOKEN }}

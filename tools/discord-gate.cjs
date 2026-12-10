@@ -3,6 +3,9 @@
 const {randomBytes}=require('node:crypto');
 const access=require('./discord-access.cjs');
 const {createMemoryStore}=require('./discord-session-store.cjs');
+const {validSession}=require('./session-record.cjs');
+const {clientAddress,trustedProxyConfiguration}=require('./client-address.cjs');
+const {emit,context}=require('./backend-observability.cjs');
 const random=()=>randomBytes(32).toString('base64url');
 const opaque=value=>typeof value==='string'&&/^[A-Za-z0-9_-]{43}$/.test(value);
 const snowflake=value=>typeof value==='string'&&/^[0-9]{15,20}$/.test(value);
@@ -43,14 +46,14 @@ function configuration(env=process.env){
  if(typeof env.DISCORD_CLIENT_SECRET!=='string'||!env.DISCORD_CLIENT_SECRET.trim())throw Error('Set DISCORD_CLIENT_SECRET on the server only');
  const requirements=access.policy({guildId:env.DISCORD_GUILD_ID||defaultGuildId});
  if(!requirements.configured)throw Error('Set DISCORD_GUILD_ID to the verified community server ID');
- return {origin:origin.origin,clientId:env.DISCORD_CLIENT_ID,clientSecret:env.DISCORD_CLIENT_SECRET,requirements};
+ return {origin:origin.origin,clientId:env.DISCORD_CLIENT_ID,clientSecret:env.DISCORD_CLIENT_SECRET,requirements,trustedProxies:trustedProxyConfiguration(env.TRUSTED_PROXY_IPS||'')};
 }
-function createGate({origin,clientId,clientSecret,requirements,fetcher=fetch,now=Date.now,store=createMemoryStore(now),onDiagnostic=event=>console.warn('[Discord authorization]',JSON.stringify(event))}={}){
+function createGate({origin,clientId,clientSecret,requirements,fetcher=fetch,now=Date.now,store=createMemoryStore(now),trustedProxies=[],onDiagnostic=event=>console.warn('[Discord authorization]',JSON.stringify(event))}={}){
  // Validate again for callers that do not use the environment helper.
  const config=configuration({DISCORD_PUBLIC_ORIGIN:origin,DISCORD_CLIENT_ID:clientId,DISCORD_CLIENT_SECRET:clientSecret,DISCORD_GUILD_ID:requirements?.guildId});
  if(!requirements?.configured||requirements.roleIds?.length)throw Error('This gate is configured for community membership only');
  origin=config.origin;requirements=config.requirements;
- const secure=origin.startsWith('https:'),prefix=secure?'__Host-':'',sessionName=prefix+'doupo_discord_session',stateName=prefix+'doupo_discord_state';
+ const secure=origin.startsWith('https:'),prefix=secure?'__Host-':'',sessionName=prefix+'doupo_discord_session',stateName=prefix+'doupo_discord_state',browserName=prefix+'doupo_discord_client';
  const callback=origin+'/auth/discord/callback',recheck=5*60*1000;
  const cookie=(name,value,age)=>name+'='+value+'; Path=/; HttpOnly; SameSite=Lax; Max-Age='+age+(secure?'; Secure':'');
  const readCookie=(req,name)=>{
@@ -67,7 +70,42 @@ function createGate({origin,clientId,clientSecret,requirements,fetcher=fetch,now
   // same-origin login POST identifiable while suppressing cross-origin referrers.
   res.setHeader('Referrer-Policy','same-origin');
   res.writeHead(status,{'Content-Type':'text/html; charset=utf-8'});
-  res.end(`<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>类脑社区验证 · 斗破苍穹</title><style>*{box-sizing:border-box}body{margin:0;min-height:100dvh;display:grid;place-items:center;padding:24px;background:#eef1e8;color:#284b42;font:18px/1.8 system-ui,sans-serif}main{width:min(100%,560px);padding:clamp(24px,6vw,48px);background:#fffdf7;border:1px solid #d6dfcf;border-radius:24px;box-shadow:0 20px 80px #284b4215}small{font-size:16px;color:#647d70}h1{font-size:30px;line-height:1.4;margin:10px 0 24px}p{margin:0 0 24px}button{font:inherit;min-height:52px;width:100%;padding:12px 20px;background:#315e50;color:white;border:0;border-radius:12px;cursor:pointer}button:focus-visible{outline:3px solid #ba893c;outline-offset:4px}</style><main><small>斗破苍穹 · 独立前端</small><h1>类脑社区验证</h1><p role="status">${escape(message)}</p>${canLogin?'<form method="post" action="/auth/discord/login"><button type="submit">使用 Discord 登录并验证</button></form>':''}<p style="margin:24px 0 0"><small>仅核验身份与社区成员资格。本地存档、预设和 API 配置不会随登录上传。</small></p></main></html>`);
+  res.end(`<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>类脑社区验证 · 斗破苍穹</title>
+<style>
+* { box-sizing: border-box }
+body {
+ margin: 0; min-height: 100vh; min-height: 100dvh; display: grid; place-items: center;
+ padding: clamp(16px, 5vw, 48px); background: radial-gradient(ellipse at top left, #345b51, #132d30 72%);
+ color: #31473e; font: 16px/1.8 system-ui, sans-serif;
+}
+main {
+ width: min(100%, 520px); padding: clamp(24px, 6vw, 48px); border-top: 4px solid #c9ac75;
+ border-radius: 4px; background: #faf8ee; box-shadow: 0 18px 65px #071b214d;
+}
+header { border-bottom: 1px solid #d9ddcb; padding-bottom: 20px }
+header small { color: #536c5f; font-size: 14px; letter-spacing: .1em }
+h1 { margin: 6px 0 0; font: 600 clamp(26px, 5vw, 36px)/1.4 "Songti SC", SimSun, serif; color: #244b40 }
+p { margin: 22px 0 }
+button {
+ width: 100%; min-height: 48px; border: 1px solid #284d43; border-radius: 5px;
+ background: #315b4e; color: #fff8e6; font: inherit; font-weight: 600; cursor: pointer;
+}
+button:hover { background: #234a3f }
+button:focus-visible { outline: 3px solid #936c31; outline-offset: 3px }
+footer { margin-top: 24px; font-size: 14px; color: #546559 }
+</style>
+</head>
+<body><main>
+<header><small>斗破苍穹 · 独立前端</small><h1>类脑社区验证</h1></header>
+<p role="status">${escape(message)}</p>
+${canLogin ? '<form method="post" action="/auth/discord/login"><button type="submit">使用 Discord 登录并验证</button></form>' : ''}
+<footer>仅核验身份与社区成员资格。本地存档、预设和 API 配置不会随登录上传。</footer>
+</main></body></html>`);
  };
  const json=(res,status,body)=>{headers(res);res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(body));};
  const redirect=(res,to,cookies)=>{headers(res);res.writeHead(303,{Location:to,...(cookies?{'Set-Cookie':cookies}:{})});res.end();};
@@ -81,7 +119,7 @@ function createGate({origin,clientId,clientSecret,requirements,fetcher=fetch,now
  };
  async function discord(url,options={}){
   let response;const stage=url.endsWith('/token')?'token':'identity';
-  try{response=await fetcher(url,{...options,signal:AbortSignal.timeout(10000),redirect:'error'});}
+  try{const signal=AbortSignal.any([AbortSignal.timeout(10000),...[context.getStore()?.authSignal].filter(Boolean)]);signal.throwIfAborted();response=await fetcher(url,{...options,signal,redirect:'error'});}
   catch(error){
    const codes=[error?.code,error?.cause?.code,...(Array.isArray(error?.cause?.errors)?error.cause.errors.map(item=>item?.code):[])];
    const code=codes.find(value=>networkCodes.has(value))||(['TimeoutError','AbortError'].includes(error?.name)?'TIMEOUT':undefined);
@@ -101,15 +139,27 @@ function createGate({origin,clientId,clientSecret,requirements,fetcher=fetch,now
   const id=readCookie(req,sessionName);
   if(!id)return {allowed:false,reason:'login-required'};
   const session=opaque(id)&&await store.getSession(id);
-  if(!session||session.expires<=now())return {allowed:false,reason:'login-expired'};
+  if(!validSession(session,now())){if(opaque(id)&&session){await store.deleteSession(id);emit('session-invalid',{reason:'invalid-record'});}return {allowed:false,reason:'login-expired'};}
+  const cooling=value=>value.retryAt>now()?{allowed:false,reason:value.retryReason||'unavailable',retryAfter:Math.max(1,Math.ceil((value.retryAt-now())/1000))}:null;
+  if(cooling(session))return cooling(session);
   if(now()-session.checked>=recheck){
-   return store.refreshSession(id,async()=>{
+   return store.refreshSession(id,async signal=>{
     const current=await store.getSession(id);
-    if(!current||current.expires<=now())return {allowed:false,reason:'login-expired'};
+    if(!validSession(current,now())){if(current)await store.deleteSession(id);return {allowed:false,reason:'login-expired'};}
+    if(cooling(current))return cooling(current);
     if(now()-current.checked<recheck)return {allowed:true};
-    const result=await access.verify({accessToken:current.token,requirements,userId:current.userId,fetcher});
-    if(!result.allowed){await store.deleteSession(id);return result;}
-    const updated=current.expires>now()&&await store.setSession(id,{...current,checked:now()},true);
+    const result=await access.verify({accessToken:current.token,requirements,userId:current.userId,fetcher,signal});
+    if(!result.allowed){
+     if(['rate-limited','unavailable','cancelled','invalid-member','wrong-user'].includes(result.reason)){
+      const retryAfter=access.retrySeconds(result.retryAfter),reason=result.reason==='rate-limited'?'rate-limited':'unavailable';
+      const saved=await store.setSession(id,{...current,retryAt:Math.min(current.expires,now()+retryAfter*1000),retryReason:reason},true);
+      emit('authorization-unavailable',{reason});
+      return saved?{allowed:false,reason,retryAfter}:{allowed:false,reason:'login-expired'};
+     }
+     await store.deleteSession(id);return result;
+    }
+    const {retryAt,retryReason,...clean}=current;
+    const updated=current.expires>now()&&await store.setSession(id,{...clean,checked:now()},true);
     return updated?{allowed:true}:{allowed:false,reason:'login-expired'};
    });
   }
@@ -119,12 +169,14 @@ function createGate({origin,clientId,clientSecret,requirements,fetcher=fetch,now
   if(url.pathname==='/auth/discord/login'){
    if(req.method!=='POST')return json(res,405,{error:'Use POST to sign in'}),true;
    if(req.headers.origin!==origin)return json(res,403,{error:'Origin denied'}),true;
-   const address=req.socket.remoteAddress||'unknown',previous=readCookie(req,stateName);
+   const address=clientAddress(req,trustedProxies),previous=readCookie(req,stateName),existingBrowser=readCookie(req,browserName);
+   if(!address){emit('authorization-unavailable',{reason:'missing-address'});return json(res,503,{error:'Client address unavailable'}),true;}
+   const browser=opaque(existingBrowser)?existingBrowser:random();
    const state=random(),binding=random();
-   if(!await store.start(binding,state,opaque(previous)?previous:'',address))return page(res,429,'登录尝试过于频繁，请稍后重试。',false),true;
+   if(!await store.start(binding,state,opaque(previous)?previous:'',address,browser,{ip:60,browser:5})){res.setHeader('Retry-After','60');emit('login-limited');return page(res,429,'登录尝试过于频繁，请稍后重试。',false),true;}
    const target=new URL('https://discord.com/oauth2/authorize');
    target.search=new URLSearchParams({client_id:clientId,redirect_uri:callback,response_type:'code',scope:access.scopes.join(' '),state}).toString();
-   redirect(res,target.href,[cookie(stateName,binding,600)]);return true;
+   redirect(res,target.href,[cookie(stateName,binding,600),cookie(browserName,browser,3600)]);return true;
   }
   if(url.pathname==='/auth/discord/callback'){
    if(req.method!=='GET')return json(res,405,{error:'Use GET for the callback'}),true;
@@ -140,13 +192,13 @@ function createGate({origin,clientId,clientSecret,requirements,fetcher=fetch,now
     if(token?.token_type?.toLowerCase()!=='bearer'||typeof token.access_token!=='string'||!token.access_token||token.access_token.length>4096||!Number.isFinite(token.expires_in)||token.expires_in<=0||!access.scopes.every(scope=>granted.has(scope)))throw new DiscordFailure('token');
     const user=await discord('https://discord.com/api/v10/users/@me',{headers:{Authorization:'Bearer '+token.access_token}});
     if(!snowflake(user?.id))throw new DiscordFailure('identity');
-    const result=await access.verify({accessToken:token.access_token,requirements,userId:user.id,fetcher});
+    const result=await access.verify({accessToken:token.access_token,requirements,userId:user.id,fetcher,signal:context.getStore()?.authSignal});
     if(!result.allowed)return redirect(res,'/auth/discord/denied?reason='+encodeURIComponent(reasons[result.reason]?result.reason:'unavailable')),true;
     const id=random(),seconds=Math.min(3600,Math.floor(token.expires_in));
     if(seconds<1)throw new DiscordFailure('token');
     const old=readCookie(req,sessionName);
     if(opaque(old))await store.deleteSession(old);
-    if(!await store.setSession(id,{token:token.access_token,userId:user.id,expires:now()+seconds*1000,checked:now()}))throw new DiscordFailure('capacity');
+    if(!await store.setSession(id,{version:1,token:token.access_token,userId:user.id,expires:now()+seconds*1000,checked:now()}))throw new DiscordFailure('capacity');
     redirect(res,'/',[cookie(stateName,'',0),cookie(sessionName,id,seconds)]);return true;
    }catch(error){return fail(res,error instanceof DiscordFailure?error.reason:'unknown',error),true;}
   }
@@ -161,11 +213,14 @@ function createGate({origin,clientId,clientSecret,requirements,fetcher=fetch,now
   if(url.pathname==='/auth/discord/failed')return page(res,503,Object.hasOwn(failures,url.searchParams.get('reason'))?failures[url.searchParams.get('reason')]:failures.unknown),true;
   if(url.pathname==='/auth/discord/denied')return page(res,403,Object.hasOwn(reasons,url.searchParams.get('reason'))?reasons[url.searchParams.get('reason')]:reasons.unavailable),true;
   const result=await authorized(req);
-  if(url.pathname==='/auth/discord/status')return json(res,result.allowed?200:401,{authenticated:result.allowed,community:'类脑'}),true;
+  const temporary=['unavailable','rate-limited','cancelled'].includes(result.reason);
+  const status=result.allowed?200:temporary?503:['not-member','permission-denied','membership-pending','missing-role'].includes(result.reason)?403:401;
+  if(temporary)res.setHeader('Retry-After',String(result.retryAfter||5));
+  if(url.pathname==='/auth/discord/status')return json(res,status,{authenticated:result.allowed,community:'类脑',...(!result.allowed?{reason:result.reason}:{}),...(temporary?{retryAfter:result.retryAfter||5}:{})}),true;
   if(!result.allowed){
-   res.setHeader('Set-Cookie',cookie(sessionName,'',0));
-   if(req.method==='GET'&&String(req.headers.accept||'').includes('text/html'))page(res,401,reasons[result.reason]||'请使用 Discord 登录，加入类脑社区并通过验证后进入。');
-   else json(res,401,{error:'Community verification required'});
+   if(!temporary)res.setHeader('Set-Cookie',cookie(sessionName,'',0));
+   if(req.method==='GET'&&String(req.headers.accept||'').includes('text/html'))page(res,status,reasons[result.reason]||'请使用 Discord 登录，加入类脑社区并通过验证后进入。',!temporary);
+   else json(res,status,{error:temporary?'Authorization temporarily unavailable':'Community verification required',reason:result.reason});
    return true;
   }
   // Apply these to the protected app without imposing the login page's restrictive CSP.

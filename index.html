@@ -4,8 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>斗破苍穹 · 修炼模拟</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preload" as="image" href="assets/images/title/title-gu-reunion.webp?v=8" fetchpriority="high">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700&family=Noto+Serif+SC:wght@400;600;700;900&family=ZCOOL+KuaiLe&display=swap&subset=chinese-simplified" onload="this.onload=null;this.rel='stylesheet'">
@@ -16,6 +15,8 @@
 <script src="assets/js/model-profile-core.js"></script>
 <script src="assets/js/lorebook-core.js"></script>
 <script src="assets/js/tavern-core.js"></script>
+<script src="assets/js/feature-modules.js"></script>
+<script src="assets/js/feature-runtime.js"></script>
 <script src="assets/js/tavern-failure-ui.js"></script>
 <link rel="stylesheet" href="assets/css/tavern-failure.css">
 <script src="assets/js/model-route-ui.js" defer></script>
@@ -29,6 +30,8 @@
 <script src="assets/js/residence-core.js"></script>
 <script src="assets/js/scene-dialogue.js"></script>
 <script src="assets/js/flame-core.js"></script>
+<script src="assets/js/cultivation-core.js"></script>
+<script src="assets/js/wutan-journey-core.js"></script>
 <script src="assets/js/summary-core.js"></script>
 <script src="assets/js/battle-rules.js"></script>
 <script src="assets/js/battle-engine.js"></script>
@@ -43,1113 +46,17 @@
 <script src="assets/js/beauty-chronicle.js"></script>
 <script src="assets/js/api-settings.js"></script>
 <script src="assets/js/user-flames.js"></script>
+<script src="assets/js/doupo-content.js"></script>
 <script src="assets/js/creation-rules.js"></script>
 <script src="assets/js/lore-canon.js"></script>
 <script src="assets/js/lore-catalog-data.js"></script>
 <script src="assets/js/lore-legacy-signatures.js"></script>
 <script src="assets/js/lore-catalog.js"></script>
-<style>
-/* === CSS Custom Properties === */
-:root {
-  --bg-deep: #050508;
-  --bg-panel: #0a0a12;
-  --bg-card: #0d0d18;
-  --bg-hover: #111122;
-  --border-subtle: #1a1a2e;
-  --border-gold: #d4a84b44;
-  --border-gold-bright: #d4a84b88;
-  --text-primary: #d4a84b;
-  --text-secondary: #887744;
-  --text-body: #aaa;
-  --text-muted: #665533;
-  --text-dim: #444;
-  --accent-fire: #ff6b35;
-  --accent-purple: #c084fc;
-  --accent-green: #88cc88;
-  --accent-blue: #4488ff;
-  --accent-ice: #88cccc;
-  --accent-thunder: #cccc44;
-  --accent-light: #ccaa44;
-  --accent-dark: #886688;
-  --accent-metal: #ccaa44;
-  --accent-poison: #88aa44;
-  --accent-space: #ccaadd;
-  --font-serif: 'Noto Serif SC', serif;
-  --font-sans: 'Noto Sans SC', sans-serif;
-  --sidebar-width: 72px;
-  --transition-fast: 150ms ease-out;
-  --transition-normal: 250ms ease-out;
-  --transition-slow: 400ms ease-out;
-  --shadow-card: 0 2px 8px rgba(0,0,0,0.4);
-  --shadow-gold: 0 0 20px rgba(212,168,75,0.15);
-  --z-sidebar: 100;
-  --z-modal: 200;
-  --z-toast: 300;
-  --z-llm: 250;
-}
-
-/* === Reset === */
-*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-html,body{height:100%;overflow:hidden}
-body{
-  font-family:var(--font-sans);color:var(--text-body);font-size:14px;line-height:1.6;-webkit-font-smoothing:antialiased;
-  background:
-    radial-gradient(ellipse at 50% 0%, rgba(212,168,75,0.04) 0%, transparent 60%),
-    radial-gradient(ellipse at 80% 100%, rgba(192,132,252,0.03) 0%, transparent 50%),
-    radial-gradient(ellipse at 20% 100%, rgba(255,107,53,0.03) 0%, transparent 50%),
-    var(--bg-deep);
-}
-button{border:none;outline:none;cursor:pointer;font-family:inherit}
-input,textarea,select{font-family:inherit;outline:none}
-::-webkit-scrollbar{width:4px}
-::-webkit-scrollbar-track{background:var(--bg-deep)}
-::-webkit-scrollbar-thumb{background:var(--text-muted);border-radius:2px}
-
-/* === Typography === */
-h1,h2,h3,h4{font-family:var(--font-serif);color:var(--text-primary);font-weight:600}
-.serif{font-family:var(--font-serif)}
-.text-gold{color:var(--text-primary)}
-.text-muted{color:var(--text-muted)}
-.text-body{color:var(--text-body)}
-
-/* === View Container Base === */
-.view{position:absolute;top:0;left:0;width:100%;height:100%;display:none;overflow:hidden;transition:opacity var(--transition-normal);opacity:0}
-.view.active{display:flex;opacity:1}
-
-/* === Title Screen === */
-
-/* Dynamic cover image layer */
-.title-cover-layer {
-  position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-  overflow: hidden; z-index: 0;
-}
-.title-cover-video {
-  position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-  object-fit: cover; opacity: 1;
-}
-/* Dark gradient overlay on top of image */
-.title-cover-overlay {
-  position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-  background:
-    radial-gradient(ellipse at center, transparent 50%, rgba(5,5,8,0.15) 80%, rgba(5,5,8,0.4) 100%);
-  pointer-events: none;
-}
-.title-cover-vignette {
-  position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-  box-shadow: inset 0 0 80px rgba(5,5,8,0.25), inset 0 0 20px rgba(0,0,0,0.15);
-  pointer-events: none;
-}
-
-@keyframes cover-drift {
-  0% { transform: translate(0, 0) scale(1); }
-  25% { transform: translate(-1.5%, -0.5%) scale(1.04); }
-  50% { transform: translate(0.8%, -1.2%) scale(1.02); }
-  75% { transform: translate(-0.5%, 0.8%) scale(1.05); }
-  100% { transform: translate(1.2%, -0.3%) scale(1.03); }
-}
-@keyframes cover-breathe {
-  0%, 100% { opacity: 0.68; }
-  50% { opacity: 0.78; }
-}
-@keyframes cover-breathe-video {
-  0%, 100% { opacity: 0.74; }
-  50% { opacity: 0.82; }
-}
-
-.title-btn {
-  width: 240px;
-  padding: 12px 0;
-  background: transparent;
-  border: 1px solid var(--border-subtle);
-  color: var(--text-body);
-  font-family: var(--font-serif);
-  font-size: 15px;
-  letter-spacing: 4px;
-  transition: all var(--transition-normal);
-  position: relative;
-  overflow: hidden;
-}
-.title-btn::before {
-  content: '';
-  position: absolute;
-  top: 0; left: -100%;
-  width: 100%; height: 100%;
-  background: linear-gradient(90deg, transparent, rgba(212,168,75,0.05), transparent);
-  transition: left 0.5s ease;
-}
-.title-btn:hover::before { left: 100%; }
-.title-btn:hover {
-  border-color: var(--border-gold-bright);
-  color: var(--text-primary);
-  box-shadow: var(--shadow-gold);
-}
-.title-btn.primary {
-  border-color: var(--border-gold);
-  color: var(--text-primary);
-}
-.title-btn.primary:hover {
-  border-color: var(--text-primary);
-  box-shadow: 0 0 30px rgba(212,168,75,0.25);
-}
-
-/* === Creation Steps === */
-.step-indicator {
-  display:flex;flex-direction:column;align-items:center;gap:4px;
-  padding:8px 16px;transition:all var(--transition-normal);
-}
-.step-indicator .step-num {
-  font-family:var(--font-serif);font-size:20px;color:var(--text-dim);
-}
-.step-indicator .step-label {
-  font-size:11px;color:var(--text-dim);
-}
-.step-indicator.active .step-num { color: var(--text-primary); }
-.step-indicator.active .step-label { color: var(--text-secondary); }
-.step-indicator.done .step-num { color: var(--text-secondary); }
-.step-indicator.done .step-label { color: var(--text-secondary); }
-.step-line {
-  width:40px;height:1px;background:var(--border-subtle);align-self:center;transition:background var(--transition-normal);
-}
-.step-line.done { background: var(--border-gold-bright); }
-.creation-nav-btn {
-  padding:10px 32px;background:transparent;border:1px solid var(--border-subtle);
-  color:var(--text-body);font-family:var(--font-serif);font-size:14px;
-  letter-spacing:4px;transition:all var(--transition-normal);
-}
-.creation-nav-btn:hover { border-color:var(--border-gold-bright);color:var(--text-primary); }
-.creation-nav-btn.primary { border-color:var(--border-gold);color:var(--text-primary); }
-
-/* === Form Elements === */
-.form-group { margin-bottom:20px; }
-.form-label { display:block;font-family:var(--font-serif);color:var(--text-secondary);font-size:13px;margin-bottom:8px;letter-spacing:2px; }
-.form-input {
-  width:100%;padding:10px 14px;background:var(--bg-card);border:1px solid var(--border-subtle);
-  color:var(--text-body);font-size:14px;border-radius:4px;transition:border-color var(--transition-fast);
-}
-.form-input:focus { border-color:var(--border-gold-bright); }
-.form-slider {
-  -webkit-appearance:none;width:100%;height:4px;background:var(--border-subtle);border-radius:2px;outline:none;
-}
-.form-slider::-webkit-slider-thumb {
-  -webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:var(--text-primary);cursor:pointer;
-  box-shadow:0 0 8px rgba(212,168,75,0.4);
-}
-.option-group { display:flex;gap:8px; }
-.option-btn {
-  flex:1;padding:10px;background:var(--bg-card);border:1px solid var(--border-subtle);
-  color:var(--text-body);text-align:center;transition:all var(--transition-fast);
-}
-.option-btn:hover { border-color:var(--border-gold);color:var(--text-primary); }
-.option-btn.selected { border-color:var(--text-primary);color:var(--text-primary);background:rgba(212,168,75,0.08); }
-.difficulty-card {
-  background:var(--bg-card);border:1px solid var(--border-subtle);padding:12px;
-  border-radius:6px;cursor:pointer;transition:all var(--transition-fast);
-}
-.difficulty-card:hover { border-color:var(--border-gold-bright);transform:translateY(-1px); }
-.difficulty-card.selected { border-color:var(--text-primary)!important;background:rgba(212,168,75,0.05); }
-.dice-btn {
-  background:var(--bg-card);border:1px solid var(--border-subtle);color:var(--text-secondary);
-  padding:8px 12px;border-radius:4px;transition:all var(--transition-fast);
-}
-.dice-btn:hover { border-color:var(--border-gold);color:var(--text-primary); }
-
-/* === Race & Identity Cards === */
-.race-card {
-  background:var(--bg-card);border:1px solid var(--border-subtle);
-  padding:14px;border-radius:6px;cursor:pointer;
-  transition:all var(--transition-normal);
-}
-.race-card:hover { transform:translateY(-2px);border-color:var(--border-gold);box-shadow:var(--shadow-gold); }
-.race-card.selected { border-color:var(--text-primary)!important;background:rgba(212,168,75,0.05); }
-.identity-card {
-  background:var(--bg-card);border:1px solid var(--border-subtle);
-  padding:20px;border-radius:6px;cursor:pointer;text-align:center;
-  transition:all var(--transition-normal);
-}
-.identity-card:hover { transform:translateY(-2px);border-color:var(--border-gold); }
-.identity-card.selected { border-color:var(--text-primary)!important;background:rgba(212,168,75,0.05); }
-
-/* === Stats === */
-.stat-row { margin-bottom:12px; }
-
-/* === Talents & Attributes === */
-.talent-chip {
-  padding:5px 12px;background:var(--bg-card);border:1px solid var(--border-subtle);
-  color:var(--text-body);font-size:12px;border-radius:16px;cursor:pointer;
-  transition:all var(--transition-fast);
-}
-.talent-chip:hover { border-color:var(--border-gold); }
-.talent-chip.selected { background:rgba(212,168,75,0.1);border-color:var(--text-primary);color:var(--text-primary); }
-.attr-chip {
-  padding:8px 20px;background:var(--bg-card);border:1px solid var(--border-subtle);
-  font-family:var(--font-serif);font-size:14px;border-radius:6px;cursor:pointer;
-  transition:all var(--transition-fast);
-}
-.attr-chip:hover { border-color:var(--border-gold-bright); }
-.attr-chip.selected {
-  border-color: var(--text-primary) !important;
-  background: rgba(212,168,75,0.15) !important;
-  box-shadow: 0 0 12px rgba(212,168,75,0.25);
-}
-
-/* === Game View Gold Frame === */
-#view-game {
-  border:2px solid rgba(212,168,75,0.25);
-  box-shadow:
-    inset 0 0 80px rgba(212,168,75,0.04),
-    0 0 40px rgba(212,168,75,0.08),
-    0 0 4px rgba(212,168,75,0.2);
-  border-radius:4px;
-  overflow:hidden;
-}
-
-/* === Sidebar === */
-#game-sidebar {
-  background:
-    radial-gradient(circle at 50% 20%, rgba(212,168,75,0.04) 0%, transparent 70%),
-    linear-gradient(180deg, #0a0a16 0%, #0c0c1a 40%, #0a0a12 100%);
-  border-right:1px solid rgba(212,168,75,0.15);
-  box-shadow:2px 0 20px rgba(0,0,0,0.3);
-}
-.sidebar-btn {
-  width:48px;height:52px;display:flex;flex-direction:column;align-items:center;
-  justify-content:center;background:transparent;color:var(--text-dim);
-  border-radius:10px;transition:all 0.3s cubic-bezier(0.4,0,0.2,1);gap:2px;position:relative;
-  overflow:visible;
-}
-.sidebar-btn::before {
-  content:'';position:absolute;inset:0;border-radius:10px;
-  background:radial-gradient(circle at center, rgba(212,168,75,0.12) 0%, transparent 70%);
-  opacity:0;transition:opacity 0.3s ease;
-}
-.sidebar-btn:hover { color:var(--text-secondary);transform:translateY(-1px); }
-.sidebar-btn:hover::before { opacity:1; }
-.sidebar-btn.active {
-  color:var(--text-primary);
-  background:linear-gradient(180deg, rgba(212,168,75,0.1) 0%, rgba(212,168,75,0.03) 100%);
-  box-shadow:0 0 16px rgba(212,168,75,0.12), inset 0 1px 0 rgba(212,168,75,0.08);
-}
-.sidebar-btn.active::after {
-  content:'';position:absolute;left:0;top:8px;bottom:8px;
-  width:3px;background:var(--text-primary);border-radius:0 2px 2px 0;
-  box-shadow:0 0 10px rgba(212,168,75,0.6);
-  animation:sidebar-glow 2s ease-in-out infinite;
-}
-@keyframes sidebar-glow {
-  0%,100% { box-shadow:0 0 8px rgba(212,168,75,0.4); }
-  50% { box-shadow:0 0 16px rgba(212,168,75,0.8), 0 0 24px rgba(212,168,75,0.3); }
-}
-.sidebar-btn svg { transition:all 0.3s ease; }
-.sidebar-btn.active svg { filter:drop-shadow(0 0 4px rgba(212,168,75,0.5)); }
-.sidebar-label { font-size:9px;letter-spacing:1px;font-family:var(--font-serif);opacity:0.75; }
-.sidebar-btn.active .sidebar-label { opacity:1; }
-.game-subview { display:none;position:absolute;top:0;left:0;width:100%;height:100%;overflow-y:auto; }
-.game-subview.active { display:flex;flex-direction:column; animation:fadeIn 0.25s ease-out; }
-@keyframes fadeIn { from{opacity:0;transform:translateY(4px);} to{opacity:1;transform:translateY(0);} }
-
-/* === World Map === */
-.map-region {
-  position:absolute;border-radius:50%;
-  display:flex;align-items:center;justify-content:center;cursor:pointer;
-  transition:all var(--transition-normal);
-}
-.map-region:hover {
-  transform:scale(1.08);
-  filter:brightness(1.3);
-  z-index:10;
-  box-shadow:0 0 20px rgba(212,168,75,0.3);
-}
-.map-region.player-location {
-  animation:player-region-glow 2s infinite;
-}
-@keyframes player-region-glow {
-  0%,100% { box-shadow:0 0 8px rgba(80,160,80,0.3); }
-  50% { box-shadow:0 0 20px rgba(80,160,80,0.6); }
-}
-.map-region.danger { }
-.player-marker {
-  width:6px;height:6px;background:var(--text-primary);border-radius:50%;
-  position:absolute;top:-3px;left:50%;box-shadow:0 0 10px var(--text-primary);
-  animation:marker-pulse 2s infinite;
-}
-@keyframes marker-pulse {
-  0%,100% { box-shadow:0 0 6px var(--text-primary); }
-  50% { box-shadow:0 0 16px var(--text-primary),0 0 24px rgba(212,168,75,0.5); }
-}
-.region-label {
-  font-family:var(--font-serif);font-size:11px;color:var(--text-secondary);
-  pointer-events:none;
-}
-
-/* === Studio === */
-.studio-room {
-  position:absolute;width:120px;height:80px;
-  background:var(--bg-card);border:1px solid var(--border-gold);
-  border-radius:6px;display:flex;flex-direction:column;
-  align-items:center;justify-content:center;gap:4px;
-  cursor:pointer;transition:all var(--transition-normal);
-  transform:translate(-50%,-50%);
-}
-.studio-room:hover { box-shadow:var(--shadow-gold);transform:translate(-50%,-50%) translateY(-2px); }
-.room-name { color:var(--text-primary);font-family:var(--font-serif);font-size:13px; }
-.room-status { color:var(--text-muted);font-size:10px; }
-.expand-btn {
-  position:absolute;padding:4px 10px;background:transparent;
-  border:1px dashed var(--border-subtle);color:var(--text-dim);
-  font-size:10px;font-family:var(--font-serif);cursor:pointer;
-  transform:translate(-50%,-50%);transition:all var(--transition-normal);
-}
-.expand-btn:hover { border-color:var(--border-gold);color:var(--text-primary); }
-
-/* === Personnel === */
-.char-avatar {
-  width:48px;height:48px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);
-  background:linear-gradient(135deg,var(--bg-hover),var(--bg-card));
-  border:1px solid var(--border-gold);display:flex;align-items:center;justify-content:center;
-}
-.char-avatar span {
-  font-family:var(--font-serif);font-size:18px;color:var(--text-primary);
-}
-.personnel-card {
-  background:var(--bg-card);border:1px solid var(--border-subtle);
-  padding:16px;border-radius:8px;cursor:pointer;
-  transition:all var(--transition-normal);
-}
-.personnel-card:hover { border-color:var(--border-gold);transform:translateY(-2px);box-shadow:var(--shadow-gold); }
-
-/* === Modal === */
-.modal-overlay {
-  position:fixed;top:0;left:0;width:100%;height:100%;
-  background:rgba(0,0,0,0.6);backdrop-filter:blur(4px);
-  display:flex;align-items:center;justify-content:center;
-  z-index:var(--z-modal);opacity:0;transition:opacity var(--transition-normal);
-  pointer-events:none;
-}
-.modal-overlay.show { opacity:1;pointer-events:all; }
-.modal-content {
-  background:var(--bg-panel);border:1px solid var(--border-gold);
-  border-radius:8px;padding:24px;min-width:360px;max-width:560px;
-  max-height:80vh;overflow-y:auto;position:relative;
-  transform:scale(0.95);transition:transform var(--transition-normal);
-}
-.modal-overlay.show .modal-content { transform:scale(1); }
-.modal-close {
-  position:absolute;top:12px;right:12px;background:transparent;
-  color:var(--text-dim);padding:4px;border-radius:4px;transition:all var(--transition-fast);
-}
-.modal-close:hover { color:var(--text-primary);background:rgba(212,168,75,0.1); }
-
-/* === Toggle === */
-.toggle-switch { position:relative;display:inline-block;width:40px;height:22px; }
-.toggle-switch input { opacity:0;width:0;height:0; }
-.toggle-slider {
-  position:absolute;cursor:pointer;top:0;left:0;right:0;bottom:0;
-  background:var(--bg-card);border:1px solid var(--border-subtle);
-  border-radius:22px;transition:all var(--transition-fast);
-}
-.toggle-slider::before {
-  content:'';position:absolute;height:16px;width:16px;left:2px;bottom:2px;
-  background:var(--text-dim);border-radius:50%;transition:all var(--transition-fast);
-}
-input:checked + .toggle-slider { border-color:var(--border-gold);background:rgba(212,168,75,0.1); }
-input:checked + .toggle-slider::before { background:var(--text-primary);transform:translateX(18px); }
-.add-api-btn {
-  width:100%;padding:8px;background:transparent;border:1px dashed var(--border-subtle);
-  color:var(--text-muted);font-family:var(--font-serif);font-size:12px;
-  border-radius:4px;cursor:pointer;transition:all var(--transition-fast);
-}
-.add-api-btn:hover { border-color:var(--border-gold);color:var(--text-primary); }
-.text-btn { background:transparent;border:none;color:var(--text-secondary);font-size:11px;cursor:pointer; }
-.text-btn:hover { color:var(--text-primary); }
-.text-btn.danger { color:#883333; }
-.text-btn.danger:hover { color:#cc4444; }
-
-/* === LLM Chat === */
-.llm-pulse {
-  position:absolute;width:100%;height:100%;border-radius:50%;
-  border:1px solid var(--border-gold);animation:llm-pulse 2s infinite;
-}
-@keyframes llm-pulse {
-  0%,100% { transform:scale(1);opacity:0.3; }
-  50% { transform:scale(1.3);opacity:1; }
-}
-.msg { padding:8px 12px;border-radius:8px;font-size:12px;max-width:85%;line-height:1.5; }
-.msg.ai { background:var(--bg-card);border:1px solid var(--border-subtle);color:var(--text-body);align-self:flex-start;border-left:2px solid #888; }
-.msg.user { background:rgba(212,168,75,0.08);border:1px solid var(--border-gold);color:var(--text-primary);align-self:flex-end;border-right:2px solid var(--text-primary); }
-.msg.typing::after { content:'▍';animation:blink 0.6s infinite;color:var(--text-primary); }
-@keyframes blink { 0%,100%{opacity:1;} 50%{opacity:0;} }
-.quick-cmd {
-  padding:4px 10px;background:var(--bg-card);border:1px solid var(--border-subtle);
-  color:var(--text-secondary);font-size:10px;border-radius:12px;cursor:pointer;transition:all var(--transition-fast);
-}
-.quick-cmd:hover { border-color:var(--border-gold);color:var(--text-primary); }
-
-/* === Toast === */
-@keyframes toast-in { from{transform:translateX(100%);opacity:0;} to{transform:translateX(0);opacity:1;} }
-@keyframes toast-out { from{transform:translateX(0);opacity:1;} to{transform:translateX(100%);opacity:0;} }
-
-/* === Selection === */
-::selection { background: rgba(212,168,75,0.3);color: var(--text-primary); }
-
-/* === Reduced Motion === */
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
-  }
-}
-
-/* === Save Manager === */
-.save-entry {
-  background: var(--bg-card); border: 1px solid var(--border-subtle);
-  border-radius: 6px; padding: 14px; margin-bottom: 8px;
-  transition: all var(--transition-normal);
-}
-.save-entry:hover { border-color: var(--border-gold); }
-.save-entry-header {
-  display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;
-}
-.save-entry-name { color: var(--text-primary); font-family: var(--font-serif); font-size: 14px; font-weight: 600; }
-.save-entry-meta { font-size: 11px; color: var(--text-muted); margin-bottom: 8px; }
-.save-entry-actions { display: flex; gap: 6px; }
-.save-action-btn {
-  padding: 4px 12px; background: var(--bg-card); border: 1px solid var(--border-subtle);
-  color: var(--text-secondary); font-size: 11px; border-radius: 4px; cursor: pointer;
-  transition: all var(--transition-fast);
-}
-.save-action-btn:hover { border-color: var(--border-gold); color: var(--text-primary); }
-.save-action-btn.danger { color: #883333; }
-.save-action-btn.danger:hover { border-color: #cc4444; color: #cc4444; }
-.save-action-btn.primary { color: var(--accent-green); border-color: var(--accent-green)33; }
-.save-action-btn.primary:hover { border-color: var(--accent-green); }
-.save-empty { text-align: center; color: var(--text-dim); padding: 40px; font-size: 13px; }
-
-/* === Lottery Wheel === */
-.lottery-container {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 24px;
-}
-.wheel-wrapper {
-  position: relative;
-  width: 320px;
-  height: 320px;
-}
-.wheel-canvas {
-  width: 100%;
-  height: 100%;
-  border-radius: 50%;
-  transition: transform 4s cubic-bezier(0.17, 0.67, 0.12, 0.99);
-  box-shadow: 0 0 30px rgba(212,168,75,0.2), 0 0 60px rgba(212,168,75,0.1);
-}
-.wheel-pointer {
-  position: absolute;
-  top: -12px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 0;
-  height: 0;
-  border-left: 14px solid transparent;
-  border-right: 14px solid transparent;
-  border-top: 24px solid var(--text-primary);
-  filter: drop-shadow(0 0 6px rgba(212,168,75,0.6));
-  z-index: 5;
-}
-.wheel-center-btn {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  width: 70px;
-  height: 70px;
-  border-radius: 50%;
-  background: var(--bg-panel);
-  border: 2px solid var(--border-gold);
-  color: var(--text-primary);
-  font-family: var(--font-serif);
-  font-size: 14px;
-  cursor: pointer;
-  z-index: 5;
-  transition: all var(--transition-fast);
-}
-.wheel-center-btn:hover {
-  border-color: var(--text-primary);
-  box-shadow: 0 0 20px rgba(212,168,75,0.4);
-}
-.wheel-center-btn:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-.lottery-result {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 16px;
-  background: var(--bg-card);
-  border: 1px solid var(--border-gold);
-  border-radius: 20px;
-  font-family: var(--font-serif);
-  font-size: 13px;
-  animation: result-pop 0.5s ease-out;
-}
-@keyframes result-pop {
-  0% { transform: scale(0.5); opacity: 0; }
-  70% { transform: scale(1.1); }
-  100% { transform: scale(1); opacity: 1; }
-}
-.attr-record-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 12px;
-  border-radius: 12px;
-  font-family: var(--font-serif);
-  font-size: 13px;
-  border: 1px solid;
-}
-
-/* === Settings Side Panel === */
-.settings-overlay {
-  position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-  background: rgba(0,0,0,0.55); backdrop-filter: blur(6px);
-  z-index: calc(var(--z-modal) - 6); opacity: 0; transition: opacity 0.3s ease;
-  pointer-events: none;
-}
-.settings-overlay.show { opacity: 1; pointer-events: all; }
-
-.settings-panel {
-  position: fixed; top: 0; right: 0; height: 100vh; width: 94vw;
-  background:
-    radial-gradient(ellipse at 20% 10%, rgba(212,168,75,0.04) 0%, transparent 60%),
-    radial-gradient(ellipse at 80% 90%, rgba(192,132,252,0.03) 0%, transparent 50%),
-    linear-gradient(180deg, #0a0a16 0%, #0c0c1c 30%, #0a0a12 100%);
-  border-left: 2px solid rgba(212,168,75,0.25);
-  box-shadow: -4px 0 60px rgba(0,0,0,0.5), -1px 0 0 rgba(212,168,75,0.1);
-  z-index: calc(var(--z-modal) - 5);
-  display: flex; flex-direction: row;
-  transform: translateX(40px); opacity: 0;
-  transition: transform 0.35s cubic-bezier(0.22,0.61,0.36,1), opacity 0.3s ease;
-  pointer-events: all;
-}
-.settings-overlay.show + .settings-panel,
-.settings-panel.show {
-  transform: translateX(0); opacity: 1;
-}
-
-/* Settings vertical tab sidebar */
-.settings-tab-sidebar {
-  width: 72px; min-width: 72px;
-  background:
-    linear-gradient(180deg, rgba(10,10,22,1) 0%, rgba(12,12,28,1) 50%, rgba(10,10,20,1) 100%);
-  border-right: 1px solid rgba(212,168,75,0.12);
-  display: flex; flex-direction: column; align-items: center;
-  padding: 16px 0; gap: 2px;
-  overflow-y: auto;
-}
-.settings-tab-btn {
-  width: 58px; height: 58px; display: flex; flex-direction: column;
-  align-items: center; justify-content: center; gap: 2px;
-  background: transparent; border: none; color: var(--text-dim);
-  border-radius: 10px; cursor: pointer; transition: all 0.25s ease;
-  position: relative;
-}
-.settings-tab-btn svg { width: 22px; height: 22px; transition: all 0.25s ease; }
-.settings-tab-btn .stab-label {
-  font-size: 12px; font-family: var(--font-serif); letter-spacing: 1px;
-  opacity: 0.7; transition: opacity 0.25s ease;
-}
-.settings-tab-btn:hover { color: var(--text-secondary); background: rgba(212,168,75,0.04); }
-.settings-tab-btn:hover .stab-label { opacity: 1; }
-.settings-tab-btn.active {
-  color: var(--text-primary);
-  background: linear-gradient(180deg, rgba(212,168,75,0.12) 0%, rgba(212,168,75,0.03) 100%);
-  box-shadow: 0 0 14px rgba(212,168,75,0.1);
-}
-.settings-tab-btn.active::before {
-  content: ''; position: absolute; left: 0; top: 10px; bottom: 10px;
-  width: 3px; background: var(--text-primary); border-radius: 0 2px 2px 0;
-  box-shadow: 0 0 10px rgba(212,168,75,0.5);
-  animation: settings-tab-glow 2.5s ease-in-out infinite;
-}
-@keyframes settings-tab-glow {
-  0%,100% { box-shadow: 0 0 6px rgba(212,168,75,0.4); }
-  50% { box-shadow: 0 0 14px rgba(212,168,75,0.7), 0 0 20px rgba(212,168,75,0.3); }
-}
-.settings-tab-btn.active svg { filter: drop-shadow(0 0 5px rgba(212,168,75,0.4)); }
-.settings-tab-btn.active .stab-label { opacity: 1; }
-
-/* Settings content area */
-.settings-content-area {
-  flex: 1; display: flex; flex-direction: column; overflow: hidden;
-}
-.settings-content-header {
-  padding: 16px 24px; border-bottom: 1px solid rgba(212,168,75,0.1);
-  display: flex; justify-content: space-between; align-items: center;
-  background: rgba(10,10,20,0.6);
-}
-.settings-content-header h3 {
-  font-family: var(--font-serif); color: var(--text-primary);
-  font-size: 18px; letter-spacing: 4px; margin: 0;
-}
-.settings-close-btn {
-  width: 36px; height: 36px; display: flex; align-items: center; justify-content: center;
-  background: transparent; border: 1px solid rgba(212,168,75,0.15);
-  color: var(--text-dim); border-radius: 50%; cursor: pointer;
-  transition: all var(--transition-fast);
-}
-.settings-close-btn:hover {
-  color: var(--text-primary); border-color: var(--border-gold-bright);
-  box-shadow: 0 0 12px rgba(212,168,75,0.2);
-}
-.settings-content-body {
-  flex: 1; overflow-y: auto; padding: 28px 40px 28px 32px;
-}
-.settings-content-body::-webkit-scrollbar { width: 5px; }
-.settings-content-body::-webkit-scrollbar-thumb { background: rgba(212,168,75,0.12); border-radius: 3px; }
-
-/* Settings section heading */
-.settings-section-title {
-  font-family: var(--font-serif); color: var(--text-primary);
-  font-size: 18px; margin-bottom: 20px; letter-spacing: 4px;
-  padding-bottom: 12px; border-bottom: 1px solid rgba(212,168,75,0.12);
-  display: flex; align-items: center; gap: 12px;
-}
-.settings-section-title::before {
-  content: ''; width: 5px; height: 22px; background: var(--text-primary);
-  border-radius: 2px; box-shadow: 0 0 10px rgba(212,168,75,0.4);
-}
-
-/* Settings card (reusable) */
-.settings-card {
-  background: var(--bg-card); border: 1px solid var(--border-subtle);
-  border-radius: 8px; padding: 18px; margin-bottom: 14px;
-  transition: all var(--transition-normal);
-  font-size: 14px;
-}
-.settings-card:hover { border-color: rgba(212,168,75,0.2); }
-.settings-card.active-card {
-  border-color: var(--border-gold);
-  background: rgba(212,168,75,0.04);
-}
-
-/* Settings form refinements */
-.settings-form-label {
-  display: block; font-family: var(--font-serif); color: var(--text-secondary);
-  font-size: 14px; margin-bottom: 8px; letter-spacing: 2px;
-}
-.settings-form-input {
-  width: 100%; padding: 10px 14px; background: rgba(10,10,20,0.6);
-  border: 1px solid var(--border-subtle); color: var(--text-body);
-  font-size: 15px; border-radius: 6px; transition: border-color var(--transition-fast);
-}
-.settings-form-input:focus { border-color: var(--border-gold-bright); }
-.settings-textarea {
-  resize: vertical; font-size: 14px; min-height: 80px;
-}
-
-/* Settings action button */
-.settings-action-btn {
-  width: 100%; padding: 12px; background: rgba(212,168,75,0.06);
-  border: 1px dashed rgba(212,168,75,0.2); color: var(--text-primary);
-  font-family: var(--font-serif); font-size: 15px; letter-spacing: 3px;
-  border-radius: 6px; cursor: pointer; transition: all var(--transition-fast);
-  margin-top: 8px;
-}
-.settings-action-btn:hover {
-  background: rgba(212,168,75,0.1); border-color: var(--border-gold);
-  box-shadow: 0 0 16px rgba(212,168,75,0.1);
-}
-.settings-action-btn.danger {
-  border-color: rgba(200,60,60,0.2); color: #aa5555;
-}
-.settings-action-btn.danger:hover { border-color: rgba(200,60,60,0.5); color: #cc6666; }
-
-/* Settings card grid for API cards */
-.settings-card-grid {
-  display: flex; flex-direction: column; gap: 8px;
-}
-
-/* Protocol cards */
-.settings-card .toggle-switch { transform: scale(0.75); transform-origin: center; }
-
-/* Settings label chip */
-.settings-label-chip {
-  display: inline-block; padding: 2px 8px; background: rgba(212,168,75,0.08);
-  border: 1px solid rgba(212,168,75,0.15); border-radius: 10px;
-  font-size: 10px; color: var(--text-secondary); letter-spacing: 1px;
-}
-
-/* === Player Summary === */
-.summary-container { display:flex;flex-direction:column;height:100%; }
-.summary-header {
-  display:flex;justify-content:space-between;align-items:center;
-  padding:10px 20px;background:var(--bg-panel);border-bottom:1px solid var(--border-subtle);
-}
-.summary-tabs {
-  display:flex;gap:2px;padding:0 20px;background:var(--bg-panel);
-  border-bottom:1px solid var(--border-subtle);overflow-x:auto;flex-shrink:0;
-}
-.summary-tab {
-  padding:8px 16px;background:transparent;border:none;border-bottom:2px solid transparent;
-  color:var(--text-dim);font-family:var(--font-serif);font-size:12px;
-  cursor:pointer;transition:all var(--transition-fast);white-space:nowrap;
-}
-.summary-tab:hover { color:var(--text-secondary); }
-.summary-tab.active { color:var(--text-primary);border-bottom-color:var(--text-primary); }
-.summary-body {
-  flex:1;overflow-y:auto;padding:20px;
-}
-.summary-section { margin-bottom:24px; }
-.summary-section h4 {
-  color:var(--text-primary);margin-bottom:10px;padding-bottom:6px;
-  border-bottom:1px solid var(--border-subtle);font-size:14px;letter-spacing:2px;
-}
-.summary-kv { display:flex;padding:6px 0;border-bottom:1px solid var(--border-subtle); }
-.summary-kv .key { color:var(--text-secondary);width:100px;font-size:12px;flex-shrink:0; }
-.summary-kv .val { color:var(--text-body);font-size:13px; }
-
-/* Economy / Currency */
-.currency-row {
-  display:flex;gap:16px;align-items:center;padding:10px 0;
-}
-.currency-badge {
-  display:flex;align-items:center;gap:6px;padding:6px 14px;
-  background:var(--bg-card);border:1px solid var(--border-gold);
-  border-radius:6px;font-family:var(--font-serif);
-}
-.currency-badge.gold { border-color:#d4a84b88; }
-.currency-badge.silver { border-color:#aaaaaa88; }
-.currency-badge.copper { border-color:#cc884488; }
-.currency-badge.spirit { border-color:#c084fc88; }
-.currency-icon { font-size:16px; }
-.currency-value { font-size:16px;font-weight:600; }
-
-/* Desire Bars (传奇血条风格) */
-.desire-bar-container {
-  margin-bottom:14px;
-}
-.desire-bar-label {
-  display:flex;justify-content:space-between;font-size:11px;margin-bottom:4px;
-}
-.desire-bar-track {
-  width:100%;height:18px;background:#0a0a0a;border:1px solid var(--border-subtle);
-  border-radius:2px;overflow:hidden;position:relative;
-}
-.desire-bar-fill {
-  height:100%;transition:width 0.8s ease-out;position:relative;
-}
-.desire-bar-fill.lust {
-  background:linear-gradient(90deg,#4a1020,#cc2244 30%,#ff6644 60%,#d4a84b 100%);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,0.15);
-}
-.desire-bar-fill.pleasure {
-  background:linear-gradient(90deg,#1a1040,#aa44cc 30%,#ee88ff 60%,#ffaadd 100%);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,0.15);
-}
-.desire-bar-value {
-  position:absolute;right:6px;top:50%;transform:translateY(-50%);
-  font-size:10px;color:#fff;font-family:var(--font-serif);text-shadow:0 1px 2px rgba(0,0,0,0.8);
-}
-
-/* Body Part Card */
-.bodypart-card {
-  background:var(--bg-card);border:1px solid var(--border-subtle);
-  border-radius:8px;padding:12px;margin-bottom:8px;
-}
-.bodypart-card .part-name {
-  color:var(--text-primary);font-family:var(--font-serif);font-size:14px;margin-bottom:8px;
-}
-.bodypart-grid { display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:11px; }
-.bodypart-grid .bp-label { color:var(--text-muted); }
-.bodypart-grid .bp-value { color:var(--text-body); }
-.reaction-tier {
-  display:inline-block;padding:2px 8px;border-radius:10px;font-size:10px;
-}
-.reaction-tier.low { background:rgba(100,180,100,0.15);color:#88cc88;border:1px solid #88cc8844; }
-.reaction-tier.medium { background:rgba(200,180,60,0.15);color:#cccc44;border:1px solid #cccc4444; }
-.reaction-tier.high { background:rgba(220,100,100,0.15);color:#ff6644;border:1px solid #ff664444; }
-
-/* Sensitive Zones */
-.sensitive-tag {
-  display:inline-block;padding:4px 12px;margin:3px;
-  background:rgba(212,168,75,0.08);border:1px solid var(--border-gold);
-  border-radius:12px;font-size:11px;color:var(--text-primary);
-}
-
-/* Inventory Grid */
-.inv-grid { display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:8px; }
-.inv-slot {
-  aspect-ratio:1;background:var(--bg-card);border:1px solid var(--border-subtle);
-  border-radius:6px;display:flex;flex-direction:column;align-items:center;
-  justify-content:center;gap:2px;cursor:pointer;transition:all var(--transition-fast);
-  position:relative;
-}
-.inv-slot:hover { border-color:var(--border-gold); }
-.inv-slot .inv-count {
-  position:absolute;top:4px;right:6px;font-size:10px;color:var(--text-secondary);
-}
-.inv-slot .inv-name { font-size:10px;color:var(--text-body);text-align:center; }
-
-/* Equipment Slots */
-.equip-grid { display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:500px; }
-.equip-slot {
-  background:var(--bg-card);border:1px solid var(--border-subtle);
-  border-radius:8px;padding:14px;min-height:80px;
-  display:flex;flex-direction:column;align-items:center;justify-content:center;
-  gap:4px;cursor:pointer;transition:all var(--transition-fast);
-}
-.equip-slot:hover { border-color:var(--border-gold); }
-.equip-slot.equipped { border-color:var(--border-gold);background:rgba(212,168,75,0.05); }
-.equip-slot .slot-label { font-size:10px;color:var(--text-muted); }
-.equip-slot .slot-item { font-size:13px;color:var(--text-primary);font-family:var(--font-serif); }
-
-/* Skill Card */
-.skill-card {
-  background:var(--bg-card);border:1px solid var(--border-subtle);
-  border-radius:8px;padding:14px;margin-bottom:8px;
-}
-.skill-card .skill-header { display:flex;justify-content:space-between;align-items:center;margin-bottom:6px; }
-.skill-card .skill-name { color:var(--text-primary);font-family:var(--font-serif);font-size:14px; }
-.skill-card .skill-grade { font-size:10px;padding:2px 8px;border-radius:10px; }
-.skill-card .skill-desc { font-size:11px;color:var(--text-body);margin-bottom:6px; }
-.skill-mastery-track {
-  width:100%;height:4px;background:var(--bg-deep);border-radius:2px;overflow:hidden;
-}
-.skill-mastery-fill {
-  height:100%;background:var(--text-primary);border-radius:2px;
-  transition:width var(--transition-normal);
-}
-
-/* Relationship Card */
-.rel-card {
-  display:flex;align-items:center;gap:12px;background:var(--bg-card);
-  border:1px solid var(--border-subtle);border-radius:8px;padding:12px;margin-bottom:8px;
-}
-.rel-card .rel-avatar {
-  width:40px;height:40px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);
-  background:linear-gradient(135deg,var(--bg-hover),var(--bg-card));
-  border:1px solid var(--border-gold);
-  display:flex;align-items:center;justify-content:center;
-  font-family:var(--font-serif);color:var(--text-primary);font-size:14px;flex-shrink:0;
-}
-.rel-card .rel-info { flex:1; }
-.rel-card .rel-name { color:var(--text-primary);font-size:13px;font-weight:600; }
-.rel-card .rel-status { font-size:10px; }
-.rel-affinity-bar {
-  width:100%;height:3px;background:var(--bg-deep);border-radius:2px;margin-top:4px;overflow:hidden;
-}
-.rel-affinity-fill { height:100%;border-radius:2px; }
-
-/* Timeline */
-.timeline { position:relative;padding-left:24px; }
-.timeline::before {
-  content:'';position:absolute;left:8px;top:0;bottom:0;
-  width:1px;background:var(--border-gold);
-}
-.timeline-entry { position:relative;margin-bottom:16px; }
-.timeline-entry::before {
-  content:'';position:absolute;left:-20px;top:6px;
-  width:8px;height:8px;border-radius:50%;background:var(--text-primary);
-  box-shadow:0 0 6px rgba(212,168,75,0.5);
-}
-.timeline-time { font-size:10px;color:var(--text-muted);margin-bottom:2px; }
-.timeline-text { font-size:12px;color:var(--text-body); }
-
-/* Time Display */
-.time-display {
-  display:flex;align-items:center;gap:6px;font-family:var(--font-serif);
-  font-size:11px;color:var(--text-secondary);
-}
-.time-display .time-era { color:var(--text-primary); }
-
-/* Market Table */
-.market-table { width:100%;font-size:12px;border-collapse:collapse; }
-.market-table th {
-  text-align:left;padding:8px;color:var(--text-secondary);
-  border-bottom:1px solid var(--border-subtle);font-weight:500;
-}
-.market-table td { padding:8px;color:var(--text-body);border-bottom:1px solid var(--border-subtle); }
-.market-table tr:hover td { background:rgba(212,168,75,0.03); }
-
-/* Action buttons */
-.summary-action-btn {
-  padding:6px 16px;background:var(--bg-card);border:1px solid var(--border-gold);
-  color:var(--text-primary);font-family:var(--font-serif);font-size:12px;
-  border-radius:4px;cursor:pointer;transition:all var(--transition-fast);
-}
-.summary-action-btn:hover { background:rgba(212,168,75,0.1); }
-
-/* === Tavern / SillyTavern Integration === */
-.tavern-container { display:flex;flex-direction:column;height:100%; }
-.tavern-header {
-  display:flex;justify-content:space-between;align-items:center;
-  padding:8px 16px;background:var(--bg-panel);border-bottom:1px solid var(--border-subtle);
-  flex-shrink:0;gap:8px;
-}
-.tavern-header .char-name { font-family:var(--font-serif);color:var(--text-primary);font-size:14px; }
-.tavern-header .session-info { font-size:10px;color:var(--text-muted); }
-.tavern-body { flex:1;display:flex;overflow:hidden; }
-.tavern-main { flex:1;display:flex;flex-direction:column;overflow:hidden; }
-.tavern-messages { flex:1;overflow-y:auto;padding:12px 16px; }
-.tavern-input-bar {
-  display:flex;gap:8px;padding:8px 16px;background:var(--bg-panel);
-  border-top:1px solid var(--border-subtle);flex-shrink:0;
-}
-.tavern-input {
-  flex:1;padding:8px 14px;background:var(--bg-card);border:1px solid var(--border-subtle);
-  color:var(--text-body);font-size:13px;border-radius:6px;resize:none;min-height:38px;
-  font-family:inherit;
-}
-.tavern-input:focus { border-color:var(--border-gold-bright);outline:none; }
-.tavern-send-btn {
-  padding:8px 20px;background:rgba(212,168,75,0.1);border:1px solid var(--border-gold);
-  color:var(--text-primary);font-family:var(--font-serif);font-size:13px;
-  border-radius:6px;cursor:pointer;transition:all var(--transition-fast);flex-shrink:0;
-}
-.tavern-send-btn:hover { background:rgba(212,168,75,0.2); }
-.tavern-send-btn:disabled { opacity:0.4;cursor:not-allowed; }
-
-/* Game mode message */
-.msg-maintext {
-  background:var(--bg-card);border:1px solid var(--border-subtle);
-  border-radius:8px;padding:14px 18px;margin-bottom:12px;
-  color:var(--text-body);font-size:13px;line-height:1.8;white-space:pre-wrap;
-}
-.msg-maintext.typing::after { content:'▍';animation:blink 0.6s infinite;color:var(--text-primary); }
-.msg-maintext.typing { position:relative; }
-.msg-maintext.typing::before {
-  content:'天机推演中';
-  display:block;font-size:10px;color:var(--text-muted);margin-bottom:6px;
-  font-family:var(--font-serif);letter-spacing:2px;
-}
-/* 推演指示器动画点 */
-@keyframes blink { 0%,50%{opacity:1;} 51%,100%{opacity:0.3;} }
-@keyframes pulse-dot {
-  0%,60%,100%{transform:translateY(0);opacity:0.4;}
-  30%{transform:translateY(-6px);opacity:1;}
-}
-.msg-summary {
-  background:rgba(150,130,100,0.05);border:1px solid var(--border-subtle);
-  border-radius:6px;padding:8px 14px;margin-bottom:8px;
-  font-size:11px;color:var(--text-muted);font-style:italic;
-}
-.msg-options {
-  display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;
-}
-.msg-option-btn {
-  padding:8px 18px;background:var(--bg-card);border:1px solid var(--border-gold);
-  color:var(--text-primary);font-family:var(--font-serif);font-size:12px;
-  border-radius:20px;cursor:pointer;transition:all var(--transition-fast);
-}
-.msg-option-btn:hover { background:rgba(212,168,75,0.15);border-color:var(--text-primary);transform:translateY(-1px); }
-.msg-vars {
-  background:rgba(180,120,200,0.05);border:1px solid rgba(180,120,200,0.2);
-  border-radius:4px;padding:6px 12px;margin-bottom:8px;font-size:10px;color:var(--text-muted);
-}
-.msg-thinking-fold {
-  margin-bottom:8px;
-}
-.msg-thinking-fold summary {
-  font-size:10px;color:var(--text-dim);cursor:pointer;padding:4px 0;
-}
-.msg-thinking-fold .think-content {
-  font-size:10px;color:var(--text-muted);padding:6px 12px;
-  background:rgba(100,100,100,0.03);border-left:1px solid var(--border-subtle);
-  margin-top:4px;white-space:pre-wrap;
-}
-
-/* Chat session sidebar */
-.tavern-sidebar {
-  width:200px;border-left:1px solid var(--border-subtle);background:var(--bg-panel);
-  display:flex;flex-direction:column;flex-shrink:0;
-}
-.tavern-sidebar-header {
-  padding:10px 12px;border-bottom:1px solid var(--border-subtle);
-  display:flex;justify-content:space-between;align-items:center;
-}
-.tavern-sidebar-header span { font-family:var(--font-serif);color:var(--text-secondary);font-size:12px; }
-.tavern-sidebar-list { flex:1;overflow-y:auto;padding:6px; }
-.tavern-session-item {
-  padding:8px 10px;border-radius:4px;cursor:pointer;margin-bottom:3px;
-  transition:all var(--transition-fast);border:1px solid transparent;
-}
-.tavern-session-item:hover { background:var(--bg-hover); }
-.tavern-session-item.active { border-color:var(--border-gold);background:rgba(212,168,75,0.05); }
-.tavern-session-item .sess-name { color:var(--text-body);font-size:12px; }
-.tavern-session-item .sess-meta { font-size:9px;color:var(--text-dim); }
-
-.tavern-toolbar {
-  display:flex;gap:4px;padding:6px 8px;border-top:1px solid var(--border-subtle);
-}
-.tavern-tool-btn {
-  flex:1;padding:4px;background:transparent;border:1px solid var(--border-subtle);
-  color:var(--text-dim);font-size:10px;border-radius:4px;cursor:pointer;
-  transition:all var(--transition-fast);
-}
-.tavern-tool-btn:hover { color:var(--text-secondary);border-color:var(--border-gold); }
-
-/* World Info / Lorebook list */
-.lorebook-item {
-  display:flex;justify-content:space-between;align-items:center;
-  padding:8px 12px;background:var(--bg-card);border:1px solid var(--border-subtle);
-  border-radius:6px;margin-bottom:6px;
-}
-.lorebook-item .lb-name { color:var(--text-body);font-size:12px; }
-.lorebook-item .lb-count { font-size:10px;color:var(--text-muted); }
-.lorebook-toggle { width:18px;height:18px;cursor:pointer;accent-color:var(--text-primary); }
-.entry-row {
-  display:flex;gap:6px;align-items:center;padding:6px 8px;margin-bottom:4px;
-  background:var(--bg-card);border-radius:4px;font-size:11px;
-}
-.entry-row .entry-key { color:var(--accent-blue);min-width:60px; }
-.entry-row .entry-content { color:var(--text-body);flex:1; }
-.entry-row .entry-keys { font-size:9px;color:var(--text-muted); }
-
-/* Preset card */
-.preset-card {
-  display:flex;justify-content:space-between;align-items:center;
-  padding:10px 14px;background:var(--bg-card);border:1px solid var(--border-subtle);
-  border-radius:6px;margin-bottom:6px;cursor:pointer;transition:all var(--transition-fast);
-}
-.preset-card:hover { border-color:var(--border-gold); }
-.preset-card.active { border-color:var(--text-primary);background:rgba(212,168,75,0.05); }
-.preset-card .preset-name { color:var(--text-primary);font-family:var(--font-serif);font-size:13px; }
-.preset-card .preset-model { font-size:10px;color:var(--text-muted); }
-
-/* Character card import */
-.char-card-preview {
-  display:flex;gap:12px;padding:14px;background:var(--bg-card);border:1px solid var(--border-gold);
-  border-radius:8px;margin-bottom:12px;align-items:center;
-}
-.char-card-preview .char-avatar-lg {
-  width:60px;height:60px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);
-  background:linear-gradient(135deg,var(--bg-hover),var(--bg-card));
-  border:2px solid var(--border-gold);display:flex;align-items:center;justify-content:center;
-  font-family:var(--font-serif);font-size:22px;color:var(--text-primary);flex-shrink:0;
-}
-.char-card-preview .char-meta { flex:1; }
-.char-card-preview .char-card-name { color:var(--text-primary);font-family:var(--font-serif);font-size:16px; }
-.char-card-preview .char-card-desc { font-size:11px;color:var(--text-body);margin-top:4px; }
-
-/* File import zone */
-.import-zone {
-  border:1px dashed var(--border-gold);border-radius:8px;padding:24px;
-  text-align:center;cursor:pointer;transition:all var(--transition-fast);
-  margin-bottom:12px;
-}
-.import-zone:hover { background:rgba(212,168,75,0.03);border-color:var(--text-primary); }
-.import-zone input { display:none; }
-</style>
+<link rel="stylesheet" href="assets/css/game-base.css">
 <link rel="stylesheet" href="assets/css/_breakpoints.css">
 <link rel="stylesheet" href="assets/css/responsive-core.css">
 <link rel="stylesheet" href="assets/css/atelier.css">
 <link rel="stylesheet" href="assets/css/creation.css">
-<link rel="stylesheet" href="assets/css/world-map.css"><link rel="stylesheet" href="assets/css/world-regions.css"><link rel="stylesheet" href="assets/css/place-scenes.css">
-<script src="assets/js/world-data.js"></script>
-<script src="assets/js/world-flight-frames.js"></script><script src="assets/js/world-navigation.js"></script><script src="assets/js/world-core.js"></script>
-<script src="assets/js/world-bridge.js"></script>
-<script src="assets/js/world-ui.js"></script>
 <link rel="stylesheet" href="assets/css/journal.css">
 <link rel="stylesheet" href="assets/css/summary-dashboard.css">
 <link rel="stylesheet" href="assets/css/beauty-art.css?v=xuner-pink-20261101">
@@ -1157,21 +64,26 @@ input:checked + .toggle-slider::before { background:var(--text-primary);transfor
 <link rel="stylesheet" href="assets/css/tavern-settings.css">
 <link rel="stylesheet" href="assets/css/title-motion.css">
 <link rel="stylesheet" href="assets/css/title-menu.css">
-<link rel="stylesheet" href="assets/css/residence.css">
-<link rel="stylesheet" href="assets/css/flame-atlas.css">
 <link rel="stylesheet" href="assets/css/preset-workbench.css">
 <link rel="stylesheet" href="assets/css/background-settings.css">
 <script src="assets/js/background-settings.js" defer></script>
 <script src="assets/js/responsive-keyboard.js" defer></script>
 </head>
 <body inert>
-<dialog id="game-tab-reader" aria-labelledby="game-tab-title" style="margin:auto;width:min(92vw,640px);max-height:85vh;overflow:auto;padding:24px;background:var(--bg-panel);color:var(--text-body);border:1px solid var(--border-gold);border-radius:12px">
-  <h2 id="game-tab-title">只读阅览</h2>
-  <p id="game-tab-status" role="status"></p>
-  <button type="button" class="text-btn" id="game-tab-take">在此页面接管游戏</button>
-  <button type="button" class="text-btn" id="game-tab-refresh">刷新已保存的剧情</button>
-  <details id="game-tab-draft-wrap" hidden><summary>本页保留的未发送草稿</summary><p id="game-tab-draft" style="white-space:pre-wrap"></p></details>
-  <h3 id="game-tab-player"></h3><div id="game-tab-story" style="white-space:pre-wrap;overflow-wrap:anywhere"></div>
+<dialog id="game-tab-reader" aria-labelledby="game-tab-title">
+  <header>
+    <h2 id="game-tab-title">只读阅览</h2>
+    <p id="game-tab-status" role="status"></p>
+  </header>
+  <section class="tab-reader-pages" aria-labelledby="game-tab-player">
+    <details id="game-tab-draft-wrap" hidden><summary>本页保留的未发送草稿</summary><p id="game-tab-draft"></p></details>
+    <h3 id="game-tab-player"></h3>
+    <div id="game-tab-story"></div>
+  </section>
+  <footer>
+    <button type="button" id="game-tab-refresh">刷新已保存的剧情</button>
+    <button type="button" id="game-tab-take">在此页面接管游戏</button>
+  </footer>
 </dialog>
 
 <!-- VIEW: Title Screen -->
@@ -1317,182 +229,25 @@ input:checked + .toggle-slider::before { background:var(--text-primary);transfor
 // GAME DATA
 // ==============================
 
-const DIFFICULTY = [
-  { id:'unlimited', name:'无限火力', points:99999, desc:'随心所欲，无所不能', color:'#ff6b35' },
-  { id:'powerFantasy', name:'爽文男主', points:200, desc:'天命所归，气运加身', color:'#ffaa00' },
-  { id:'easy', name:'简单', points:150, desc:'轻松修炼，自在逍遥', color:'#88cc88' },
-  { id:'normal', name:'普通', points:100, desc:'中规中矩的修炼之路', color:'#ccc' },
-  { id:'hard', name:'困难', points:50, desc:'资源匮乏，步步维艰', color:'#ff9944' },
-  { id:'extreme', name:'极限模式', points:60, desc:'极限压制，以战养战', color:'#ff4444' },
-  { id:'mortal', name:'凡人修炼', points:30, desc:'以凡人之躯，逆天改命', color:'#cc4444' }
-];
+const DIFFICULTY = DoupoContent.DIFFICULTY;
 
-const RACES = [
-  { id:'human', name:'人族', cost:0, desc:'万灵之长，均衡全面，适应力极强', color:'#d4a84b',
-    coeff:{ hp:1.0, dp:1.0, pa:1.0, da:1.0, pd:1.0, dd:1.0, ph:1.0, dh:1.0, cr:1.0 }},
-  { id:'yao', name:'妖族', cost:10, desc:'体魄强韧，肉身成圣，生命力旺盛', color:'#cc8844',
-    coeff:{ hp:1.3, dp:0.9, pa:1.2, da:0.8, pd:1.2, dd:0.8, ph:1.0, dh:0.9, cr:1.1 }},
-  { id:'taixu', name:'太虚古龙族', cost:30, desc:'龙威盖世，肉身无双，空间之力', color:'#c084fc',
-    coeff:{ hp:1.5, dp:1.2, pa:1.4, da:1.1, pd:1.3, dd:1.1, ph:1.2, dh:1.0, cr:1.3 }},
-  { id:'huangphoenix', name:'天妖凰族', cost:28, desc:'涅槃重生，凤凰之炎焚尽万物', color:'#ff6b35',
-    coeff:{ hp:1.2, dp:1.4, pa:1.1, da:1.5, pd:1.0, dd:1.4, ph:1.0, dh:1.3, cr:1.2 }},
-  { id:'jiuyou', name:'九幽地冥蟒族', cost:22, desc:'幽冥剧毒，暗影潜行，一击致命', color:'#44aa44',
-    coeff:{ hp:1.4, dp:1.1, pa:1.0, da:1.2, pd:1.1, dd:1.0, ph:1.3, dh:0.9, cr:1.4 }},
-  { id:'snake', name:'蛇人族', cost:15, desc:'沙漠主宰，耐力惊人，毒术精湛', color:'#aaaa44',
-    coeff:{ hp:1.2, dp:1.0, pa:1.1, da:1.1, pd:1.1, dd:1.0, ph:1.1, dh:1.0, cr:1.1 }},
-  { id:'ancientPhoenix', name:'远古天凰', cost:32, desc:'远古神威，天凰之炎焚天煮海', color:'#ff8844',
-    coeff:{ hp:1.3, dp:1.5, pa:1.2, da:1.6, pd:1.1, dd:1.5, ph:1.1, dh:1.4, cr:1.3 }},
-  { id:'ancientSnake', name:'远古天蛇', cost:26, desc:'时空感知，远古血脉威压众生', color:'#44cccc',
-    coeff:{ hp:1.3, dp:1.3, pa:1.1, da:1.3, pd:1.2, dd:1.2, ph:1.4, dh:1.1, cr:1.2 }},
-  { id:'jiucai', name:'九彩吞天蟒', cost:35, desc:'吞噬苍穹，九彩神光湮灭万物', color:'#ff88cc',
-    coeff:{ hp:1.6, dp:1.4, pa:1.5, da:1.3, pd:1.4, dd:1.3, ph:1.3, dh:1.2, cr:1.4 }},
-  { id:'longhuang', name:'龙凰', cost:40, desc:'龙凤合一，古今无双，万兽至尊', color:'#dd8844',
-    coeff:{ hp:1.7, dp:1.6, pa:1.6, da:1.7, pd:1.5, dd:1.5, ph:1.5, dh:1.5, cr:1.6 }},
-  { id:'tunling', name:'吞灵族', cost:38, desc:'噬魂夺魄，灵力吞噬，万灵克星', color:'#884488',
-    coeff:{ hp:1.4, dp:1.7, pa:1.3, da:1.8, pd:1.2, dd:1.6, ph:1.2, dh:1.6, cr:1.5 }}
-];
+const RACES = DoupoContent.RACES;
 
-const IDENTITIES = [
-  { id:'wanderer', name:'散修', cost:0, desc:'无门无派，自由自在。初始资源贫乏，但不受约束' },
-  { id:'mercenary', name:'佣兵', cost:5, desc:'刀口舔血，实战经验丰富。战斗本能加成' },
-  { id:'wanderingSwordsman', name:'流浪剑客', cost:5, desc:'仗剑天涯，无牵无挂。剑法凌厉，实战经验丰富' },
-  { id:'caravanGuard', name:'商队护卫', cost:6, desc:'护送商队穿越魔兽山脉。见多识广，生存能力极强' },
-  { id:'blackCornerFugitive', name:'黑角域亡命徒', cost:6, desc:'混乱之地幸存者，心狠手辣，战斗本能与煞气惊人' },
-  { id:'sectDisciple', name:'宗门弟子', cost:8, desc:'名门正派弟子，修炼资源稳定，受宗门庇护' },
-  { id:'academyStudent', name:'迦南学员', cost:8, desc:'迦南学院在读，天赋出众，可获取学院功法阁资源' },
-  { id:'noble', name:'世家子弟', cost:10, desc:'出身名门，资源充沛。初始丹药与功法丰厚' },
-  { id:'auctioneer', name:'拍卖行鉴定师', cost:10, desc:'眼力毒辣，擅长鉴宝识物，交易价格更优惠' },
-  { id:'beastTamer', name:'驯兽师', cost:10, desc:'精通驯化魔兽之术，可收服魔兽为战斗伙伴' },
-  { id:'mercenaryLeader', name:'佣兵团长', cost:12, desc:'统领佣兵团征战四方，实战经验极为丰富，威望卓著' },
-  { id:'poisonMaster', name:'毒师', cost:12, desc:'出云帝国毒术传承者，毒功狠辣诡异，令人防不胜防' },
-  { id:'swordsmith', name:'铸剑师', cost:12, desc:'以血铸剑，人剑合一，剑法修为远超同阶修士' },
-  { id:'exiledPrince', name:'亡国皇子', cost:14, desc:'帝国覆灭后隐姓埋名，身负血海深仇，心志坚韧不拔' },
-  { id:'alchemist', name:'炼药师', cost:15, desc:'炼丹奇才，灵魂力出众。初始拥有炼药传承' },
-  { id:'artifactRefiner', name:'炼器师', cost:15, desc:'精通兵器甲胄锻造之术，可炼制高阶武器与防具' },
-  { id:'formationMaster', name:'阵法师', cost:15, desc:'精通阵法一道，可构建困敌、聚灵、防御等阵法' },
-  { id:'spiritHunter', name:'灵魂猎手', cost:16, desc:'专门狩猎灵魂体，灵魂感知力远超同阶，魂技诡异' },
-  { id:'soulHallOuter', name:'魂殿外围成员', cost:18, desc:'效力于魂殿，可接触灵魂秘术，但需时刻提防反噬' },
-  { id:'pillTowerDisciple', name:'丹塔记名弟子', cost:18, desc:'丹塔收录的天才，炼药资源丰富，可接触高品丹方' },
-  { id:'medicineClanRemnant', name:'药族遗脉', cost:20, desc:'远古药族稀薄血脉，炼药天赋卓越，灵魂力异于常人' },
-  { id:'ancientClanHeir', name:'古族后裔', cost:22, desc:'远古八族血脉传承者，天资卓绝，底蕴深不可测' },
-  { id:'hiddenSectHeir', name:'隐世宗门传人', cost:25, desc:'隐世宗门唯一传人，身怀绝世功法，一鸣惊人' },
-  { id:'ancientDragonKin', name:'龙裔混血', cost:28, desc:'体内流淌太虚古龙稀薄血脉，肉身与斗气双修，潜力无穷' }
-];
+const IDENTITIES = DoupoContent.IDENTITIES;
 
-const STAT_CONFIG = [
-  { key:'strength', label:'力量', desc:'影响物理攻击与防御' },
-  { key:'agility', label:'身法', desc:'影响命中、暴击与闪避' },
-  { key:'endurance', label:'耐力', desc:'影响生命上限与防御' },
-  { key:'douqi', label:'斗气', desc:'影响斗气上限与斗气攻击' },
-  { key:'soul', label:'灵魂力', desc:'影响炼药、感知与灵魂攻防' },
-  { key:'speed', label:'速度', desc:'影响行动顺序与闪避' }
-];
+const STAT_CONFIG = DoupoContent.STAT_CONFIG;
 
-const PERF_STAT_LABELS = {
-  hp: '生命上限', dp: '斗气上限', pa: '物理攻击', da: '斗气攻击',
-  pd: '物理防御', dd: '斗气防御', ph: '物理命中', dh: '斗气命中', cr: '暴击率'
-};
+const PERF_STAT_LABELS = DoupoContent.PERF_STAT_LABELS;
 
-const TALENTS = {
-  common: [
-    { id:'c1', name:'身强体健', desc:'体质略微增强' },
-    { id:'c2', name:'过目不忘', desc:'记忆力超群' },
-    { id:'c3', name:'五感敏锐', desc:'感知能力提升' },
-    { id:'c4', name:'精力充沛', desc:'不易疲劳' },
-    { id:'c5', name:'寒暑不侵', desc:'极端温度影响减小' },
-    { id:'c6', name:'夜能视物', desc:'黑暗中视物如昼' },
-    { id:'c7', name:'身手敏捷', desc:'反应速度提升' },
-    { id:'c8', name:'百病不侵', desc:'疾病免疫' },
-    { id:'c9', name:'水性极佳', desc:'水下活动自如' },
-    { id:'c10', name:'食量惊人', desc:'可从食物中吸收更多能量' }
-  ],
-  normal: [
-    { id:'n1', name:'斗气感知', desc:'能感知方圆百丈的斗气波动' },
-    { id:'n2', name:'草药辨识', desc:'辨识基础灵药的能力' },
-    { id:'n3', name:'基础格斗', desc:'天生具备战斗本能' },
-    { id:'n4', name:'快速恢复', desc:'伤势恢复速度提升' },
-    { id:'n5', name:'危机直觉', desc:'危险来临时心生警兆' },
-    { id:'n6', name:'能言善辩', desc:'交涉能力大幅提升' },
-    { id:'n7', name:'经商有道', desc:'交易价格更优惠' },
-    { id:'n8', name:'驯兽亲和', desc:'魔兽对你天然亲近' },
-    { id:'n9', name:'锻造入门', desc:'基础武器锻造能力' },
-    { id:'n10', name:'阵法初窥', desc:'理解基础阵法构造' }
-  ],
-  rare: [
-    { id:'r1', name:'炼药天才', desc:'炼药成功率+15%' },
-    { id:'r2', name:'灵魂感知', desc:'可感知他人灵魂强弱' },
-    { id:'r3', name:'斗气化翼', desc:'斗王之前即可短暂飞行' },
-    { id:'r4', name:'元素亲和', desc:'与天地能量沟通效率提升' },
-    { id:'r5', name:'远古记忆', desc:'偶尔浮现远古知识片段' },
-    { id:'r6', name:'剑心通明', desc:'剑法修炼速度翻倍' },
-    { id:'r7', name:'阵法精通', desc:'可布置中型阵法' },
-    { id:'r8', name:'丹道奇才', desc:'丹方改良能力' },
-    { id:'r9', name:'万兽通语', desc:'可与魔兽进行精神沟通' },
-    { id:'r10', name:'暗影潜行', desc:'隐匿气息，难以被察觉' }
-  ],
-  epic: [
-    { id:'e1', name:'天火灵体', desc:'天生与火焰极度亲和' },
-    { id:'e2', name:'先天道体', desc:'修炼速度+30%' },
-    { id:'e3', name:'九窍玲珑心', desc:'可同时运转多种功法' },
-    { id:'e4', name:'古凤精血', desc:'体内流淌古凤血脉' },
-    { id:'e5', name:'真龙之魂', desc:'灵魂中寄宿真龙之力' },
-    { id:'e6', name:'空间亲和', desc:'天生亲近空间法则' },
-    { id:'e7', name:'时间残影', desc:'可模糊感知时间流逝' },
-    { id:'e8', name:'万毒不侵', desc:'免疫绝大多数毒素' },
-    { id:'e9', name:'魂印不灭', desc:'灵魂难以被彻底摧毁' },
-    { id:'e10', name:'天机推演', desc:'模糊推演未来片段' }
-  ],
-  legendary: [
-    { id:'l1', name:'位面穿越者', desc:'来自异世界的灵魂，不受此界法则束缚' },
-    { id:'l2', name:'焚决传承', desc:'身怀焚决，可吞噬异火进化' },
-    { id:'l3', name:'帝炎亲和', desc:'天生亲近帝炎，万火来朝' },
-    { id:'l4', name:'轮回之眼', desc:'可洞察灵魂前世今生' },
-    { id:'l5', name:'九星苍穹体', desc:'容纳九星之力，肉身成圣' },
-    { id:'l6', name:'万火归宗', desc:'可掌控多种异火而不冲突' },
-    { id:'l7', name:'混沌圣体', desc:'混沌属性，万法不侵' },
-    { id:'l8', name:'命运虚无者', desc:'命运长河中不存在的变数' },
-    { id:'l9', name:'虚空行走', desc:'可短暂遁入虚空' },
-    { id:'l10', name:'不死涅槃', desc:'濒死时可涅槃重生一次' }
-  ]
-};
+const TALENTS = DoupoContent.TALENTS;
 
-const TALENT_TIERS = [
-  { key:'common', label:'平庸', cost:0, color:'#888' },
-  { key:'normal', label:'普通', cost:5, color:'#88cc88' },
-  { key:'rare', label:'稀有', cost:15, color:'#4488ff' },
-  { key:'epic', label:'史诗', cost:30, color:'#c084fc' },
-  { key:'legendary', label:'传说', cost:50, color:'#ff6b35' }
-];
+const TALENT_TIERS = DoupoContent.TALENT_TIERS;
 
-const DOUQI_ATTRS = [
-  { id:'wind', name:'风', color:'#88cc88' },
-  { id:'water', name:'水', color:'#8888cc' },
-  { id:'fire', name:'火', color:'#cc6666' },
-  { id:'earth', name:'土', color:'#aaaa66' },
-  { id:'wood', name:'木', color:'#66aa66' },
-  { id:'ice', name:'冰', color:'#88cccc' },
-  { id:'thunder', name:'雷', color:'#cccc44' },
-  { id:'light', name:'光', color:'#ccaa44' },
-  { id:'dark', name:'暗', color:'#886688' },
-  { id:'metal', name:'金', color:'#ccaa44' },
-  { id:'poison', name:'毒', color:'#88aa44' },
-  { id:'space', name:'空间', color:'#ccaadd' }
-];
+const DOUQI_ATTRS = DoupoContent.DOUQI_ATTRS;
 
-var REGION_DATA = {
-  zhongzhou: { name:'中州', danger:'极高', energy:'浓郁', factions:'丹塔、焚炎谷、冰河谷、风雷阁、星陨阁、万剑阁、黄泉阁', desc:'大陆中心，强者如云，一塔一殿二宗三谷四方阁。推荐境界：斗宗以上。斗尊遍地，斗圣辈出。' },
-  jiama: { name:'加玛帝国', danger:'低', energy:'中等', factions:'萧家、云岚宗、炼药师公会、米特尔家族', desc:'西北大陆上的帝国，当前所在地。乌坦城萧家为三大家族之一。' },
-  chuyun: { name:'出云帝国', danger:'中', energy:'中等', factions:'毒宗、万蝎门', desc:'以毒术闻名的帝国，毒师横行，拥有独特的毒功传承。' },
-  heijiao: { name:'黑角域', danger:'高', energy:'浓郁', factions:'黑皇宗、魔炎谷、血宗', desc:'混乱之地，无法无天。迦南学院坐落于黑角域中心地带。' },
-  northwest: { name:'西北大陆', danger:'中', energy:'稀薄', factions:'加玛帝国、出云帝国、落雁帝国、慕兰帝国等', desc:'大陆西北边陲，修炼资源匮乏，强者稀少。' },
-  dian: { name:'魂殿', danger:'致命', energy:'诡异', factions:'魂殿·魂族', desc:'大陆最神秘的势力，专门收集强大灵魂。护法遍布大陆各地。' }
-};
+var REGION_DATA = DoupoContent.REGION_DATA;
 
-const ROOM_DATA = {
-  meditation: { name:'闭关室', icon:'🧘', user:'萧炎', device:'聚灵阵·一阶', effect:'修炼速度+10%', desc:'基础修炼场所，以灵石驱动聚灵阵，汇聚天地斗气。当前由萧炎使用中。', level:1, maxLevel:5, upgradeCost:{spirit:200,wood:100} },
-  alchemy: { name:'炼药房', icon:'⚗️', user:'药老', device:'药鼎·凡品', effect:'炼药成功率+5%', desc:'炼制丹药之所，配备基础药鼎与药材柜。药老在此传授炼药术。', level:1, maxLevel:5, upgradeCost:{spirit:300,wood:150} },
-  martial: { name:'武技阁', icon:'📜', user:'萧炎', device:'功法·黄阶低級', effect:'武技修炼速度+10%', desc:'存放功法武技的阁楼，目前仅收錄黄阶功法。可通过冒险获取更高阶功法。', level:1, maxLevel:5, upgradeCost:{spirit:250,wood:120} }
-};
+const ROOM_DATA = DoupoContent.ROOM_DATA;
 
 var StudioState = {
   activeRoom: null,
@@ -1594,31 +349,7 @@ async function rewindToSnapshot(sid) {
   } catch(e) { showToast('回溯失败：' + e.message,'error'); }
 }
 
-const HEAVENLY_FLAMES = [
-  {"id":"flame_1","rank":1,"name":"帝炎","color":"#ffdd00","desc":"异火榜首，万火汇聚的至尊之炎，关联陀舍古帝与异火吞噬进化的终极秘密。"},
-  {"id":"flame_2","rank":2,"name":"虚无吞炎","color":"#332244","desc":"生于虚无，擅长吞噬，具有灵智。本体、子火与借用力量需加区分。"},
-  {"id":"flame_3","rank":3,"name":"净莲妖火","color":"#ff88cc","desc":"乳白妖异，具净化与幻境之能；妖火空间、妖圣遗留与火婴关联不同阶段。"},
-  {"id":"flame_4","rank":4,"name":"金帝焚天炎","color":"#ffaa00","desc":"古族传承异火，薰儿持有。金色火焰威能强大，传承与掌控皆有门槛。"},
-  {"id":"flame_5","rank":5,"name":"生灵之焱","color":"#44dd44","desc":"翠绿之火，神农老人持有。擅长催生药材，施展需要种子并消耗力量。"},
-  {"id":"flame_6","rank":6,"name":"八荒破灭焱","color":"#cc4400","desc":"黑色火焰，蕴含强大破坏力量，炎族火炫曾以此火迎战妖火空间中的强敌。"},
-  {"id":"flame_7","rank":7,"name":"九幽金祖火","color":"#ccaa44","desc":"炎族传承相关的强大异火，炎烬曾将其与火山石焰融合，威能更进一步。"},
-  {"id":"flame_8","rank":8,"name":"红莲业火","color":"#ee3333","desc":"火焰呈妖艳红莲之象，炎族火稚曾使用，是炎族掌握的强大异火之一。"},
-  {"id":"flame_9","rank":9,"name":"三千焱炎火","color":"#ff8844","desc":"成形于星空，吸纳星辰之力，关联丹塔星域与强大恢复力。"},
-  {"id":"flame_10","rank":10,"name":"九幽风炎","color":"#44cc88","desc":"药族人物曾使用的异火，关联药星极与万火长老等不同情节。"},
-  {"id":"flame_11","rank":11,"name":"骨灵冷火","color":"#88ccff","desc":"森白火焰，极寒与炽热并存。药老的标志异火，后有师徒传承。"},
-  {"id":"flame_12","rank":12,"name":"九龙雷罡火","color":"#cc88ff","desc":"焚炎谷传承异火，关联唐震与血魂印记；掌控需面对传承条件。"},
-  {"id":"flame_13","rank":13,"name":"龟灵地火","color":"#886644","desc":"异火榜第十三，药族药天曾使用，曾出现在争夺净莲妖火的风波之中。"},
-  {"id":"flame_14","rank":14,"name":"陨落心炎","color":"#ff4466","desc":"心火锻气，关联天焚炼气塔。成熟火与幼生火种是两条不同线索。"},
-  {"id":"flame_15","rank":15,"name":"海心焰","color":"#4488ff","desc":"海蓝异火，曾由韩枫持有，后经魂殿体系流转；所有权随剧情变化。"},
-  {"id":"flame_fire_cloud_water","rank":16,"name":"火云水炎","color":"#7089bb","desc":"异火榜第十六，炎族火耀长老曾使用；原文对其生态与能力着墨较少。"},
-  {"id":"flame_16","rank":17,"name":"火山石焰","color":"#884422","desc":"异火榜第十七，炎烬曾将它与九幽金祖火融合使用。"},
-  Object.assign({"id":"flame_17"}, DoupoUserFlames.flames.find(function(f){return f.rank===18;})),
-  {"id":"flame_18","rank":19,"name":"青莲地心火","color":"#44ccaa","desc":"地底岩浆中青莲孕育的异火，伴莲台而生，是萧炎收服的第一种异火。"},
-  Object.assign({"id":"flame_nether_poison"}, DoupoUserFlames.flames.find(function(f){return f.rank===20;})),
-  Object.assign({"id":"flame_23"}, DoupoUserFlames.flames.find(function(f){return f.rank===21;})),
-  {"id":"flame_21","rank":22,"name":"万兽灵火","color":"#cc6644","desc":"古帝洞府异火广场及终战中出现；具体野外分布与生态资料有限。"},
-  {"id":"flame_22","rank":23,"name":"玄黄炎","color":"#aaaa66","desc":"深黄色异火，古帝洞府异火广场中的火种已流失力量。"}
-];
+const HEAVENLY_FLAMES = DoupoContent.HEAVENLY_FLAMES;
 
 const LLM_MOCK_RESPONSES = {
   '开始修炼': '好的，已为你开启闭关修炼模式。当前修炼室聚灵阵运转正常，预计修炼效率为基础值的110%。是否立即开始？',
@@ -1745,29 +476,9 @@ function getTotalGoldValue() {
 }
 
 // Market price table (base prices at 加玛帝国, ×1.0 multiplier)
-const MARKET_ITEMS = [
-  { id:'herb_low', name:'低阶药材', category:'药材', baseGold:2, baseSpirit:0 },
-  { id:'herb_mid', name:'中阶药材', category:'药材', baseGold:10, baseSpirit:0 },
-  { id:'herb_high', name:'高阶药材', category:'药材', baseGold:50, baseSpirit:0 },
-  { id:'pill_1', name:'聚气散', category:'丹药', baseGold:5, baseSpirit:0 },
-  { id:'pill_2', name:'回气丹', category:'丹药', baseGold:15, baseSpirit:0 },
-  { id:'pill_3', name:'筑基丹', category:'丹药', baseGold:80, baseSpirit:1 },
-  { id:'weapon_yellow', name:'黄阶武器', category:'装备', baseGold:30, baseSpirit:0 },
-  { id:'weapon_xuan', name:'玄阶武器', category:'装备', baseGold:200, baseSpirit:3 },
-  { id:'armor_yellow', name:'黄阶防具', category:'装备', baseGold:25, baseSpirit:0 },
-  { id:'skill_book_yellow', name:'黄阶功法', category:'功法', baseGold:40, baseSpirit:1 },
-  { id:'mat_iron', name:'精铁', category:'材料', baseGold:1, baseSpirit:0 },
-  { id:'mat_jade', name:'灵玉', category:'材料', baseGold:8, baseSpirit:0 },
-  { id:'mat_silk', name:'冰蚕丝', category:'材料', baseGold:12, baseSpirit:0 }
-];
+const MARKET_ITEMS = DoupoContent.MARKET_ITEMS;
 
-const MARKET_LOCATIONS = {
-  jiama: { name:'加玛帝国', multiplier:1.0, desc:'基础市场，物资均衡' },
-  heijiao: { name:'黑角域黑市', multiplier:0.7, desc:'黑市低价，但风险极高' },
-  zhongzhou: { name:'中州', multiplier:1.5, desc:'高阶物品丰富，物价高昂' },
-  chuyun: { name:'出云帝国', multiplier:1.2, desc:'毒物药材专精市场' },
-  northwest: { name:'西北大陆', multiplier:0.8, desc:'资源匮乏，物品稀少' }
-};
+const MARKET_LOCATIONS = DoupoContent.MARKET_LOCATIONS;
 
 function getMarketPrice(itemId, locationId) {
   var item = MARKET_ITEMS.find(function(i) { return i.id === itemId; });
@@ -1878,10 +589,25 @@ function showView(viewId) {
   if (target) target.classList.add('active');
 }
 
-function switchGameView(viewId, btn) {
+var gameViewRevision = 0;
+async function switchGameView(viewId, btn) {
+  var revision = ++gameViewRevision;
   if(viewId==='beauties'){DoupoPanels.rankTab='beauties';viewId='flames';btn=document.getElementById('sidebar-flames');}
   var target = document.getElementById('game-view-' + viewId);
   if (!target) return;
+  if(typeof FeatureRuntime!=='undefined'){
+    var feature = FeatureRuntime.forView(viewId);
+    if(feature && !FeatureRuntime.enabled(feature)){
+      showToast('请先在设置 → 扩展玩法中开启此模块，原有进度仍已保留','info');
+      return false;
+    }
+    // Keep ordinary chat navigation synchronous; older draft actions rely on it.
+    if(feature || ((viewId==='summary'||viewId==='quests') && FeatureRuntime.enabled('progression'))){
+      try { await FeatureRuntime.ensureView(viewId); }
+      catch(error){if(revision===gameViewRevision)showToast(error.message+'；再次点击可重试','error');return false;}
+      if(revision!==gameViewRevision || (feature&&!FeatureRuntime.enabled(feature)))return false;
+    }
+  }
   btn = document.querySelector('#game-sidebar [data-view="' + viewId + '"]') || btn;
   document.querySelectorAll('.game-subview').forEach(function(v) { v.classList.toggle('active', v === target); });
   document.querySelectorAll('.sidebar-btn').forEach(function(b) { b.classList.toggle('active', b === btn); });
@@ -1907,6 +633,7 @@ function switchGameView(viewId, btn) {
   } else if (viewId === 'quests') {
     buildQuestsView();
   }
+  return true;
 }
 
 // ==============================
@@ -2104,6 +831,7 @@ function startGame() {
   delete p.exploration;
   if(typeof WorldMapBridge!=='undefined')WorldMapBridge.clearProposal();
   delete p.storyQuests;
+  delete p.wutanJourney; delete p.cultivation;
   delete p.summaryLedger; delete p.condition; delete p.alchemyLevel; delete p.residence; delete p.flameChronicle;
   delete p.beautyChronicle;
   p.inventory=initial.inventory;p.skills=getIdentityStartingSkills(p.identity);p.relationships=initial.relationships;p.history=[];
@@ -2212,11 +940,12 @@ async function continueGame() {
   // Current autosave owns player, world and chat state together. Never replace just
   // the player with an unrelated named save when resuming a newer life.
   if(!GameState.player.name||!GameState.player.race){
-    var saves;
-    try{saves=getSaves().filter(function(s){return s&&!s.deletedAt&&s.player&&typeof s.id==='string';}).sort(function(a,b){return Number(b.updatedAt||b.timestamp||0)-Number(a.updatedAt||a.timestamp||0);});}
+    var latest;
+    try { latest = TitleMenu.latestSave(getSaves()); }
     catch(e){showToast('存档库无法读取，请在存档管理中检查；原数据未被覆盖','error');return;}
-    if(!saves.length){showToast('暂无有效进度，请开启新人生','warning');return;}
-    try{await restoreGameSnapshot(saves[0]);}catch(e){showToast('恢复失败：'+e.message,'error');return;}
+    if(!latest){showToast('暂无有效进度，请开启新人生','warning');return;}
+    if(!await SaveManager.restore(latest,{name:'继续人生'}))return;
+    return;
   }
   showView('view-game');GameState.phase='game';initGameWorld();saveToLocalStorage();
   showToast('欢迎回来，'+GameState.player.name,'info');
@@ -2260,50 +989,28 @@ function openTimeRewind() {
 }
 
 function buildQuestsView() {
-  return DoupoPanels.quests();
+  DoupoPanels.quests();
+  if(typeof ProgressionRuntime!=='undefined')ProgressionRuntime.mountQuests();
 }
 
-var studioRefreshTimer;
 function initGameWorld() {
   // Other panels build when the player first visits them.
   buildPlayerSummary();
   // Select tavern (游戏) by default
   var btn = document.querySelector('[data-view="tavern"]');
   switchGameView('tavern', btn);
-  // Refresh studio every 2s for cultivation progress
-  clearInterval(studioRefreshTimer);
-  studioRefreshTimer=setInterval(function() {
-    if (StudioState.cultivating) {
-      var studioEl = document.getElementById('game-view-studio');
-      if (studioEl && studioEl.classList.contains('active')) {
-        buildStudio();
-      }
-    }
-  }, 2000);
+  if(typeof FeatureRuntime!=='undefined')FeatureRuntime.refreshNavigation();
 }
 
 // ==============================
 // WORLD MAP
 // ==============================
 
-var _mapScriptsLoaded = false;
-function _loadMapScripts(cb) {
-  if (_mapScriptsLoaded) { cb(); return; }
-  var files = ['assets/js/map-data.js','assets/js/map-engine.js','assets/js/map-controls.js'];
-  var loaded = 0;
-  files.forEach(function(src) {
-    var s = document.createElement('script');
-    s.src = src;
-    s.onload = function() { loaded++; if (loaded === files.length) { _mapScriptsLoaded = true; cb(); } };
-    s.onerror = function() { loaded++; if (loaded === files.length) cb(); };
-    document.head.appendChild(s);
-  });
-}
-
 function buildWorldMap() {
   var container=document.getElementById('game-view-worldmap');
   if(!container||GameState.phase!=='game')return;
-  WorldMapUI.mount(container).catch(function(e){showToast('地图未能展开：'+e.message,'error');});
+  if(typeof WorldMapUI==='undefined'||(typeof FeatureRuntime!=='undefined'&&!FeatureRuntime.enabled('world')))return;
+  return WorldMapUI.mount(container).catch(function(e){showToast('地图未能展开：'+e.message,'error');});
 }
 
 function openRegionDetail(regionId) {
@@ -2364,6 +1071,7 @@ function loadGameScenes(){
   return sceneAssets;
 }
 function buildStudio() {
+  if(typeof FeatureRuntime!=='undefined'&&!FeatureRuntime.enabled('residence'))return;
   if(typeof PlaceInteractions==='undefined')return loadGameScenes().then(()=>DoupoPanels.studio()).catch(e=>showToast(e.message,'error'));
   return DoupoPanels.studio();
 }
@@ -2491,7 +1199,7 @@ function showModal(content) {
   container.insertAdjacentHTML('beforeend',
     '<div class="modal-overlay" id="' + id + '" onclick="if(event.target===this)closeModal(' + TavernCore.handlerArg(id) + ')">' +
       '<div class="modal-content">' +
-        '<button class="modal-close" onclick="closeModal(' + TavernCore.handlerArg(id) + ')">' +
+        '<button class="modal-close" type="button" aria-label="关闭弹窗" onclick="closeModal(' + TavernCore.handlerArg(id) + ')">' +
           '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>' +
         '</button>' +
         content +
@@ -2519,15 +1227,18 @@ function closeModal(id) {
 var settingsActiveTab = 'core';
 var settingsTabLabels = {
   'core': '核心配置',
+  'features': '扩展玩法',
   'lorebook': '世界书管理', 'presets': '预设管理',
   'regex': '正则引擎', 'depth': '破甲', 'battle':'战斗', 'background':'背景'
 };
 var settingsTabShortLabels = {
   'core': '核心',
+  'features': '玩法',
   'lorebook': '世界书', 'presets': '预设',
   'regex': '正则', 'depth': '破甲', 'battle':'战斗', 'background':'背景'
 };
 var settingsTabIcons = {
+  features:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 17.5h7m-3.5-3.5v7"/></svg>',
   background:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="2"/><path d="m3 18 6-6 4 4 3-3 5 5"/></svg>',
   battle:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m4 3 17 17m0-17L4 20M3 15l6 6m6-18 6 6M3 3l1 5 4-4-5-1Z"/></svg>',
   'core': '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="3"/><path d="M12 1v4m0 14v4M4.2 4.2l2.8 2.8m10 10l2.8 2.8M1 12h4m14 0h4"/></svg>',
@@ -2541,6 +1252,8 @@ function openSettings() {
   // Remove any existing settings panel
   var existing = document.querySelector('.settings-overlay');
   if (existing) existing.remove();
+  var existingPanel = document.getElementById('settings-panel');
+  if (existingPanel) existingPanel.remove();
 
   var tabsHtml = '';
   Object.keys(settingsTabLabels).forEach(function(key) {
@@ -2606,6 +1319,7 @@ function renderSettingsTab(key) {
   if (!body) return;
   switch(key) {
     case 'core': renderSettingsCore(body); break;
+    case 'features': FeatureRuntime.renderSettings(body); break;
     case 'lorebook': renderSettingsLorebook(body); break;
     case 'presets': renderSettingsPresets(body); break;
     case 'regex': RegexUI.render(body); break;
@@ -2786,6 +1500,7 @@ function buildProtocolSystemPrompt() {
 function renderSettingsCore(body) {
   body.innerHTML='<div class="core-settings-grid"><section><div class="settings-section-title">连接与备份</div><p class="wiring-help">按步骤配置，填写后自动保存；模型查询只验证列表接口，不消耗聊天额度。</p><div id="api-cards-container"></div><div class="api-actions"><button class="settings-action-btn" onclick="addNewApi()">添加接口</button><button class="text-btn" onclick="forceSaveAllSettings()">保存全部配置</button></div><div id="discord-settings-container"></div></section><section><div class="settings-section-title">正文规则</div>'+buildProtocolCards()+'</section></div>';
   renderApiCards();renderSettingsDiscord(document.getElementById('discord-settings-container'));
+  if(typeof ProgressionRuntime!=='undefined')ProgressionRuntime.mountSettings(body);
 }
 
 function renderSettingsApi(body) {
@@ -3157,7 +1872,7 @@ function validateWebhook(value) {
 function restoreFromLocal() {
   var localJson = localStorage.getItem('doupo_cloud_backup');
   if (!localJson) { showToast('没有本地备份，请先备份存档', 'error'); return; }
-  applyRestoreData(localJson);
+  return applyRestoreData(localJson,{name:'本地备份'});
 }
 
 function restoreFromCloud() {
@@ -3167,13 +1882,15 @@ function restoreFromCloud() {
     showToast('没有云端备份记录，请先备份', 'error');
     return;
   }
+  var guard;try{guard=SaveManager.captureRestoreGuard();}catch(e){showToast(e.message,'info');return;}
   showToast('正在从云端读取...', 'info');
 
   var apiUrl = webhookUrl + '/messages/' + encodeURIComponent(msgIds[0]);
 
-  fetch(apiUrl)
+  return fetch(apiUrl)
     .then(function(r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
     .then(function(msg) {
+      SaveManager.assertRestoreGuard(guard);
       if (msg.attachments && msg.attachments.length > 0) {
         return fetch(msg.attachments[0].url);
       }
@@ -3181,7 +1898,7 @@ function restoreFromCloud() {
     })
     .then(function(r) { if (!r.ok) throw new Error('下载失败'); return r.text(); })
     .then(function(json) {
-      applyRestoreData(json);
+      return applyRestoreData(json,{guard:guard,name:'云端备份'});
     })
     .catch(function(e) {
       showToast('云端读取失败：' + e.message, 'error');
@@ -3191,16 +1908,15 @@ function restoreFromCloud() {
 function doManualRestore() {
   var ta = document.getElementById('restore-json-input');
   if (!ta || !ta.value.trim()) { showToast('请粘贴备份内容', 'error'); return; }
-  applyRestoreData(ta.value.trim());
+  return applyRestoreData(ta.value.trim(),{name:'粘贴的备份'});
 }
 
-async function applyRestoreData(raw) {
+async function applyRestoreData(raw, options) {
   try {
     var data = SaveManager.parseBackup(raw);
     if (data.type !== 'doupo-save') throw new Error('无效的备份格式');
-    await restoreGameSnapshot(data); closeAllModals();
-    showToast(data.tavern ? '完整进度已恢复' : '旧版备份已恢复；此备份不含聊天历史', 'success');
-  } catch(e) { showToast('恢复失败：' + e.message, 'error'); }
+    return await SaveManager.restore(data,options);
+  } catch(e) { showToast('恢复失败：' + e.message, 'error'); return false; }
 }
 
 function backupApiConfig() {
@@ -3260,11 +1976,18 @@ function saveToLocalStorage() {
   } catch(e) { return false; }
 }
 
+function featureModulesTimestamp(value) {
+  return Number.isSafeInteger(value) && value >= 0 ? Math.min(value,Number.MAX_SAFE_INTEGER-1) : 0;
+}
+
 function loadFromLocalStorage() {
+  // Capture evidence before database initialization creates a life ID or autosave.
+  loadFromLocalStorage.featureLegacy = false;
   try {
     var envelope = localStorage.getItem('doupo_runtime'), runtime = envelope ? TavernCore.parseJSON(envelope) : null;
     var settings = runtime ? runtime.settings : TavernCore.parseJSON(localStorage.getItem('doupo_settings') || 'null');
     var player = runtime ? runtime.player : TavernCore.parseJSON(localStorage.getItem('doupo_player') || 'null');
+    loadFromLocalStorage.featureLegacy = !!(runtime || settings || player);
     if(typeof regexScripts!=='undefined' && Array.isArray(settings?.regexScripts))regexScripts=TavernCore.clone(settings.regexScripts);
     if (settings) GameState.settings = Object.assign({},GameState.settings,settings);
     if ((GameState.settings.discordWebhook || '').includes('/webhooks/1515659474730225695/')) GameState.settings.discordWebhook = '';
@@ -3547,7 +2270,7 @@ function validateGameSnapshot(data) {
   return data;
 }
 
-async function restoreGameSnapshot(input) {
+async function restoreGameSnapshot(input, restoreOptions) {
   if(tavernState.isEditingLore)throw Error('世界书正在保存，请稍后读档');
   if(tavernState.isEditingMemory)throw Error('记忆正在保存，请稍后操作');
   if(typeof BattleBridge!=='undefined'&&BattleBridge.isSaving())throw Error("战斗行动正在保存，请稍后读档");
@@ -3564,10 +2287,16 @@ async function restoreGameSnapshot(input) {
   if(data.tavern?.chats)data.tavern.chats.forEach(c=>{if(!c.lifeId)c.lifeId=data.player.lifeId;});
   stopTavernStream();
   var restoreOwner=GameState.player,restoreFingerprint=JSON.stringify(GameState.player),restoreChat=tavernState.activeChatId;
-  function ensureRestoreCurrent(){if(GameState.player!==restoreOwner||JSON.stringify(GameState.player)!==restoreFingerprint||tavernState.activeChatId!==restoreChat||tavernState.isSending)throw new Error('当前角色或会话已变化，已取消过期读档');}
+  function ensureRestoreCurrent(){if(GameState.player!==restoreOwner||JSON.stringify(GameState.player)!==restoreFingerprint||tavernState.activeChatId!==restoreChat||tavernState.isSending)throw new Error('当前角色或会话已变化，已取消过期读档');if(restoreOptions?.assertCurrent)restoreOptions.assertCurrent();}
   var localSettings = GameState.settings;
   // Credentials belong to this browser, never to imported/shared saves.
   var settings = Object.assign({}, localSettings, data.settings || {});
+  if(typeof FeatureRuntime!=='undefined'){
+    // An old save keeps its old gameplay defaults, independently of this browser's switches.
+    settings.featureModules=FeatureRuntime.normalize(data.settings||{},{legacy:true});
+    settings.featureModulesUpdatedAt=Math.max(Date.now(),featureModulesTimestamp(localSettings.featureModulesUpdatedAt)+1,
+      featureModulesTimestamp(tavernState.tavernSettings?.featureModulesUpdatedAt)+1);
+  }
   settings.discordWebhook = localSettings.discordWebhook || '';
   settings.discordAuthCode = ''; settings.discordConnected = false;
   if (data.settings && Array.isArray(data.settings.apis)) {
@@ -3594,7 +2323,9 @@ async function restoreGameSnapshot(input) {
       await db.tavernSettings.put(SaveManager.rewindRecord(data.player.lifeId,restoredPoints));
       await db.chats.bulkPut(snapshot.chats); await db.lorebooks.bulkPut(snapshot.lorebooks); await db.presets.bulkPut(snapshot.presets);
       if (snapshot.characterCard) await db.characterCard.put(Object.assign({},snapshot.characterCard,{id:'active'}));
-      await db.tavernSettings.put(Object.assign({},snapshot.settings || {},{id:'main',activeLorebookIds:snapshot.activeLorebookIds||[],activeChatId:snapshot.activeChatId,playerState:data.player,playerStateAt:Date.now(),openWorldState:data.openWorldState||{},runtimeState:{gameTime:data.gameTime,worldState:data.worldState,economy:data.economy,studioState:data.studioState,questSystem:data.questSystem,openWorldState:data.openWorldState||{}},runtimeStateAt:Date.now()}));
+      var main=Object.assign({},snapshot.settings || {},{id:'main',activeLorebookIds:snapshot.activeLorebookIds||[],activeChatId:snapshot.activeChatId,playerState:data.player,playerStateAt:Date.now(),openWorldState:data.openWorldState||{},runtimeState:{gameTime:data.gameTime,worldState:data.worldState,economy:data.economy,studioState:data.studioState,questSystem:data.questSystem,openWorldState:data.openWorldState||{}},runtimeStateAt:Date.now()});
+      if(typeof FeatureRuntime!=='undefined')Object.assign(main,{featureModules:TavernCore.clone(settings.featureModules),featureModulesUpdatedAt:settings.featureModulesUpdatedAt});
+      await db.tavernSettings.put(main);
       ensureRestoreCurrent();
     });
     function combine(saved, current) { var ids = new Set(saved.map(function(v) { return v.id; })); return saved.concat(current.filter(function(v) { return !ids.has(v.id); })); }
@@ -3605,8 +2336,20 @@ async function restoreGameSnapshot(input) {
     tavernState.tavernSettings = Object.assign(createDefaultTavernSettings(),snapshot.settings || {},{activeLorebookIds:snapshot.activeLorebookIds||[]});
     tavernState.activeLorebookIds = snapshot.activeLorebookIds || [];
     tavernState.activeChatId = snapshot.activeChatId || null;
+  } else if(typeof FeatureRuntime!=='undefined') {
+    // Legacy player-only saves still need a durable module preference if the local mirror fails.
+    await db.transaction('rw',[db.tavernSettings],async function(){
+      ensureRestoreCurrent();
+      await db.tavernSettings.put(Object.assign({},tavernState.tavernSettings,{id:'main',
+        featureModules:TavernCore.clone(settings.featureModules),featureModulesUpdatedAt:settings.featureModulesUpdatedAt}));
+      ensureRestoreCurrent();
+    });
   }
   GameState.player = TavernCore.clone(data.player); GameState.settings = settings;
+  if(typeof FeatureRuntime!=='undefined'){
+    Object.assign(tavernState.tavernSettings,{featureModules:TavernCore.clone(settings.featureModules),featureModulesUpdatedAt:settings.featureModulesUpdatedAt});
+    FeatureRuntime.sync(GameState.settings,{legacy:true});
+  }
   if(typeof regexScripts!=='undefined' && Array.isArray(settings.regexScripts))regexScripts=TavernCore.clone(settings.regexScripts);
   if (data.gameTime) Object.assign(GameTime,TavernCore.clone(data.gameTime));
   if (data.worldState) Object.assign(WorldState,TavernCore.clone(data.worldState));
@@ -3618,7 +2361,7 @@ async function restoreGameSnapshot(input) {
   var persisted = saveToLocalStorage();
   if (GameState.phase === 'game') initGameWorld();
   renderTavernMessages(); renderTavernSessionList(); updateTavernInfo();
-  if (!persisted) throw new Error('进度已加载，但浏览器拒绝保存玩家设置，请导出后重试');
+  return {persisted:persisted};
 }
 
 async function loadSave(id) {
@@ -4017,7 +2760,24 @@ function useInventoryItem(itemId) {
 }
 
 function commitInventoryUse(id, action, change) {
-  if(WorldMapBridge.isBusy() || SaveManager.isBusy() || tavernState.isLoading){showToast('请先结束移动、推演或保存','info');return false;}
+  if(typeof GameTabs!=='undefined'&&!GameTabs.canWrite()){showToast('此页面只读，请先接管游戏','info');return false;}
+  const transactions=[
+    typeof FeatureRuntime==='undefined'?null:FeatureRuntime,
+    typeof SaveManager==='undefined'?null:SaveManager,
+    typeof WorldMapBridge==='undefined'?null:WorldMapBridge,
+    typeof BattleBridge==='undefined'?null:BattleBridge,
+    typeof SummaryUI==='undefined'?null:SummaryUI,
+    typeof ResidenceUI==='undefined'?null:ResidenceUI,
+    typeof BeautyRoster==='undefined'?null:BeautyRoster,
+    typeof PersonnelUI==='undefined'?null:PersonnelUI,
+    typeof CultivationUI==='undefined'?null:CultivationUI,
+    typeof WutanJourneyUI==='undefined'?null:WutanJourneyUI,
+    typeof ProgressionRuntime==='undefined'?null:ProgressionRuntime
+  ];
+  if(tavernState.isSending||tavernState.isLoading||tavernState.isEditingMemory||tavernState.isEditingLore||
+      transactions.some(api=>api&&typeof api.isBusy==='function'&&api.isBusy())){
+    showToast('请先结束推演、行动或档案保存，再使用道具','info');return false;
+  }
   const previous=GameState.player, next=TavernCore.clone(previous);
   const index=next.inventory.findIndex(i=>i.id===id && i.usable && i.action===action);
   if(index<0){showToast('道具已变化，请重新打开储物袋','info');return false;}
@@ -4470,6 +3230,10 @@ function parseGameModeOutput(rawText) {
 
 // -- Prompt Assembler --
 function prepareTavernRequest(chat, content, history, preview, questPlayer, generationType, presetOverride, scene, transformed, isolatedLore, scanResult) {
+  if(typeof FeatureRuntime!=='undefined'&&typeof FeatureModules!=='undefined'&&['world','residence'].some(id=>FeatureRuntime.enabled(id)&&!FeatureModules.loaded(id))){
+    var args=Array.from(arguments);
+    return FeatureRuntime.ensureConversation().then(()=>prepareTavernRequest(...args));
+  }
   if(preview && typeof SceneDialogue!=='undefined' && SceneDialogue.enabled() && !scanResult){
     var draft=document.getElementById('tavern-input');
     scene=SceneDialogue.capture(draft && content.trim()===draft.value.trim()?SceneDialogue.intent(content.trim()):null);
@@ -4514,13 +3278,15 @@ function assembleTavernPrompt(opts) {
   var systemParts = [];
   var battleContext=typeof BattleCore!=='undefined'?BattleCore.context(opts.summaryPlayer||GameState.player,GameState.settings.battle):'';
   if(typeof SummaryCore!=='undefined'){systemParts.push(SummaryCore.context(Object.hasOwn(opts,'summaryPlayer')?opts.summaryPlayer:GameState.player));systemParts.push(SummaryCore.protocol);}
+  if(typeof CultivationCore!=='undefined'&&(typeof FeatureRuntime==='undefined'||FeatureRuntime.enabled('progression'))){systemParts.push(CultivationCore.context(opts.summaryPlayer||GameState.player));systemParts.push(CultivationCore.protocol);}
+  if(typeof WutanJourneyCore!=='undefined'&&(typeof FeatureRuntime==='undefined'||FeatureRuntime.enabled('progression')))systemParts.push(WutanJourneyCore.context(opts.summaryPlayer||GameState.player));
   if(typeof MemoryCore!=='undefined'){var memoryText=MemoryCore.context(opts.memoryTable||{});if(memoryText)systemParts.push(memoryText);}
   if(opts.pendingBattleSkills?.length)systemParts.push('【技能待核对】以下仅为历史习得原句，缺少品阶或战斗效果，不是可用战斗技能；勿为补齐格式编造设定：'+JSON.stringify(opts.pendingBattleSkills));
-  if(typeof FlameCore!=='undefined'){systemParts.push(FlameCore.protocol);systemParts.push(FlameCore.context(Object.hasOwn(opts,'flameState')?opts.flameState:GameState.player.flameChronicle,typeof HEAVENLY_FLAMES==='undefined'?[]:HEAVENLY_FLAMES));}
-  if(typeof ResidenceCore!=='undefined'){systemParts.push(ResidenceCore.protocol);systemParts.push(ResidenceCore.context(Object.hasOwn(opts,'residenceState')?opts.residenceState:GameState.player.residence,opts.scene?.world||WorldState,opts.scene?.time??(typeof ResidenceUI!=='undefined'?ResidenceUI.clock():'')));}
+  if(typeof FlameCore!=='undefined'&&(typeof FeatureRuntime==='undefined'||FeatureRuntime.enabled('atlas'))){systemParts.push(FlameCore.protocol);systemParts.push(FlameCore.context(Object.hasOwn(opts,'flameState')?opts.flameState:GameState.player.flameChronicle,typeof HEAVENLY_FLAMES==='undefined'?[]:HEAVENLY_FLAMES));}
+  if(typeof ResidenceCore!=='undefined'&&(typeof FeatureRuntime==='undefined'||FeatureRuntime.enabled('residence'))){systemParts.push(ResidenceCore.protocol);systemParts.push(ResidenceCore.context(Object.hasOwn(opts,'residenceState')?opts.residenceState:GameState.player.residence,opts.scene?.world||WorldState,opts.scene?.time??(typeof ResidenceUI!=='undefined'?ResidenceUI.clock():'')));}
   if(typeof BeautyRoster!=='undefined')systemParts.push(BeautyRoster.context(Object.hasOwn(opts,'beautyState')?opts.beautyState:GameState.player.beautyChronicle));
   if(typeof StoryQuests!=='undefined'){systemParts.push(StoryQuests.protocol);var questFacts=StoryQuests.context(Object.hasOwn(opts,'questState')?opts.questState:GameState.player.storyQuests);if(questFacts)systemParts.push(questFacts);}
-  if(typeof WorldMapBridge!=='undefined'){
+  if(typeof WorldMapBridge!=='undefined'&&(typeof FeatureRuntime==='undefined'||FeatureRuntime.enabled('world'))){
     var mapFacts=opts.scene?.mapFacts??WorldMapBridge.promptContext();
     if(mapFacts)systemParts.push(mapFacts);
     if(!tavernState.tavernSettings?.pureTextMode)systemParts.push('地图行动可选协议：需要建议玩家行动时，可在正文外添加一个 <world_action>{"type":"travel","targetId":"已知地点ID","mode":"walk"}</world_action>，或 type 为 explore/rest/talk（talk 使用 npcId）。只使用地图已确认事实中的ID；不得自动结算、赠送物资或越过入口条件。建议由玩家在地图中确认。');
@@ -4678,6 +3444,7 @@ async function callLLMStream(messages, opts, onChunk) {
 
 // -- Tavern Database Operations --
 async function initTavernDB() {
+  if(typeof GameTabs!=='undefined'&&!GameTabs.canWrite())return;
   try {
     // If Dexie wasn't ready at parse time, retry now (defer script should have loaded by DOMContentLoaded)
     if (!db) {
@@ -4703,6 +3470,17 @@ async function initTavernDB() {
     var s = await db.tavernSettings.get('main');
     var c = await db.chats.orderBy('updatedAt').reverse().toArray();
 
+    if(typeof FeatureRuntime!=='undefined'){
+      var legacy=!!(loadFromLocalStorage.featureLegacy||initializeGamePage.featureLegacy||s?.playerState||c.length);
+      var localStamp=featureModulesTimestamp(GameState.settings.featureModulesUpdatedAt),storedStamp=featureModulesTimestamp(s?.featureModulesUpdatedAt);
+      if(s?.featureModules&&(!GameState.settings.featureModules||storedStamp>localStamp)){
+        GameState.settings.featureModules=FeatureRuntime.normalize({featureModules:s.featureModules},{legacy:legacy});
+        GameState.settings.featureModulesUpdatedAt=storedStamp;
+      }else GameState.settings.featureModulesUpdatedAt=localStamp;
+      // Initialize before any migration or default record performs the first write.
+      FeatureRuntime.init(GameState.settings,{legacy:legacy});
+    }
+
     if (!l.length) { var defaultBook = createDefaultLorebook(); await db.lorebooks.put(defaultBook); l = [defaultBook]; }
     if(typeof upgradeLoreCatalogBooks==='function')l=await upgradeLoreCatalogBooks(l);
     for (var bi = 0; bi < l.length; bi++) {
@@ -4718,6 +3496,8 @@ async function initTavernDB() {
     tavernState.presets = p.length > 0 ? p : [createPreset()];
     tavernState.characterCard = card || createDefaultCharacterCard();
     tavernState.tavernSettings = s || createDefaultTavernSettings();
+    if(typeof FeatureRuntime!=='undefined')Object.assign(tavernState.tavernSettings,{
+      featureModules:TavernCore.clone(GameState.settings.featureModules),featureModulesUpdatedAt:GameState.settings.featureModulesUpdatedAt});
     if(s?.runtimeState && s.runtimeStateAt>(GameState.settings.playerSavedAt||0)){
       var runtime=s.runtimeState;
       if(runtime.gameTime)Object.assign(GameTime,runtime.gameTime);if(runtime.worldState)Object.assign(WorldState,runtime.worldState);
@@ -4832,6 +3612,7 @@ function buildTavern() {
   if(typeof GameTabs!=='undefined')GameTabs.restoreDraft(nextInput);
   if(typeof SceneDialogue!=='undefined')SceneDialogue.showBinding();
   renderTavernMessages();
+  updateTavernInfo();
 }
 
 function renderTavernSessionList() {
@@ -5185,6 +3966,12 @@ async function runTavernTurn(content, regenerate, generationType, turnMeta) {
     if (tavernState.activeRequest !== request || tavernState.activeChatId !== request.chatId || !tavernState.chats.some(function(c) { return c.id === request.chatId; })) throw TavernCore.abortError();
   }
   try {
+    if(typeof FeatureRuntime!=='undefined'){
+      await FeatureRuntime.ensureConversation({signal:controller.signal});ensureCurrent();
+      // Initialize a newly loaded map before recording this turn's baseline.
+      if(!regenerate&&typeof WorldMapBridge!=='undefined')WorldMapBridge.ensure();
+      playerAtDispatch=JSON.stringify(GameState.player);
+    }
     if (regenerate) {
       if(typeof ReplayGuard!=='undefined')ReplayGuard.assertCurrent(original.replayStamp,getTavernReplayStamp());
       var replay = TavernCore.regeneration(original);
@@ -5271,7 +4058,7 @@ async function runTavernTurn(content, regenerate, generationType, turnMeta) {
       if(questResult.changes.length || questResult.ledger.pending?.length)player.storyQuests=questResult.ledger;
       if(questOutput.errors.length)showToast('任务块未能解析，本轮正文已保留','info');
     }
-    if(typeof ResidenceCore!=='undefined'){
+    if(typeof ResidenceCore!=='undefined'&&(typeof FeatureRuntime==='undefined'||FeatureRuntime.enabled('residence'))){
       var residenceOutput=ResidenceCore.extract(processed);processed=residenceOutput.cleaned;
       var updates=residenceOutput.updates;
       if(result.sceneIncluded){
@@ -5284,17 +4071,19 @@ async function runTavernTurn(content, regenerate, generationType, turnMeta) {
       if(residenceResult.changes.length)player.residence=residenceResult.state;
       if(residenceOutput.errors.length||residenceResult.errors.length)showToast('部分驻地记录未通过证据检查，正文已保留','info');
     }
-    if(typeof FlameCore!=='undefined'){
+    else if(typeof ResidenceCore!=='undefined')processed=ResidenceCore.extract(processed).cleaned;
+    if(typeof FlameCore!=='undefined'&&(typeof FeatureRuntime==='undefined'||FeatureRuntime.enabled('atlas'))){
       var fireOutput=FlameCore.extract(processed);processed=fireOutput.cleaned;
       var fireResult=FlameCore.apply(player.flameChronicle,fireOutput.updates,{body:processed,catalog:typeof HEAVENLY_FLAMES==='undefined'?[]:HEAVENLY_FLAMES,nodes:typeof DoupoWorldData==='undefined'?[]:DoupoWorldData.nodes,known:player.exploration?.discovered||[],time:typeof BeautyChronicle!=='undefined'?BeautyChronicle.clock(processed,before.player.beautyChronicle?.clock)?.label:(typeof ResidenceUI==='undefined'?'':ResidenceUI.clock()),turn:working.id+'|'+(working.messages[working.messages.length-1]?.id||content),playerName:player.name});
       if(fireResult.changes.length)player.flameChronicle=fireResult.state;
       if(fireOutput.errors.length||fireResult.errors.length)showToast('部分异火记录未通过证据检查，正文已保留','info');
     }
+    else if(typeof FlameCore!=='undefined')processed=FlameCore.extract(processed).cleaned;
     if(typeof SummaryCore!=='undefined'){
       var summaryOutput=SummaryCore.extract(processed);processed=summaryOutput.cleaned;
       var summaryResult=SummaryCore.apply(player,summaryOutput.updates,{body:processed,time:typeof BeautyChronicle!=='undefined'?BeautyChronicle.clock(processed,before.player.beautyChronicle?.clock)?.label:''});
       if(summaryResult.changes.length)player=summaryResult.player;
-      if(summaryOutput.errors.length||summaryResult.errors.length)showToast('部分概要状态缺少明确依据，正文已保留','info');
+      if(summaryOutput.errors.length||summaryResult.errors.length)showToast(typeof CultivationCore!=='undefined'&&CultivationCore.isRules(player)?'规则修炼中，境界由修炼面板结算；不符合规则或缺少依据的状态未写入，正文已保留':'部分概要状态缺少明确依据，正文已保留','info');
     }
     var battleOutput=typeof BattleCore!=='undefined'?BattleCore.extract(processed):{cleaned:processed,data:null,errors:[]};processed=battleOutput.cleaned;
     var battleMessageId=crypto.randomUUID();
@@ -5321,7 +4110,7 @@ async function runTavernTurn(content, regenerate, generationType, turnMeta) {
       variables.desirePleasure = player.desirePleasure;
       if (player.desireLust < 100) { player.desireLust = Math.max(0,(player.desireLust || 0) - 10); variables.desireLust = player.desireLust; }
     }
-    if(typeof BeautyChronicle!=='undefined'){
+    if(typeof BeautyChronicle!=='undefined'&&(typeof FeatureRuntime==='undefined'||FeatureRuntime.enabled('atlas'))){
       player.beautyChronicle=await BeautyChronicle.update(before.player.beautyChronicle,processed,TavernCore.clone(GameState.settings.beautyApi),controller.signal,request.id);
       ensureCurrent();
       if(player.beautyChronicle.error)showToast(player.beautyChronicle.error,'info');
@@ -5332,6 +4121,18 @@ async function runTavernTurn(content, regenerate, generationType, turnMeta) {
       ensureCurrent();
     }
     var assistant = createChatMessage('assistant', processed);assistant.id=battleMessageId;
+    if(typeof CultivationCore!=='undefined')player=CultivationCore.protectPlayer(before.player,player);
+    if(regenerate&&typeof FeatureRuntime!=='undefined'){
+      // Paused modules retain their settled records even when an older turn is rewritten.
+      for(const [feature,keys] of [['atlas',['beautyChronicle','flameChronicle','flameCase']],
+        ['residence',['residence','sceneAgenda','breathPractice']],['world',['exploration']]]){
+        if(FeatureRuntime.enabled(feature))continue;
+        for(const key of keys){
+          if(Object.hasOwn(GameState.player,key))player[key]=TavernCore.clone(GameState.player[key]);
+          else delete player[key];
+        }
+      }
+    }
     if(request.modelAudit)assistant.modelAudit=TavernCore.clone(request.modelAudit);
     if(request.modelProbeTarget)assistant.modelProbeTarget=TavernCore.clone(request.modelProbeTarget);
     if(typeof BattleBridge!=='undefined')BattleBridge.completeReport(working,assistant);
@@ -5423,7 +4224,7 @@ async function resetTavernContext() {
 function updateTavernInfo() {
   if(typeof BattleBridge!=='undefined')BattleBridge.refresh();
   var mapSuggestion=document.getElementById('tavern-map-proposal');
-  if(mapSuggestion)mapSuggestion.hidden=!(typeof WorldMapBridge!=='undefined'&&WorldMapBridge.getProposal());
+  if(mapSuggestion)mapSuggestion.hidden=!(typeof WorldMapBridge!=='undefined'&&(typeof FeatureRuntime==='undefined'||FeatureRuntime.enabled('world'))&&WorldMapBridge.getProposal());
   var rewindButton = document.getElementById('tavern-rewind-label');
   if (rewindButton) rewindButton.textContent = '回溯 · ' + TimeRewind.snapshots.filter(function(s) { return s.chatId === tavernState.activeChatId; }).length;
   var chat = getActiveChat();
@@ -5436,10 +4237,9 @@ function updateTavernInfo() {
 // -- Tavern Modals --
 function openTavernCharacterModal() {
   var card = TavernCore.clone(tavernState.characterCard || createDefaultCharacterCard());
-  Object.keys(card).forEach(function(k) { if (typeof card[k] === 'string') card[k] = escapeHtml(card[k]); });
   var html = '<h3 style="margin-bottom:16px;">角色卡管理</h3>' +
     '<div class="char-card-preview">' +
-      '<div class="char-avatar-lg">' + (card.name ? card.name[0] : '?') + '</div>' +
+      '<div class="char-avatar-lg">' + escapeHtml(card.name ? card.name[0] : '?') + '</div>' +
       '<div class="char-meta">' +
         '<div class="char-card-name">' + escapeHtml(card.name || '未设定') + '</div>' +
         '<div class="char-card-desc">' + escapeHtml(card.description ? card.description.substring(0,80) + '...' : '无描述') + '</div>' +
@@ -5696,18 +4496,7 @@ function computeDC(actorRealm, targetRealm) {
   return baseDC * Math.pow(2, diff);
 }
 
-var DOUQI_REALMS = [
-  { name:'斗者',   level:1 },
-  { name:'斗师',   level:2 },
-  { name:'大斗师', level:3 },
-  { name:'斗灵',   level:4 },
-  { name:'斗王',   level:5 },
-  { name:'斗皇',   level:6 },
-  { name:'斗宗',   level:7 },
-  { name:'斗尊',   level:8 },
-  { name:'斗圣',   level:9 },
-  { name:'斗帝',   level:10 }
-];
+var DOUQI_REALMS = DoupoContent.DOUQI_REALMS;
 
 function getRealmLevel(realmName) {
   var r = DOUQI_REALMS.find(function(r) { return realmName && realmName.indexOf(r.name) >= 0; });
@@ -5748,29 +4537,10 @@ function initExpandedStats() {
 }
 
 // -- 8. NPC Dynamic World Rules --
-var NPC_DYNAMIC_RULES = [
-  'NPC拥有独立的生活轨迹与目标，不围绕主角运转',
-  'NPC修为不随主角等级浮动，体现世界真实性',
-  '境界体系严格遵循斗破苍穹：斗之气九段、斗者、斗师、大斗师、斗灵、斗王、斗皇、斗宗、斗尊、半圣、斗圣、斗帝；禁止混入筑基、金丹、元婴、练气等其他体系',
-  '高阶NPC稀少，强弱分布符合所在地区、势力与身份；普通守卫不得无背景地高出玩家多个大境界',
-  '未有可靠设定依据时，不为NPC武断指定境界或星级；高阶护卫须有可信的职位或势力背景',
-  'NPC之间有独立的关系网络与恩怨情仇',
-  '不是所有NPC都愿意帮助主角——多数持冷漠或利益立场',
-  '机缘对所有人平等开放——NPC也会争夺机缘',
-  '高境界NPC对低境界者天然带有俯视态度',
-  '主角需要主动建立人脉与声望——NPC不会无偿提供帮助'
-];
+var NPC_DYNAMIC_RULES = DoupoContent.NPC_DYNAMIC_RULES;
 
 // -- 9. Writing Style Guide --
-var DEFAULT_STYLE_GUIDE =
-  '史诗感: 叙事宏大，世界广阔无垠。境界突破伴随天地异象，充满史诗般的厚重。\n' +
-  '现实感: 世界不为主角提供优待。"主角光环"不存在，危险对所有人平等。\n' +
-  '世界观边界: 可补写符合地点与势力层级的普通场景细节和探索机会；斗气、灵魂境界分开，斗气境界只用斗之气至斗帝的本世界体系，不混入筑基/金丹等其他体系。\n' +
-  '人物强弱: NPC实力由身份、职责、地区和已知设定决定；普通守卫不得无缘由高出玩家多个大境界，未知境界不强行报数。\n' +
-  '动态世界: NPC拥有自己的目标与关系网，不会为玩家停下脚步。\n' +
-  '强弱逻辑: 斗气大陆以实力与势力影响处境，但地位、规矩、利益和人情同样会改变交涉结果。\n' +
-  '境界压制: 高境界对低境界存在天然威压。越级挑战极为困难，需付出惨重代价。\n' +
-  '严谨称谓: 严格按境界使用道友/前辈/晚辈称呼，错误称谓可能招致杀身之祸。';
+var DEFAULT_STYLE_GUIDE = DoupoContent.DEFAULT_STYLE_GUIDE;
 
 function getStyleGuide() {
   return tavernState.tavernSettings && tavernState.tavernSettings.styleGuide
@@ -5834,9 +4604,13 @@ function renderSettingsTabExt(key, body) {
 document.addEventListener('DOMContentLoaded', () => GameTabs.start(initializeGamePage));
 
 async function initializeGamePage() {
+  if(typeof GameTabs!=='undefined'&&!GameTabs.canWrite())return;
   var hasData = loadFromLocalStorage();
-  await initTavernDB();
   if(!hasData){try{hasData=getSaves().some(function(s){return s&&!s.deletedAt&&s.player&&typeof s.id==='string';});}catch(e){showToast('存档库数据异常，请在存档管理中检查；原数据未被覆盖','error');}}
+  initializeGamePage.featureLegacy=!!(loadFromLocalStorage.featureLegacy||hasData);
+  await initTavernDB();
+  if(typeof FeatureRuntime!=='undefined')FeatureRuntime.sync(GameState.settings,{legacy:initializeGamePage.featureLegacy});
+  hasData=hasData||!!GameState.player.name||!!tavernState.chats.length;
   var continueBtn = document.getElementById('btn-continue');
   if (continueBtn && hasData) {
     continueBtn.classList.add('primary');
@@ -5862,6 +4636,7 @@ async function initializeGamePage() {
   // ESC to close settings panel
   document.addEventListener('keydown', function(e) {
     if (e.key === 'Escape') {
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || document.querySelector('dialog[open]') || document.querySelector('.modal-overlay.show')) return;
       var panel = document.getElementById('settings-panel');
       if (panel && panel.classList.contains('show')) {
         closeSettings();
@@ -5872,10 +4647,6 @@ async function initializeGamePage() {
 </script>
 
 <script src="assets/js/creation-ui.js"></script>
-<script src="assets/js/residence-art.js"></script>
-<script src="assets/js/residence-ui.js"></script>
-<script src="assets/js/journey-notes.js"></script>
-<script src="assets/js/flame-ui.js"></script>
 <script src="assets/js/beauty-art.js?v=cailin-queen-20261102"></script>
 <script src="assets/js/summary-ui.js"></script>
 <link rel="stylesheet" href="assets/css/personnel.css"><script src="assets/js/personnel-ui.js"></script><script src="assets/js/journal-panels.js"></script>

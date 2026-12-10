@@ -22,7 +22,7 @@
     var reduced = matchMedia('(prefers-reduced-motion: reduce)');
     var paused = reduced.matches, active = false, raf = null, last = null, time = 0;
     var w = 1, h = 1, targetX = 0, targetY = 0, mouseX = 0, mouseY = 0;
-    var gl = null, renderer = null;
+    var gl = null, renderer = null, rendererAttempted = false;
     // Spend pixels on the source artwork, with a smaller decorative overlay.
     // Both budgets are independent of screen DPR; animation work is capped too.
     var maxScenePixels = 1920 * 1080, maxPetalPixels = 400000, frameInterval = 1000 / 24;
@@ -46,7 +46,8 @@
       if (gl) gl.viewport(0,0,surface.width,surface.height);
     }
     function initRenderer() {
-      if (!image.naturalWidth) return;
+      if (rendererAttempted || !image.naturalWidth) return;
+      rendererAttempted = true;
       try {
         gl = surface.getContext('webgl', {alpha:false, antialias:false, depth:false, stencil:false, powerPreference:'low-power'});
         if (!gl) return;
@@ -91,12 +92,11 @@ vec3 col=texture2D(image,clamp(uv,.001,.999)).rgb;float warm=(.5+.5*sin(t*.3))*.
         renderer = {program:program, clock:gl.getUniformLocation(program,'t'), ratio:gl.getUniformLocation(program,'ratio'), pointer:gl.getUniformLocation(program,'mouse')};
         gl.viewport(0,0,surface.width,surface.height);
       } catch (_) { renderer = null; }
-      refresh();
     }
     surface.addEventListener('webglcontextlost', function (e) {
       e.preventDefault(); renderer = null; scene.removeAttribute('data-renderer');
     });
-    surface.addEventListener('webglcontextrestored', initRenderer);
+    surface.addEventListener('webglcontextrestored', function () { rendererAttempted = false; refresh(); });
     function paintImage() {
       if (!renderer) return;
       gl.useProgram(renderer.program); gl.uniform1f(renderer.clock,time);
@@ -153,6 +153,7 @@ vec3 col=texture2D(image,clamp(uv,.001,.999)).rgb;float warm=(.5+.5*sin(t*.3))*.
       root.classList.toggle('motion-paused',paused||!active);
       toggle.textContent=paused?'动态背景 · 关':'动态背景 · 开';toggle.setAttribute('aria-pressed',String(paused));
       toggle.setAttribute('aria-label',paused?'播放主界面动态':'暂停主界面动态');
+      if (active && !paused) initRenderer();
       if(!active||paused) {
         if(raf!==null)cancelAnimationFrame(raf);raf=null;last=null;
         if(active)paintImage();
@@ -171,7 +172,7 @@ vec3 col=texture2D(image,clamp(uv,.001,.999)).rgb;float warm=(.5+.5*sin(t*.3))*.
     new MutationObserver(refresh).observe(root,{attributes:true,attributeFilter:['class']});
     new MutationObserver(refresh).observe(document.documentElement,{attributes:true,attributeFilter:['class']});
     new ResizeObserver(function(){resize();if(active&&paused)paintImage();}).observe(root);
-    if(image.complete&&image.naturalWidth)initRenderer();else image.addEventListener('load',initRenderer,{once:true});
+    if (!image.complete) image.addEventListener('load',refresh,{once:true});
     resize();refresh();
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();

@@ -71,7 +71,9 @@ module.exports=async function({a,send,writer,until}){
       const intervals=new Set(),start=window.setInterval,clear=window.clearInterval;
       window.setInterval=(fn,ms)=>{const id=start(fn,ms);intervals.add(id);return id;};
       window.clearInterval=id=>{intervals.delete(id);clear(id);};
-      try{initGameWorld();initGameWorld();initGameWorld();return intervals.size===1;}
+      // A fresh game opens the tavern with optional gameplay disabled.
+      // Re-entering it must leave no background studio refresh running.
+      try{initGameWorld();initGameWorld();initGameWorld();return intervals.size===0;}
       finally{window.setInterval=start;window.clearInterval=clear;}
     })()`),true);
     await a.run('loadGameScenes()');

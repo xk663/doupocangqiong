@@ -6,15 +6,27 @@
 })(typeof globalThis!=='undefined'?globalThis:this,function(){
   'use strict';
   const text=(value,limit=100)=>typeof value==='string'?value.trim().slice(0,limit):'';
+  function latestSave(slots) {
+    let latest = null;
+    let latestTime = -Infinity;
+    for (const slot of Array.isArray(slots) ? slots : []) {
+      if (!slot || slot.deletedAt || !slot.player || typeof slot.id !== 'string') continue;
+      const time = Number(slot.updatedAt || slot.timestamp) || 0;
+      if (!latest || time > latestTime) {
+        latest = slot;
+        latestTime = time;
+      }
+    }
+    return latest;
+  }
   function describe(state,world,readSaves){
     const p=state?.player||{};
     if(state?.phase==='creation'&&p.worldMode)return {available:true,label:'继续创角',name:text(p.name,40)||'未完成的命书',details:'创角进度 · 第 '+Math.max(1,Math.min(6,(Number(p.creationStep)||0)+1))+' 步',source:'creation'};
     if(text(p.name)&&text(p.race))return {available:true,label:'继续人生',name:text(p.name,40),details:[text(p.realm)||'实力未记录',text(world?.location)||'所在地未记录'].join(' · '),source:'current'};
     try{
       const list=typeof readSaves==='function'?readSaves():[];
-      const slots=(Array.isArray(list)?list:[]).filter(s=>s&&!s.deletedAt&&s.player&&typeof s.id==='string');
-      slots.sort((a,b)=>(Number(b.updatedAt||b.timestamp)||0)-(Number(a.updatedAt||a.timestamp)||0));
-      if(slots.length){const s=slots[0];return {available:true,label:'继续人生',name:text(s.player.name,40)||'未命名角色',details:[text(s.player.realm)||'实力未记录',text(s.worldState?.location)||text(s.player.location)||'所在地未记录'].join(' · '),source:'save'};}
+      const s = latestSave(list);
+      if(s){return {available:true,label:'继续人生',name:text(s.player.name,40)||'未命名角色',details:[text(s.player.realm)||'实力未记录',text(s.worldState?.location)||text(s.player.location)||'所在地未记录'].join(' · '),source:'save'};}
     }catch{return {available:false,label:'继续人生',name:'存档库暂无法读取',details:'请打开存档管理检查，原数据已保留。',source:'error'};}
     return {available:false,label:'继续人生',name:'待启新卷',details:'山河尚未落笔，故事由此开始。',source:'empty'};
   }
@@ -35,5 +47,5 @@
     render();new MutationObserver(()=>{if(host.classList.contains('active'))render();}).observe(host,{attributes:true,attributeFilter:['class']});
     window.addEventListener('storage',e=>{if(['doupo_runtime','doupo_player','doupo_saves'].includes(e.key)||e.key===null)render();});
   }
-  return {describe,render,init};
+  return {latestSave,describe,render,init};
 });

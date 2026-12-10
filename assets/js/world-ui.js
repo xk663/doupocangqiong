@@ -2,30 +2,41 @@ var WorldMapUI=(function(){
  'use strict';
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  let loading;const instances=new WeakMap();
+ const enabled=()=>typeof FeatureRuntime==='undefined'||FeatureRuntime.enabled('world');
  function script(src){return new Promise((resolve,reject)=>{const el=document.createElement('script');el.src=src;el.onload=resolve;el.onerror=()=>{el.remove();reject(Error('地图组件载入失败，请重试'));};document.head.append(el);});}
  function dependencies(){if(!loading)loading=(async()=>{if(typeof PIXI==='undefined'&&globalThis.location?.protocol!=='file:')await script('assets/vendor/pixi-8.22.0.min.js');if(typeof WorldActor==='undefined')await script('assets/js/world-actor.js');if(typeof WorldRenderer==='undefined')await script('assets/js/world-renderer.js');})().catch(e=>{loading=null;throw e;});return loading;}
  const button=(action,text,extra='',disabled=false)=>'<button type="button" data-map-action="'+action+'" '+extra+(disabled?' disabled':'')+'>'+text+'</button>';
  class MapView{
-  constructor(host){this.host=host;this.data=WorldMapBridge.data();this.scene=null;this.selected=null;this.mode='walk';this.filter='all';this.query='';this.routes=false;this.fog=false;this.follow=true;this.running=false;this.renderRequest=0;this.motion=!matchMedia('(prefers-reduced-motion: reduce)').matches;}
+  constructor(host){this.host=host;this.data=WorldMapBridge.data();this.scene=null;this.selected=null;this.mode='walk';this.filter='all';this.query='';this.routes=false;this.fog=false;this.follow=true;this.running=false;this.renderRequest=0;this.motion=!matchMedia('(prefers-reduced-motion: reduce)').matches;this.events=typeof AbortController==='undefined'?null:new AbortController();this.cleanups=[];}
+  active(){return !this.destroyed&&this.host.isConnected!==false&&enabled()&&instances.get(this.host)===this;}
+  bind(target,type,callback){const listener=event=>{if(this.active())callback(event);};target.addEventListener(type,listener,this.events?{signal:this.events.signal}:undefined);this.cleanups.push(()=>target.removeEventListener?.(type,listener));}
   async init(){
+   if(typeof loadGameScenes==='function')await loadGameScenes();
+   if(!this.active())return;
    this.host.classList.add('world-map-root');this.host.innerHTML='<div class="world-atlas"><header class="world-heading"><div><span class="world-eyebrow">山 河 行 旅 · EXPLORATION</span><div class="world-scene-caption"></div></div></header><div class="world-navigation-bar"><nav class="world-scenes" aria-label="地图层级"></nav><div class="world-map-tools">'+button('zoom-in','＋','aria-label="放大地图"')+button('zoom-out','−','aria-label="缩小地图"')+button('reset','全景')+button('locate','定位自己')+button('retry-avatar','重试角色','hidden')+'</div></div><div class="world-play-controls"><div class="world-avatar-options" role="radiogroup" aria-label="选择地图形象"></div><div class="world-form-options" role="radiogroup" aria-label="选择移动方式"></div><p class="world-form-hint"></p></div><div class="world-feedback"><span class="world-status" role="status" aria-live="polite">正在展开山河画卷…</span></div><div class="world-workspace"><section class="world-stage"><div class="world-canvas" tabindex="0" role="application" aria-label="动态探索地图，点击地面行走，WASD或方向键步行，拖动平移，滚轮缩放"></div><div class="world-walkbar" hidden><span class="world-walk-label">正在行走</span><progress max="100" value="0" aria-label="行走进度"></progress>'+button('stop','停步 · Esc')+'</div><div class="world-map-legend">点击地面行走 · 点击人物靠近交谈<span>拖动平移 · 滚轮缩放</span></div></section><aside class="world-side" aria-label="地点与行动"><div class="world-context-card" hidden></div><div class="world-search"><input type="search" aria-label="搜索已知地点" placeholder="寻一处山河…"><select aria-label="地点层级"><option value="all">全部层级</option><option value="surface">地表</option><option value="underground">地下</option><option value="independent">独立空间</option></select></div><details class="world-directory"><summary>已知地点目录</summary><div class="world-place-list"></div></details><section class="world-discovery-board" hidden aria-live="polite"></section><div class="world-detail"></div></aside></div><footer class="world-footer">'+button('encounters','寻访人物')+button('wander','下一处风景')+'<label><input type="checkbox" data-map-toggle="fog">薄雾</label><label><input type="checkbox" data-map-toggle="motion" '+(this.motion?'checked':'')+'>微动效</label></footer></div>';
    this.host.querySelector('.world-map-tools').innerHTML+=button('sheet-left','← 画卷左侧')+button('sheet-right','画卷右侧 →');
-   this.host.addEventListener('click',e=>{const b=e.target.closest('[data-map-action]');if(b&&!b.disabled)this.action(b.dataset.mapAction,b.dataset);});
-   this.host.querySelector('input[type=search]').addEventListener('input',e=>{this.query=e.target.value;this.directory();});
-   this.host.querySelector('select[aria-label="地点层级"]').addEventListener('change',e=>{this.filter=e.target.value;this.update();});
-   this.host.addEventListener('change',e=>{if(e.target.matches?.('[data-map-region]')&&e.target.value)this.action('region',{id:e.target.value});});
-   this.host.addEventListener('change',e=>{const key=e.target.dataset.mapToggle;if(key){this[key]=e.target.checked;if(key==='motion')this.renderer?.setMotion(this.motion);else if(key==='follow'){if(this.renderer)this.renderer.follow=this.follow;}else this.update();}});
-   this.unsubscribe=WorldMapBridge.subscribe(()=>{if(this.host.isConnected)this.update();else this.destroy();});
+   this.bind(this.host,'click',e=>{const b=e.target.closest('[data-map-action]');if(b&&!b.disabled)this.action(b.dataset.mapAction,b.dataset);});
+   this.bind(this.host.querySelector('input[type=search]'),'input',e=>{this.query=e.target.value;this.directory();});
+   this.bind(this.host.querySelector('select[aria-label="地点层级"]'),'change',e=>{this.filter=e.target.value;this.update();});
+   this.bind(this.host,'change',e=>{if(e.target.matches?.('[data-map-region]')&&e.target.value)this.action('region',{id:e.target.value});});
+   this.bind(this.host,'change',e=>{const key=e.target.dataset.mapToggle;if(key){this[key]=e.target.checked;if(key==='motion')this.renderer?.setMotion(this.motion);else if(key==='follow'){if(this.renderer)this.renderer.follow=this.follow;}else this.update();}});
+   this.unsubscribe=WorldMapBridge.subscribe(()=>{if(this.active())this.update();else this.destroy();});
    this.update();
-   try{await dependencies();this.renderer=await new WorldRenderer(this.host.querySelector('.world-canvas'),(id,npc)=>this.selectPoint(id,npc),point=>this.move({point,sceneId:this.scene,input:point.input})).init();this.renderer.setMotion(this.motion);this.renderer.onError=message=>this.renderFailure(message);this.renderer.onReady=()=>{const retry=this.host.querySelector('[data-map-action=retry-avatar]'),recover=retry&&!retry.hidden;if(retry){retry.hidden=true;retry.disabled=false;}if(recover)this.status('角色已重新载入，可以继续行走。');};this.renderer.onStop=()=>this.action('stop',{});this.update();this.status(this.scene==='world'?'点击地面自由行走；按住 WASD / 方向键移动，松开停步。':'点击街巷或小径行走；点击人物会自动靠近，WASD亦可步行。');}catch(e){this.status(e.message+'；可继续使用地点目录。');this.host.querySelector('.world-directory').open=true;}
+   await dependencies();if(!this.active())return;
+   const renderer=new WorldRenderer(this.host.querySelector('.world-canvas'),(id,npc)=>this.selectPoint(id,npc),point=>this.move({point,sceneId:this.scene,input:point.input}));
+   try{await renderer.init();}catch(error){renderer.destroy?.();throw error;}
+   // Initialization may finish after closing; its detached canvas must never become active again.
+   if(!this.active()){renderer.destroy?.();return;}
+   this.renderer=renderer;this.renderer.setMotion(this.motion);this.renderer.onError=message=>this.renderFailure(message);this.renderer.onReady=()=>{if(!this.active())return;const retry=this.host.querySelector('[data-map-action=retry-avatar]'),recover=retry&&!retry.hidden;if(retry){retry.hidden=true;retry.disabled=false;}if(recover)this.status('角色已重新载入，可以继续行走。');};this.renderer.onStop=()=>this.action('stop',{});this.update();this.status(this.scene==='world'?'点击地面自由行走；按住 WASD / 方向键移动，松开停步。':'点击街巷或小径行走；点击人物会自动靠近，WASD亦可步行。');
   }
-  status(text,tone='info'){this.host.querySelector('.world-status').textContent=text;this.host.querySelector('.world-feedback').setAttribute('data-tone',tone);}
-  renderFailure(message){if(this.destroyed||!this.host.isConnected)return;this.status(message);const retry=this.host.querySelector('[data-map-action=retry-avatar]');if(retry){retry.hidden=false;retry.disabled=false;}}
+  status(text,tone='info'){if(!this.active())return;this.host.querySelector('.world-status').textContent=text;this.host.querySelector('.world-feedback').setAttribute('data-tone',tone);}
+  renderFailure(message){if(!this.active())return;this.status(message);const retry=this.host.querySelector('[data-map-action=retry-avatar]');if(retry){retry.hidden=false;retry.disabled=false;}}
   ctx(){return WorldMapBridge.getContext();}
-  selectPoint(id,npc){const pose=WorldNavigation.position(this.data,this.ctx().state);if(this.scene!=='world'&&pose.sceneId!==this.scene){this.selected=id;this.update();this.status('正在预览地区画景；角色位置和资源未改变。抵达地区入口后才能在此行走。');return;}return this.move({nodeId:id,npcId:npc});}
+  selectPoint(id,npc){if(!this.active())return;const pose=WorldNavigation.position(this.data,this.ctx().state);if(this.scene!=='world'&&pose.sceneId!==this.scene){this.selected=id;this.update();this.status('正在预览地区画景；角色位置和资源未改变。抵达地区入口后才能在此行走。');return;}return this.move({nodeId:id,npcId:npc});}
   positions(){return this.data.nodes.filter(n=>this.scene==='world'?n.scene==='world':n.scene===this.scene||n.id===this.scene).map(n=>n.id===this.scene&&n.localPosition?{...n,name:n.localName||n.name,x:n.localPosition[0],y:n.localPosition[1]}:n);}
   directory(){const c=this.ctx();const list=this.positions().filter(n=>c.state.discovered.includes(n.id)&&(this.filter==='all'||(this.filter==='surface'?['surface','hidden-surface','surface-and-underground'].includes(n.layer):this.filter==='underground'?['underground','surface-and-underground'].includes(n.layer):['independent-space','special-space','void-space'].includes(n.layer)))&&n.name.includes(this.query));this.host.querySelector('.world-place-list').innerHTML=list.map(n=>button('select',esc(n.name)+(c.state.visited.includes(n.id)?' <small>已到访</small>':''),'data-id="'+n.id+'"')).join('')||'<p class="world-muted">没有已知地点。线索需要在旅途中获得。</p>';if(this.query)this.host.querySelector('.world-directory').open=true;}
   update(){
+   if(!this.active())return;
    if(this.running&&!WorldMapBridge.isMoving())this.renderer?.stopWalking();
    const c=this.ctx(),s=c.state,d=this.data;const root=WorldCore.rootOf(d,s.locationId);this.mode=s.movementMode||'walk';
    if(this.lastLocation!==s.locationId){this.scene=s.scene;this.selected=s.locationId;this.lastLocation=s.locationId;}
@@ -39,7 +50,7 @@ var WorldMapUI=(function(){
    const nearby=WorldCore.nearbyNpcs(d,c),pins=nearby.map(n=>{const pos=nodes.find(x=>x.id===n.locationId);return pos?{...n,x:pos.x,y:pos.y}:null;}).filter(Boolean);
    const pose=WorldNavigation.position(d,s),displayPose=this.scene==='world'?WorldNavigation.worldPosition(d,s):this.scene===pose.sceneId?pose:null;
    this.host.querySelector('.world-map-legend').innerHTML=this.scene==='world'?'全部地名已标注 · 点击地面 / WASD 自由移动<span>松开按键停步 · 拖动平移 · 滚轮缩放</span>':pose.sceneId===this.scene?'点击地面行走 · 点击人物靠近交谈<span>拖动平移 · 滚轮缩放</span>':'地区预览 · 点选分支查看独立画景<span>查看不移动角色，也不消耗资源</span>';
-   if(!this.running&&this.renderer){const request=++this.renderRequest;const retry=this.host.querySelector('[data-map-action=retry-avatar]');if(retry)retry.disabled=true;this.renderPromise=this.renderer.render({scene,nodes,npcs:pins,routes:[],routeIds:[],showRoutes:false,fog:this.fog,selected:this.selected,playerId:this.scene==='world'?root:s.locationId,pose:displayPose,avatar:WorldNavigation.avatar(c.player.gender,s.avatarId),form:this.mode}).then(committed=>{if(committed&&request===this.renderRequest&&retry){retry.hidden=true;retry.disabled=false;}}).catch(e=>{if(request===this.renderRequest)this.renderFailure(e.message);});}
+   if(!this.running&&this.renderer){const request=++this.renderRequest;const retry=this.host.querySelector('[data-map-action=retry-avatar]');if(retry)retry.disabled=true;this.renderPromise=this.renderer.render({scene,nodes,npcs:pins,routes:[],routeIds:[],showRoutes:false,fog:this.fog,selected:this.selected,playerId:this.scene==='world'?root:s.locationId,pose:displayPose,avatar:WorldNavigation.avatar(c.player.gender,s.avatarId),form:this.mode}).then(committed=>{if(this.active()&&committed&&request===this.renderRequest&&retry){retry.hidden=true;retry.disabled=false;}}).catch(e=>{if(request===this.renderRequest)this.renderFailure(e.message);});}
   }
   controls(c){
    const s=c.state,busy=WorldMapBridge.isBusy()||this.preparing;
@@ -81,25 +92,27 @@ var WorldMapUI=(function(){
    this.artDispose?.();this.host.querySelector('.world-detail').innerHTML=html;this.artDispose=typeof PlaceScenes!=='undefined'&&PlaceScenes.bindImages?PlaceScenes.bindImages(this.host.querySelector('.world-detail')):null;
   }
   async move(request){
+   if(!this.active())return;
    if(this.running||this.preparing){if(request.nodeId&&request.nodeId===this.activeRequest?.nodeId)return;this.queued=request;if(this.localMotion)this.renderer?.stopWalking('retarget');this.status(this.localMotion?'正在调整行进方向…':'已更新下一处目的地，抵达当前路段后继续。');return;}
    if(WorldMapBridge.isBusy()){this.status('请等推演完成后再行走。');return;}
    this.activeRequest=request;this.preparing=true;this.cancelRequested=false;let lease;try{
-    await this.renderPromise;if(request.sceneId&&request.sceneId!==this.scene)throw Error('地图层级已变化，请重新点选目的地');let c=this.ctx();const d=this.data,pose=WorldNavigation.position(d,c.state);let node=request.nodeId?WorldCore.node(d,request.nodeId):null;
+    await this.renderPromise;if(!this.active())return;if(request.sceneId&&request.sceneId!==this.scene)throw Error('地图层级已变化，请重新点选目的地');let c=this.ctx();const d=this.data,pose=WorldNavigation.position(d,c.state);let node=request.nodeId?WorldCore.node(d,request.nodeId):null;
     if(node){const locked=WorldCore.gate(d,c.state,node.id,c.player);if(locked)throw Error(locked);this.selected=node.id;this.selectedNpc=request.npcId;}
     const root=WorldCore.rootOf(d,c.state.locationId),targetRoot=node?WorldCore.rootOf(d,node.id):null;
     const free=this.scene==='world'&&(!node||WorldNavigation.publicLandmark(node)),local=!free&&(!node||pose.sceneId!=='world'&&targetRoot===root);this.localMotion=local||free;let trip,points,action;
     if(free){trip=WorldCore.roamPlan(d,c,request.point||node,this.mode,true);if(!trip.ok){if(trip.reason==='已经到达这里'){this.update();return;}throw Error(trip.reason);}points=trip.points;action={type:'roam',sceneId:'world',x:trip.target.x,y:trip.target.y,mode:this.mode};}
     else if(local){if(this.scene!==pose.sceneId)throw Error('请先切回角色当前所在的地区');const p=request.point||(node.id===root?{x:node.localPosition[0],y:node.localPosition[1]}:{x:node.x,y:node.y});trip=WorldCore.walkPlan(d,c,pose.sceneId,p,this.mode);if(!trip.ok){if(trip.reason==='已经到达这里'){this.update();return;}throw Error(trip.reason);}points=trip.points;action={type:'walk',sceneId:pose.sceneId,x:trip.target.x,y:trip.target.y,mode:this.mode};}
-    else{trip=WorldCore.plan(d,c,node.id,this.mode);if(!trip.ok)throw Error(trip.reason);this.scene='world';this.update();await this.renderPromise;points=trip.ids.map(id=>WorldCore.node(d,WorldCore.rootOf(d,id))).map(n=>({x:n.x,y:n.y})).filter((p,i,a)=>!i||WorldNavigation.distance(p,a[i-1])>.01);action={type:'travel',targetId:node.id,mode:this.mode};}
+    else{trip=WorldCore.plan(d,c,node.id,this.mode);if(!trip.ok)throw Error(trip.reason);this.scene='world';this.update();await this.renderPromise;if(!this.active())return;points=trip.ids.map(id=>WorldCore.node(d,WorldCore.rootOf(d,id))).map(n=>({x:n.x,y:n.y})).filter((p,i,a)=>!i||WorldNavigation.distance(p,a[i-1])>.01);action={type:'travel',targetId:node.id,mode:this.mode};}
     if(!this.renderer)throw Error('地图画面尚未载入，请稍后再试');if(this.renderer.actorReady===false)throw Error('角色贴图尚未载入，请稍后重试或刷新地图');
-    this.update();await this.renderPromise;if(this.renderer.actorReady===false)throw Error('角色贴图未能载入，请刷新地图后重试');if(this.cancelRequested)throw Error('已取消行走');this.running=true;this.preparing=false;lease=WorldMapBridge.beginMovement();if(lease===null)throw Error('另一个行动正在进行，请稍候');
+    this.update();await this.renderPromise;if(!this.active())return;if(this.renderer.actorReady===false)throw Error('角色贴图未能载入，请刷新地图后重试');if(this.cancelRequested)throw Error('已取消行走');this.running=true;this.preparing=false;lease=WorldMapBridge.beginMovement();if(lease===null)throw Error('另一个行动正在进行，请稍候');
     this.running=true;this.activeMode=this.mode;this.detail(this.ctx());this.contextCard(this.ctx());const bar=this.host.querySelector('.world-walkbar'),label=bar.querySelector('.world-walk-label'),progress=bar.querySelector('progress');bar.hidden=false;label.textContent=WorldNavigation.forms[this.mode].label+' · '+(node?.name||(free?'所选地面':'所选道路'));this.status(trip.limited?trip.limitReason+'，先走当前资源支持的路程；途中可按 Esc 停步。':'角色正在行走，途中可按 Esc 停步。',trip.limited?'warning':'info');
     const result=await this.renderer.animatePath(points,{mode:this.activeMode,duration:local||free?undefined:Math.max(this.activeMode==='flight'?650:this.activeMode==='convoy'?900:1100,Math.min(10000,points.slice(1).reduce((n,p,i)=>n+WorldNavigation.distance(points[i],p),0)/WorldNavigation.forms[this.activeMode].speed*1000)),onProgress:p=>{progress.value=Math.round(p*100);}});
+    if(!this.active()){if(lease!==undefined)WorldMapBridge.finishMovement(lease,null);lease=undefined;return;}
     if(result.reason==='hidden')this.queued=null;
     if(!result.completed){if((local||free)&&result.position&&WorldNavigation.distance(points[0],result.position)>.15)action={type:free?'roam':'walk',sceneId:free?'world':pose.sceneId,x:result.position.x,y:result.position.y,mode:this.activeMode};else action=null;}
     const next=WorldMapBridge.finishMovement(lease,action);lease=undefined;if(next)this.status(result.completed?(trip.limited?next.message+' '+trip.limitReason+'，补充后可继续赶路。':next.message):'已在途中停步，位置与步行消耗已保存。',result.completed&&trip.limited?'warning':'info');else this.status('已停步，本次行旅未结算。');
    }catch(e){this.status(e.message,'warning');if(lease!==undefined)WorldMapBridge.finishMovement(lease,null);}
-   finally{this.running=false;this.preparing=false;this.localMotion=false;const bar=this.host.querySelector('.world-walkbar');if(bar)bar.hidden=true;this.update();if(this.queued){const queued=this.queued;this.queued=null;this.move(queued);}}
+   finally{this.running=false;this.preparing=false;this.localMotion=false;if(this.active()){const bar=this.host.querySelector('.world-walkbar');if(bar)bar.hidden=true;this.update();if(this.queued){const queued=this.queued;this.queued=null;this.move(queued);}}}
   }
   discovery(kind){
    const c=this.ctx(),board=this.host.querySelector('.world-discovery-board');if(this.running||this.preparing){this.status('先停步再查看沿途线索');return;}
@@ -115,6 +128,7 @@ var WorldMapUI=(function(){
    board.innerHTML+=button('close-discovery','收起');board.scrollIntoView?.({block:'nearest',behavior:'smooth'});
   }
   action(type,attrs){
+   if(!this.active())return;
    if(type==='buy'||type==='sell')return;
    if(type==='leave-region'){if(this.running||this.preparing||WorldMapBridge.isBusy()){this.status('请先停步或等待当前行动完成');return;}const pose=WorldNavigation.position(this.data,this.ctx().state),result=pose.sceneId===attrs.id?WorldMapBridge.execute({type:'leave-region',targetId:attrs.id}):{message:'已返回斗气大陆地图。'};if(result){this.scene='world';this.selected=attrs.id;this.query='';this.filter='all';this.host.querySelector('select[aria-label="地点层级"]').value='all';this.host.querySelector('input[type=search]').value='';this.update();this.status(result.message);}return;}
    if(type==='sheet-left'||type==='sheet-right'){const stage=this.host.querySelector('.world-stage');stage?.scrollBy?.({left:(type==='sheet-left'?-1:1)*Math.max(240,this.host.clientWidth*.8),behavior:this.motion?'smooth':'auto'});return;}
@@ -140,8 +154,18 @@ var WorldMapUI=(function(){
    if(a?.type==='travel'){if(a.mode&&a.mode!==this.mode&&!WorldMapBridge.execute({type:'movement-mode',mode:a.mode}))return;this.move({nodeId:a.targetId});return;}
    if(a){if(['explore','rest'].includes(a.type))return;const result=WorldMapBridge.execute(a);if(result)this.status(result.message);}
   }
-  destroy(){this.destroyed=true;this.renderRequest=(this.renderRequest||0)+1;this.artDispose?.();this.queued=null;this.renderer?.stopWalking();WorldMapBridge.cancelMovement();this.unsubscribe?.();this.renderer?.destroy();instances.delete(this.host);}
+  destroy(){if(this.destroyed)return;this.destroyed=true;this.renderRequest=(this.renderRequest||0)+1;this.events?.abort();this.cleanups.splice(0).forEach(clean=>clean());this.artDispose?.();this.queued=null;this.cancelRequested=true;this.unsubscribe?.();this.renderer?.stopWalking?.();this.renderer?.destroy?.();if(instances.get(this.host)===this){instances.delete(this.host);WorldMapBridge.cancelMovement();}}
  }
- async function mount(host){if(!host)return;if(typeof loadGameScenes==='function')await loadGameScenes();const existing=instances.get(host);if(existing){existing.update();existing.renderer?.resize();return existing;}const view=new MapView(host);instances.set(host,view);await view.init();return view;}
- return {mount,async focus(host,id){const view=await mount(host);if(!view)throw Error('地图容器不存在');const ctx=view.ctx(),node=view.data.nodes.find(n=>n.id===id);if(!node||!ctx.state.discovered.includes(id))throw Error('地点尚未发现');view.scene=node.scene||'world';view.selected=id;view.query='';view.filter='all';view.update();view.renderer?.reset();view.host.querySelector('.world-directory').open=true;view.status('已查看线索地点，尚未开始旅行。');return true;}};
+ function clear(host){if(host.replaceChildren)host.replaceChildren();else host.innerHTML='';host.classList.remove?.('world-map-root');}
+ function suspend(host=document.getElementById('game-view-worldmap')){if(!host)return;instances.get(host)?.destroy();clear(host);}
+ async function mount(host){
+  if(!host||host.isConnected===false||!enabled())return null;
+  const existing=instances.get(host);
+  if(existing){await existing.ready;if(!existing.active())return null;existing.update();existing.renderer?.resize();return existing;}
+  const view=new MapView(host);instances.set(host,view);
+  view.ready=view.init();
+  try{await view.ready;if(!view.active()){view.destroy();return null;}return view;}
+  catch(error){const current=instances.get(host)===view;view.destroy();if(current)clear(host);throw error;}
+ }
+ return {mount,suspend,async focus(host,id){const view=await mount(host);if(!view)throw Error('地图容器不存在或玩法已关闭');const ctx=view.ctx(),node=view.data.nodes.find(n=>n.id===id);if(!node||!ctx.state.discovered.includes(id))throw Error('地点尚未发现');view.scene=node.scene||'world';view.selected=id;view.query='';view.filter='all';view.update();view.renderer?.reset();view.host.querySelector('.world-directory').open=true;view.status('已查看线索地点，尚未开始旅行。');return true;}};
 })();

@@ -671,8 +671,8 @@ test('old bundled flame lore migrates once while edited and imported lore remain
 });
 
 test('flame catalogue has unique ranks and names matching user modifications',()=>{
-  const table=html.match(/const HEAVENLY_FLAMES = (\[[\s\S]*?\n\]);/)[1];
-  const fires=vm.runInNewContext(table,{DoupoUserFlames:require('../assets/js/user-flames.js')});
+  const table=html.match(/const HEAVENLY_FLAMES = ([^;]+);/)[1];
+  const fires=vm.runInNewContext(table,{DoupoContent:require('../assets/js/doupo-content.js')});
   assert.equal(fires.length,23);assert.equal(new Set(fires.map(f=>f.name)).size,23);
   assert.equal(new Set(fires.map(f=>f.id)).size,23);
   for(let i=0;i<23;i++)assert.equal(fires[i].rank,i+1);

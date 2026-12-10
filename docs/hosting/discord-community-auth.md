@@ -15,7 +15,7 @@
 
 `tools/discord-gate.cjs` 在可信服务端处理 code、随机 state、浏览器绑定、HttpOnly 会话 Cookie；`tools/discord-access.cjs` 查询 Discord 官方 `GET /users/@me/guilds/{guild.id}/member`。确认当前用户身份后才建立会话，不信任前端 `discordConnected` 或本地存储标记。
 
-未授权时游戏入口、脚本、图片及 Gemini 同源通道均不放行；登录后只允许站点页面及 assets/maps 资源，不公开 tools、tests、文档、根目录备份或隐藏文件。登录失败和取消会跳转到不含授权 code 的固定路径。登录页不引入第三方图片、脚本或字体。
+未授权时游戏入口、脚本、图片及 Gemini 同源通道均不放行；Node 登录后只允许 index.html、map.html 和 assets 资源，不公开 tools、tests、文档、根目录备份或隐藏文件。登录失败和取消会跳转到不含授权 code 的固定路径。登录页不引入第三方图片、脚本或字体。2026-12-05 的会话恢复、限流、资源缓存和发布验收流程见[后端维护与验收](backend-operations.md)。
 
 登录文档采用 `Referrer-Policy: same-origin`，避免 Chromium 原生表单因 `no-referrer` 将 POST Origin 变成 `null`。仍严格拒绝缺失、null 或异站 Origin；CSP 的 form-action 仅允许本站及 Discord 官方域名，以支持官方授权重定向。回调等重定向响应仍用 `no-referrer`。
 
@@ -23,7 +23,7 @@
 
 本机联调曾确认沙箱内 Node 请求 Discord 返回 EACCES；随后在允许联网的运行环境启动授权服务器并完成真实回调。诊断可包含固定的请求阶段（token/identity）及白名单网络错误码，不输出任意异常原文。临时网络失败时重新发起登录，旧授权码不能回放。
 
-会话及访问令牌仅在服务器内存保存，最长一小时，服务重启需重新登录。每五分钟重新核验成员资格，多资源并发请求共享同一次核验。Discord 失败、资格丢失或令牌过期时阻止后续受保护请求；已下载到浏览器的源码无法收回。`POST /auth/discord/logout` 要求同源 Origin；`GET /auth/discord/status` 仅返回登录状态和社区名称。
+Node 默认将会话及访问令牌保存在服务器内存，最长一小时，服务重启需重新登录；也可配置共享 Redis。每五分钟重新核验成员资格，多资源并发请求共享同一次核验。Discord 临时故障时保留有效会话并返回 503，冷却后复查成功才恢复访问；资格丢失或令牌过期则撤销会话。已下载到浏览器的源码无法收回。`POST /auth/discord/logout` 要求同源 Origin；`GET /auth/discord/status` 返回登录状态和社区名称，失败时另含固定原因及必要的重试时间。
 
 ## 第一次配置（应用创建后进行）
 
@@ -50,7 +50,7 @@
 
 从 Git 导入仓库。项目根目录是包含 `vercel.json` 的仓库根目录，Framework Preset 选 `Other`。构建命令 `npm run build:vercel` 检查静态引用，生成 `dist/vercel`，只包含 `index.html`、`map.html` 和发布白名单里的 `assets`。推送前在工作区运行 `node tools/release.cjs --require-tracked`，把审计列出的运行时文件随改动一起提交，确保 Git 部署拿到同一套文件。使用 `npm ci` 安装锁定的依赖后，运行 `node --test tests/vercel-gate.test.cjs` 可检查路由适配和模拟的跨实例会话。
 
-在 Vercel 设置前表中的 `DISCORD_CLIENT_ID`、`DISCORD_CLIENT_SECRET`、`DISCORD_PUBLIC_ORIGIN`，以及可选的 `DISCORD_GUILD_ID`。再连接 Upstash Redis，设置 `UPSTASH_REDIS_REST_URL` 和 `UPSTASH_REDIS_REST_TOKEN`。Redis 使用单区域、无只读副本的数据库，以便各实例立即看到 OAuth 状态消费和退出。将正式站的 HTTPS origin 填入 `DISCORD_PUBLIC_ORIGIN`，并在 Discord 应用中登记准确的 `https://正式域名/auth/discord/callback`。
+在 Vercel 设置前表中的 `DISCORD_CLIENT_ID`、`DISCORD_CLIENT_SECRET`、`DISCORD_PUBLIC_ORIGIN`，以及可选的 `DISCORD_GUILD_ID`。再连接 Upstash Redis，设置 `UPSTASH_REDIS_REST_URL` 和 `UPSTASH_REDIS_REST_TOKEN`。会话读取通过 EVAL 在主节点执行，OAuth 状态消费使用原子脚本；不能仅以区域配置推断一致性，发布前运行专用 Redis 跨实例验收。将正式站的 HTTPS origin 填入 `DISCORD_PUBLIC_ORIGIN`，并在 Discord 应用中登记准确的 `https://正式域名/auth/discord/callback`。
 
 给用于联调的 Preview 分支绑定固定 HTTPS 域名，在该分支的 Preview 环境设相应的 `DISCORD_PUBLIC_ORIGIN`，并在 Discord 应用另登记这个回调。中间件只接受环境中配置的 origin。其他自动生成的预览域名会拒绝访问。正式站和 Preview 会话按域名隔离。
 
@@ -64,15 +64,15 @@ Routing Middleware 在缓存查找前处理匹配的每个请求，并共用本�
 
 平台文档见 [Vercel Routing Middleware](https://vercel.com/docs/routing-middleware) 和 [Upstash Redis 的 Vercel 集成](https://upstash.com/docs/redis/howto/vercelintegration)。
 
-正式站点使用 HTTPS，反向代理到本机 Node 端口，并保留与 `DISCORD_PUBLIC_ORIGIN` 一致的 Host。授权服务器只监听 127.0.0.1；不信任请求提供的 X-Forwarded-Host/Proto，也不把它们用于 OAuth 重定向。多实例部署需要额外的共享会话实现，目前适用于单实例。
+正式站点使用 HTTPS，反向代理到本机 Node 端口，并保留与 `DISCORD_PUBLIC_ORIGIN` 一致的 Host。授权服务器只监听 127.0.0.1；不信任请求提供的 X-Forwarded-Host/Proto，也不把它们用于 OAuth 重定向。代理必须覆盖 X-Forwarded-For，并通过 TRUSTED_PROXY_IPS 登记其精确地址。多实例 Node 部署必须配置共享 Redis，内存模式用于单实例。公开 Node 默认服务 dist/vercel 发布目录，先运行 npm run build:vercel。
 
 公网授权站点禁用原来的 `localhost:8080` Gemini 通道，避免将发布服务器的本机模型服务暴露给用户；玩家仍可使用自己配置的 API。回调或登录不发送游戏存档、预设、API Key；Secret 和 Discord 用户访问令牌不会返回给前端。
 
 ## 验证
 
-`node --test tests/discord-access.test.cjs tests/discord-gate.test.cjs tests/gemini-relay.test.cjs`
+`npm run test:backend`
 
-上述 21 项自动化测试使用模拟身份、令牌与 Discord 响应，覆盖回调伪造、重复使用、跨浏览器绑定、取消、权限不足、非成员拒绝、会话过期、退出、资格复查、静态文件与代理拦截，以及错误分类与凭据脱敏。另已完成一次真实浏览器授权、身份及社区成员查询；未上传游戏存档或改动 Webhook 备份目的地。
+自动化测试使用模拟身份、令牌与 Discord 响应，覆盖回调伪造、重复使用、跨浏览器绑定、取消、权限不足、非成员拒绝、会话过期、退出、资格复查、故障恢复、损坏记录、静态文件与代理拦截，以及错误分类与凭据脱敏。2026-10-31 的真实浏览器授权记录属于此前版本，不代表本次修改已通过真实云端验收。本次验证范围见后端维护与验收文档及 2026-12-05 验证报告。
 
 来源：
 - https://github.com/discord/discord-api-docs/blob/main/developers/topics/oauth2.mdx

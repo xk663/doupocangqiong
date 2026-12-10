@@ -1,5 +1,19 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),{webcrypto}=require('node:crypto');
 const saves=require('../assets/js/save-manager.js'),core=require('../assets/js/tavern-core.js');
+test('backup depth scanning ignores escaped quotes, backslashes and brackets inside strings', () => {
+ const brackets = '[{'.repeat(150) + '}]'.repeat(150);
+ for (const prefix of ['"', '\\', '\\'.repeat(3)+'"', '\\'.repeat(4)+'"']) {
+   const value = {player:{name:'测试旅人'},content:prefix + brackets,after:{note:'正常字段'}};
+   assert.deepEqual(saves.parseBackup(JSON.stringify(value)),value);
+ }
+});
+test('backup depth scanning still rejects real nesting after an escaped quote', () => {
+ const nested = depth => '['.repeat(depth) + '0' + ']'.repeat(depth);
+ assert.doesNotThrow(() => saves.parseBackup(nested(128)));
+ assert.throws(() => saves.parseBackup(nested(129)), /嵌套超过 128 层/);
+ const raw = JSON.stringify({note:'"'}).slice(0,-1) + ',"nested":' + nested(128) + '}';
+ assert.throws(() => saves.parseBackup(raw), /嵌套超过 128 层/);
+});
 test('backup size is checked in UTF-8 bytes before export, parsing, or reading an oversized file', async () => {
  const tooLarge = '界'.repeat(Math.ceil(32 * 1024 * 1024 / 3));
  const save = {version:2,player:{name:'合成角色'},note:tooLarge};

@@ -87,3 +87,9 @@ Untitled*.ipynb
 !docs/verification/world-map-verification.json
 !docs/verification/creation-verification.json
 !docs/art/flame-art-prompts.json
+
+# Legacy local backup of the entry page, never published.
+index.html.bak
+
+# Local generation and audit artifacts, never published.
+output/
