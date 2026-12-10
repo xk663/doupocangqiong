@@ -1,3 +1,4 @@
+const {appSource}=require('./helpers/app-source.cjs');
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 function setup(features){
  const ids=['tavern','worldmap','studio','personnel','summary','flames','quests'],views={},buttons={},rendered=[];
@@ -6,7 +7,7 @@ function setup(features){
  const sandbox={document:{getElementById:id=>views[id.replace('game-view-','')],querySelector:selector=>buttons[selector.match(/data-view="([^"]+)"/)?.[1]],querySelectorAll:selector=>selector==='.game-subview'?Object.values(views):Object.values(buttons)},summaryActiveTab:'overview',renderEconomyBar(){},renderTimeDisplay(){}};
  for(const [fn,id] of [['buildTavern','tavern'],['buildWorldMap','worldmap'],['buildStudio','studio'],['buildPersonnel','personnel'],['renderSummaryTab','summary'],['buildFlamesView','flames'],['buildQuestsView','quests']])sandbox[fn]=()=>rendered.push(id);
  const notices=[];sandbox.showToast=message=>notices.push(message);if(features)sandbox.FeatureRuntime=features;
- const source=fs.readFileSync('index.html','utf8'),start=source.indexOf('var gameViewRevision ='),end=source.indexOf('\n// ==============================',start);assert.ok(start>0&&end>start);vm.createContext(sandbox);vm.runInContext(source.slice(start,end),sandbox);
+ const source=appSource(),start=source.indexOf('var gameViewRevision ='),end=source.indexOf('\n// ==============================',start);assert.ok(start>0&&end>start);vm.createContext(sandbox);vm.runInContext(source.slice(start,end),sandbox);
  return {views,buttons,rendered,notices,switchView:sandbox.switchGameView};
 }
 test('view switching keeps exactly one visible view and selects its own navigation button',()=>{const s=setup();for(const id of ['worldmap','personnel','studio','summary','flames','quests','tavern']){s.switchView(id,s.buttons.worldmap);assert.deepEqual(Object.keys(s.views).filter(k=>s.views[k].classes.has('active')),[id]);assert.deepEqual(Object.keys(s.buttons).filter(k=>s.buttons[k].attrs['aria-current']==='page'),[id]);assert.deepEqual(Object.keys(s.buttons).filter(k=>s.buttons[k].classes.has('active')),[id]);assert.equal(s.rendered.at(-1),id);}});

@@ -1,3 +1,4 @@
+const {appSource}=require('./helpers/app-source.cjs');
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),core=require('../assets/js/tavern-core.js'),catalog=require('../assets/js/lore-catalog.js');
 const entries=catalog.entries();
 function oldSea(extra={}){return {id:'old-sea',keys:['海心焰'],content:'海心焰，异火榜第十五。深蓝如海之心，诞生于深海最深处。拥有水属性的延展性和渗透力。原为韩枫所持，韩枫陨落后被萧炎吞噬融合。',enabled:true,...extra};}
@@ -14,7 +15,7 @@ test('normal local questions stay compact rather than recursively pulling in the
 test('ordinary action words trigger their prerequisite rules without enumerating every item',()=>{for(const [word,label]of [['炼药','炼药入门条件'],['功法','功法与斗技品级'],['灵魂','灵魂境界'],['异火','异火掌控与传承']]){const m=core.matchLorebooks('我想了解'+word,[{id:'b',entries}]);assert.ok(m.some(x=>x.entry.comment===label));assert.ok(m.length<12);}});
 test('all catalogue browser modules parse',()=>{for(const file of ['lore-catalog-data','lore-legacy-signatures','lore-catalog','lore-catalog-ui'])new vm.Script(fs.readFileSync('assets/js/'+file+'.js','utf8'));});
 test('actual startup migration saves archive and catalogue atomically, and rolls back quota failures',async()=>{
- const h=fs.readFileSync('index.html','utf8'),source=h.match(/async function upgradeLoreCatalogBooks\([^]*?\n\}/)[0];
+ const h=appSource(),source=h.match(/async function upgradeLoreCatalogBooks\([^]*?\n\}/)[0];
  for(const fail of [false,true]){
   const original={id:'b',name:'斗破苍穹世界观',entries:[oldSea()]},records=new Map([['b',core.clone(original)]]),state={LoreCatalog:catalog,console:{warn(){}},db:{lorebooks:{async get(id){return records.get(id);},async put(b){if(fail&&b.catalogVersion===3)throw Error('quota');records.set(b.id,core.clone(b));}},async transaction(mode,tables,fn){const before=new Map(records);try{await fn();}catch(e){records.clear();for(const [k,v]of before)records.set(k,v);throw e;}}}};
   vm.createContext(state);vm.runInContext(source,state);const out=await state.upgradeLoreCatalogBooks([original]);

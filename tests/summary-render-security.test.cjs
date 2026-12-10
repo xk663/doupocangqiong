@@ -1,9 +1,10 @@
+const {appSource}=require('./helpers/app-source.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const core = require('../assets/js/tavern-core.js');
-const source = fs.readFileSync('index.html', 'utf8');
+const source = appSource();
 const marker = `O'Brian"><img src=x onerror=alert(1)>`;
 
 function setup(player, functions, extra = {}) {

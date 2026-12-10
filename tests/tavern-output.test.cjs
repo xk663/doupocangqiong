@@ -1,4 +1,5 @@
 'use strict';
+const {appSource}=require('./helpers/app-source.cjs');
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const core=require('../assets/js/tavern-core.js');
 const body='<p>'+('晨风拂过长街，你沿着石阶走向药铺，仔细辨认竹筐里的草药。'.repeat(60))+'</p>\n<blockquote class="mortal-prose-dialogue-block"><p>“先看看叶脉，再闻药香。”</p></blockquote>\n<p>你记下了掌柜的提醒。</p>';
@@ -39,7 +40,7 @@ test('paragraph conversion is text-only, preserves ordinary comparison signs and
  assert.equal(core.proseText('<img src=x onerror="alert(1)"><p>普通文字</p>'),'普通文字');
 });
 test('the real message renderer displays the recovered prose and leaves saved content unchanged',()=>{
- const html=fs.readFileSync('index.html','utf8'),state={TavernCore:core,tavernState:{tavernSettings:{}},applyRegexScripts:text=>text,parseBranchOptions:()=>[],
+ const html=appSource(),state={TavernCore:core,tavernState:{tavernSettings:{}},applyRegexScripts:text=>text,parseBranchOptions:()=>[],
   document:{createDocumentFragment:()=>({children:[],appendChild(node){this.children.push(node);}}),createElement:tag=>({tagName:tag,textContent:'',className:'',appendChild(){}})}};
  vm.createContext(state);
  for(const name of ['getOutputTags','parseGameModeOutput','buildAssistantMessageDOM'])vm.runInContext(html.match(new RegExp('function '+name+'\\([^]*?\\n\\}'))[0],state);

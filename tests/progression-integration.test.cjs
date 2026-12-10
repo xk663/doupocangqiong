@@ -1,3 +1,4 @@
+const {appSource}=require('./helpers/app-source.cjs');
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
@@ -8,7 +9,7 @@ const TavernCore=require('../assets/js/tavern-core.js');
 const CultivationCore=require('../assets/js/cultivation-core.js');
 const WutanJourneyCore=require('../assets/js/wutan-journey-core.js');
 const SummaryCore=require('../assets/js/summary-core.js');
-const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
+const html=appSource();
 const copy=value=>TavernCore.clone(value);
 
 function source(name){

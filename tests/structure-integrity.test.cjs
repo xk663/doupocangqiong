@@ -1,6 +1,7 @@
+const {appSource}=require('./helpers/app-source.cjs');
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),{webcrypto}=require('node:crypto');
 const T=require('../assets/js/tavern-core.js'),B=require('../assets/js/battle-core.js'),R=require('../assets/js/battle-rules.js'),M=require('../assets/js/memory-core.js');
-const html=fs.readFileSync('index.html','utf8'),copy=x=>JSON.parse(JSON.stringify(x));
+const html=appSource(),copy=x=>JSON.parse(JSON.stringify(x));
 function loadFunction(s,name){vm.runInContext(html.match(new RegExp('(?:async )?function '+name+'\\([^]*?\\n\\}'))[0],s);}
 test('browser and Node execute identical battle rules, including stars and equipment',()=>{
  const browser=vm.createContext({});for(const f of ['battle-rules','battle-engine','battle-core'])vm.runInContext(fs.readFileSync('assets/js/'+f+'.js','utf8'),browser);

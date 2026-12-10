@@ -1,10 +1,11 @@
+const {appSource}=require('./helpers/app-source.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
 const core=require('../assets/js/tavern-core.js');
-const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
+const html=appSource();
 
 function setup(){
   let height=1000,top=120,nextHeight=1400,callback;

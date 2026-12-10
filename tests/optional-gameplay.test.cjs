@@ -1,3 +1,4 @@
+const {appSource}=require('./helpers/app-source.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -119,7 +120,7 @@ test('case actions respect independent UI transactions and read-only tabs withou
 
 function inventoryFixture(action) {
   const h=fixture(['world','residence','atlas','progression']),c=h.c;
-  const html=fs.readFileSync(require.resolve('../index.html'),'utf8');
+  const html=appSource();
   const source=html.match(/function commitInventoryUse\([^]*?\n\}/);assert.ok(source);
   vm.runInContext(source[0],c);c.getTimeString=()=> '测试时刻';
   c.GameState.player.inventory=[{id:'item',qty:2,usable:true,action}];

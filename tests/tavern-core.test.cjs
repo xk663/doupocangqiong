@@ -1,3 +1,4 @@
+const {appSource,inlineScripts,CORE}=require('./helpers/app-source.cjs');
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -5,7 +6,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const {webcrypto} = require('node:crypto');
 const core = require('../assets/js/tavern-core.js');
-const html = fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
+const html = appSource();
 function source(name) {
   const match = html.match(new RegExp('(?:async )?function ' + name + '\\([^]*?\\n\\}'));
   assert.ok(match, name + ' exists'); return match[0];
@@ -36,7 +37,8 @@ function context(names, overrides = {}) {
 }
 
 test('all HTML entry scripts remain syntactically valid',()=>{
-  for(const file of ['index.html','game.html','sillytavern.html'])for(const match of fs.readFileSync(path.join(__dirname,'..',file),'utf8').matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi))new vm.Script(match[1]);
+  for(const file of ['index.html','game.html','sillytavern.html'])for(const script of inlineScripts(file))new vm.Script(script);
+  if(fs.existsSync(path.join(__dirname,'..',CORE)))new vm.Script(fs.readFileSync(path.join(__dirname,'..',CORE),'utf8'));
 });
 const entry=(id,keys,content,extra={})=>({id,keys,content,enabled:true,...extra});
 test('lorebooks recurse through eligible entries, skip disabled entries and stop cycles',()=>{

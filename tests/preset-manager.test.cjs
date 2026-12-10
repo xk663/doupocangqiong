@@ -1,3 +1,4 @@
+const {appSource}=require('./helpers/app-source.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const M=require('../assets/js/preset-manager.js');
@@ -40,7 +41,7 @@ test('deletion changes only the stored default binding and preserves durable pla
 });
 test('actual activation preserves stored player progress while changing the session and default preset',async()=>{
   const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
-  const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8'),{db,read}=database();
+  const html=appSource(),{db,read}=database();
   read().settings.playerState={name:'数据库中的玩家'};read().settings.playerStateAt=456;
   const state={db,tavernState:{presets:structuredClone(presets),chats:structuredClone(chats),tavernSettings:structuredClone(settings)},stopTavernStream(){},saveToLocalStorage(){}};
   state.getActiveChat=()=>state.tavernState.chats[0];vm.createContext(state);

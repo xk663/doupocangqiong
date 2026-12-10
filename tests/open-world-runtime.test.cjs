@@ -1,3 +1,4 @@
+const {appSource}=require('./helpers/app-source.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
@@ -13,7 +14,7 @@ test('open-world context allows modest scene invention while protecting Doupo ca
 });
 
 test('actual assembled model prompt receives the open-world guardrails',()=>{
-  const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
+  const html=appSource();
   const match=html.match(/function assembleTavernPrompt\(opts\) \{[^]*?\n\}/);
   assert.ok(match,'assembler exists');
   const state={TavernCore,OpenWorldRuntime,GameState:{player:{name:'旅人'},settings:{apis:[]}},tavernState:{characterCard:{name:'旅人'},tavernSettings:{},},WorldState:{location:'乌坦城',specificSpot:'城门'},
@@ -27,7 +28,7 @@ test('actual assembled model prompt receives the open-world guardrails',()=>{
 
 for(const [format,newline] of [['LF','\n'],['CRLF','\r\n']]){
 test('NPC and style defaults do not use unrelated realm or magic systems ('+format+')',()=>{
-  const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8').replace(/\r\n?/g,'\n').replace(/\n/g,newline);
+  const html=appSource().replace(/\r\n?/g,'\n').replace(/\n/g,newline);
   const npc=html.match(/var NPC_DYNAMIC_RULES = [^;]+;/);
   const style=html.match(/var DEFAULT_STYLE_GUIDE = [^;]+;/);
   assert.ok(npc&&style);

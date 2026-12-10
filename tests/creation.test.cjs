@@ -1,3 +1,4 @@
+const {appScripts}=require('./helpers/app-source.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
@@ -6,7 +7,6 @@ const vm=require('node:vm');
 const {webcrypto}=require('node:crypto');
 const rules=require('../assets/js/creation-rules.js');
 const core=require('../assets/js/tavern-core.js');
-const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
 function harness(){
  const elements=new Map(),storage=new Map(),notices=[];
  function element(id){if(!elements.has(id))elements.set(id,{id,innerHTML:'',textContent:'',style:{},value:'',classList:{add(){},remove(){},toggle(){}},focus(){},setAttribute(){},removeAttribute(){}});return elements.get(id);}
@@ -15,7 +15,7 @@ function harness(){
   localStorage:{getItem(k){return storage.get(k)||null;},setItem(k,v){storage.set(k,v);}},
   setInterval(){return 1;},clearInterval(){},setTimeout(){return 1;},clearTimeout(){},requestAnimationFrame(){},cancelAnimationFrame(){}};
  sandbox.window=sandbox;vm.createContext(sandbox);
- for(const script of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi))if(script[1].trim())vm.runInContext(script[1],sandbox);
+ for(const script of appScripts())vm.runInContext(script,sandbox);
  vm.runInContext(fs.readFileSync(path.join(__dirname,'../assets/js/creation-ui.js'),'utf8'),sandbox);
  vm.runInContext('globalThis.objects={GameState,RACES,IDENTITIES,TALENTS,TALENT_TIERS,DOUQI_ATTRS,DIFFICULTY,STAT_CONFIG};',sandbox);
  sandbox.showToast=(message,type)=>notices.push({message,type});

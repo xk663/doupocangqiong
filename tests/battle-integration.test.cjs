@@ -1,3 +1,5 @@
+const {appSource}=require('./helpers/app-source.cjs');
+
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),{webcrypto}=require('node:crypto');
 const B=require('../assets/js/battle-core.js'),E=require('../assets/js/battle-engine.js'),T=require('../assets/js/tavern-core.js');
 const learned='你已掌握震山掌，命中可以打断敌人的蓄力。',encounter='斗者一星的蒙面劫掠者横刀拦住你，向你发起挑战。';
@@ -39,7 +41,7 @@ test('metadata stays hidden and malformed saves cannot become live battles',()=>
  assert.equal(B.extract('正文<battle_updates>{坏数据}</battle_updates>').cleaned,'正文');assert.equal(B.visible('正文<battle_updates>{"skills":'),'正文');
  const b=B.begin(B.apply(player(),data,learned+encounter,'m',true).offer,player());b.state.player.speed=0;assert.throws(()=>B.validate(b));
 });
-const html=fs.readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8');
+const html=appSource();
 function harness(){
  const records=new Map(),notices=[],events={};let calls=0,reply=learned+encounter+'<battle_updates>'+JSON.stringify(data)+'</battle_updates>',failNetwork=false,failStore=false;
  const table=name=>({async put(x){if(failStore&&name==='settings')throw Error('quota');records.set(name+':'+x.id,T.clone(x));}});

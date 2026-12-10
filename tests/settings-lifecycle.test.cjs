@@ -1,3 +1,4 @@
+const {appSource}=require('./helpers/app-source.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
@@ -27,7 +28,7 @@ function setup(){
     }}
   };
   const sandbox={document,settingsActiveTab:'core',settingsTabLabels:{core:'核心'},settingsTabIcons:{},settingsTabShortLabels:{core:'核心'},requestAnimationFrame:fn=>frames.push(fn),setTimeout:(fn,ms)=>{timers.push({fn,ms});},renderSettingsTab(){document.getElementById('settings-body').rendered=true;}};
-  const source=fs.readFileSync('index.html','utf8');
+  const source=appSource();
   const start=source.indexOf('function openSettings()'),end=source.indexOf('function switchSettingsTab(',start);
   const escStart=source.indexOf("  document.addEventListener('keydown', function(e) {",source.indexOf('// ESC to close settings panel'));
   const escEnd=source.indexOf('\n  });',escStart)+7;

@@ -1,3 +1,4 @@
+const {appSource}=require('./helpers/app-source.cjs');
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
@@ -6,7 +7,7 @@ const vm=require('node:vm');
 const {webcrypto}=require('node:crypto');
 const core=require('../assets/js/tavern-core.js');
 const wiring=require('../assets/js/tavern-wiring.js');
-const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
+const html=appSource();
 function setup(sessionCard,globalCard){
   const original={id:'old',messages:[],...(sessionCard?{characterCard:sessionCard}:{})},saved=new Map();
   let requestCard;
