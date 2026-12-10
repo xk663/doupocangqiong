@@ -83,6 +83,8 @@ Untitled*.ipynb
 !assets/data/world.json
 !assets/vendor/PIXI-LICENSE.txt
 !assets/vendor/DEXIE-LICENSE.txt
+!assets/fonts/OFL-NotoSansSC.txt
+!assets/fonts/OFL-NotoSerifSC.txt
 !docs/art/world-map-art.json
 !docs/verification/world-map-verification.json
 !docs/verification/creation-verification.json

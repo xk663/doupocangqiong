@@ -2,14 +2,14 @@
 (function () {
   'use strict';
   const TEMPLATES = [
-    { id: 'original-title', name: '初见 · 原始主界面', src: 'assets/images/title/title-gu-reunion.webp', original: true },
-    { id: 'cloud-dawn', name: '云海晨曦 · 萧炎与薰儿', src: 'assets/images/backgrounds/cloud-dawn.png' },
-    { id: 'herb-valley', name: '药谷清溪 · 萧炎与小医仙', src: 'assets/images/backgrounds/herb-valley.png' },
-    { id: 'wutan-lanterns', name: '乌坦灯夜 · 萧炎与薰儿', src: 'assets/images/backgrounds/wutan-lanterns.png' },
-    { id: 'snow-pass', name: '雪岭同行 · 萧炎与小医仙', src: 'assets/images/backgrounds/snow-pass.png' },
-    { id: 'magma-ruins', name: '地宫异火 · 萧炎与美杜莎', src: 'assets/images/backgrounds/magma-ruins.png' },
-    { id: 'moon-lake', name: '月下湖畔 · 萧炎与薰儿', src: 'assets/images/backgrounds/moon-lake.png' },
-    { id: 'poison-gorge', name: '幽谷毒雾 · 萧炎与小医仙', src: 'assets/images/backgrounds/poison-gorge.png' }
+    { id: 'original-title', name: '初见 · 原始主界面', src: 'assets/images/title/title-gu-reunion-1440.webp', original: true },
+    { id: 'cloud-dawn', name: '云海晨曦 · 萧炎与薰儿', src: 'assets/images/backgrounds/cloud-dawn.webp' },
+    { id: 'herb-valley', name: '药谷清溪 · 萧炎与小医仙', src: 'assets/images/backgrounds/herb-valley.webp' },
+    { id: 'wutan-lanterns', name: '乌坦灯夜 · 萧炎与薰儿', src: 'assets/images/backgrounds/wutan-lanterns.webp' },
+    { id: 'snow-pass', name: '雪岭同行 · 萧炎与小医仙', src: 'assets/images/backgrounds/snow-pass.webp' },
+    { id: 'magma-ruins', name: '地宫异火 · 萧炎与美杜莎', src: 'assets/images/backgrounds/magma-ruins.webp' },
+    { id: 'moon-lake', name: '月下湖畔 · 萧炎与薰儿', src: 'assets/images/backgrounds/moon-lake.webp' },
+    { id: 'poison-gorge', name: '幽谷毒雾 · 萧炎与小医仙', src: 'assets/images/backgrounds/poison-gorge.webp' }
   ];
   const DEFAULT = { mode: 'default', dim: 25, position: 50, custom: null, name: '' };
   let state = { ...DEFAULT }, database, ready, activeURL = '', busy = false, loadError = '';

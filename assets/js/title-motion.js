@@ -3,12 +3,17 @@
   'use strict';
   function init() {
     var root = document.getElementById('view-title');
-    if (!root || root.querySelector('.title-motion-scene')) return;
-    var scene = document.createElement('div');
-    scene.className = 'title-motion-scene';
-    scene.setAttribute('aria-hidden', 'true');
-    scene.innerHTML = '<img class="title-motion-art" src="assets/images/title/title-gu-reunion.webp?v=8" alt=""><canvas class="title-motion-render"></canvas><div class="title-motion-sun"></div><div class="title-motion-mist far"></div><div class="title-motion-mist"></div><canvas class="title-motion-petals"></canvas>';
-    root.prepend(scene);
+    if (!root) return;
+    // The scene markup ships in the page so the artwork starts loading during parse.
+    // It is only rebuilt here for pages that do not carry the static scene.
+    var scene = root.querySelector('.title-motion-scene');
+    if (!scene) {
+      scene = document.createElement('div');
+      scene.className = 'title-motion-scene';
+      scene.setAttribute('aria-hidden', 'true');
+      scene.innerHTML = '<img class="title-motion-art" src="assets/images/title/title-gu-reunion-1440.webp" alt=""><canvas class="title-motion-render"></canvas><div class="title-motion-sun"></div><div class="title-motion-mist far"></div><div class="title-motion-mist"></div><canvas class="title-motion-petals"></canvas>';
+      root.prepend(scene);
+    }
     var toggle = document.createElement('button');
     toggle.type = 'button';
     toggle.className = 'title-motion-toggle';

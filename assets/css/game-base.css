@@ -23,8 +23,9 @@
   --accent-metal: #ccaa44;
   --accent-poison: #88aa44;
   --accent-space: #ccaadd;
-  --font-serif: 'Noto Serif SC', serif;
-  --font-sans: 'Noto Sans SC', sans-serif;
+  /* Self-hosted Noto SC slices come first; system faces cover anything the slices omit. */
+  --font-serif: 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', 'STSong', 'SimSun', 'Microsoft YaHei', serif;
+  --font-sans: 'Noto Sans SC', 'Source Han Sans SC', 'PingFang SC', 'Microsoft YaHei', 'Hiragino Sans GB', sans-serif;
   --sidebar-width: 72px;
   --transition-fast: 150ms ease-out;
   --transition-normal: 250ms ease-out;
