@@ -4,7 +4,7 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 const source=fs.readFileSync(require('node:path').join(__dirname,'../assets/js/title-motion.js'),'utf8');
 function harness(reduce=false,options={}){
-  const frames=new Map(),observers=[],resizers=[],contexts=[];let serial=0;
+  const frames=new Map(),timers=new Map(),observers=[],resizers=[],contexts=[];let serial=0,clock=0;
   function element(){
     const classes=new Set();const listeners={};
     return {style:{},dataset:{},listeners,children:[],attributes:{},className:'',textContent:'',
@@ -25,23 +25,25 @@ function harness(reduce=false,options={}){
   const media={matches:reduce,addEventListener(){}};
   const sandbox={document:doc,window:{devicePixelRatio:options.dpr||1,addEventListener(){}},matchMedia:()=>media,
     requestAnimationFrame(fn){frames.set(++serial,fn);return serial;},cancelAnimationFrame:id=>frames.delete(id),
+    setTimeout(fn,ms){timers.set(++serial,{due:clock+ms,fn});return serial;},clearTimeout:id=>timers.delete(id),
     MutationObserver:class{constructor(fn){observers.push(fn);}observe(){}},ResizeObserver:class{constructor(fn){this.fn=fn;resizers.push(fn);}observe(){this.fn();}}};
   vm.runInNewContext(source,sandbox);
   const toggle=footer.children[0];
-  function frame(t){const pending=[...frames.values()];frames.clear();pending.forEach(fn=>fn(t));}
-  return {root,doc,frames,frame,toggle,surface,petals,contexts,refresh:()=>observers[0](),resize(width,height){options.width=width;options.height=height;resizers.forEach(fn=>fn());}};
+  // One display frame at time t: due timers fire first, then animation-frame callbacks run.
+  function frame(t){clock=t;for(const [id,timer] of [...timers])if(timer.due<=t){timers.delete(id);timer.fn();}const pending=[...frames.values()];frames.clear();pending.forEach(fn=>fn(t));}
+  return {root,doc,frames,timers,pending:()=>frames.size+timers.size,frame,toggle,surface,petals,contexts,refresh:()=>observers[0](),resize(width,height){options.width=width;options.height=height;resizers.forEach(fn=>fn());}};
 }
 test('title animation stops outside the title view and resumes with one frame loop',()=>{
-  const h=harness();assert.equal(h.frames.size,1);h.frame(0);assert.equal(h.frames.size,1);
-  h.root.classList.remove('active');h.refresh();assert.equal(h.frames.size,0);
-  h.root.classList.add('active');h.refresh();h.refresh();assert.equal(h.frames.size,1);
-  h.doc.hidden=true;h.doc.listeners.visibilitychange();assert.equal(h.frames.size,0);
-  h.doc.hidden=false;h.doc.listeners.visibilitychange();assert.equal(h.frames.size,1);
+  const h=harness();assert.equal(h.pending(),1);h.frame(0);assert.equal(h.pending(),1);
+  h.root.classList.remove('active');h.refresh();assert.equal(h.pending(),0);
+  h.root.classList.add('active');h.refresh();h.refresh();assert.equal(h.pending(),1);
+  h.doc.hidden=true;h.doc.listeners.visibilitychange();assert.equal(h.pending(),0);
+  h.doc.hidden=false;h.doc.listeners.visibilitychange();assert.equal(h.pending(),1);
 });
 test('reduced motion defaults to static and the pause control stops pending work',()=>{
-  const h=harness(true);assert.equal(h.frames.size,0);assert.equal(h.toggle.attributes['aria-pressed'],'true');
-  h.toggle.listeners.click();assert.equal(h.frames.size,1);h.frame(0);
-  h.toggle.listeners.click();assert.equal(h.frames.size,0);
+  const h=harness(true);assert.equal(h.pending(),0);assert.equal(h.toggle.attributes['aria-pressed'],'true');
+  h.toggle.listeners.click();assert.equal(h.pending(),1);h.frame(0);
+  h.toggle.listeners.click();assert.equal(h.pending(),0);
 });
 
 test('high-DPI phones gain scene resolution without allocating unbounded canvases on rotation',()=>{
@@ -52,7 +54,7 @@ test('high-DPI phones gain scene resolution without allocating unbounded canvase
     assert.ok(h.surface.width*h.surface.height<=1920*1080,'bounded full-scene buffer');
     assert.ok(h.petals.width*h.petals.height<=400000,'bounded decorative buffer');
     assert.ok(h.surface.width>0&&h.surface.height>0);
-    assert.equal(h.frames.size,1,'resizing never creates an extra animation loop');
+    assert.equal(h.pending(),1,'resizing never creates an extra animation loop');
   }
 });
 
@@ -60,19 +62,29 @@ test('animation skips excess display frames, then stops when paused or hidden',(
   const h=harness();
   for(const now of [0,16,32,48,64,80,96])h.frame(now);
   assert.equal(h.contexts[0].clears,3,'decorations share the bounded scene cadence');
-  assert.equal(h.frames.size,1);
-  h.toggle.listeners.click();assert.equal(h.frames.size,0);
+  assert.equal(h.pending(),1);
+  h.toggle.listeners.click();assert.equal(h.pending(),0);
   const painted=h.contexts[0].clears;
   h.frame(160);assert.equal(h.contexts[0].clears,painted);
-  h.toggle.listeners.click();assert.equal(h.frames.size,1);
-  h.doc.hidden=true;h.doc.listeners.visibilitychange();assert.equal(h.frames.size,0);
+  h.toggle.listeners.click();assert.equal(h.pending(),1);
+  h.doc.hidden=true;h.doc.listeners.visibilitychange();assert.equal(h.pending(),0);
+});
+
+test('between paints the loop waits on a timer, so the page does not request every display frame',()=>{
+  const h=harness();h.frame(0);
+  // Each requested frame would also step the CSS light and mist animations through a style update.
+  assert.equal(h.frames.size,0,'no animation frame is requested while the next paint is not due');
+  assert.equal(h.timers.size,1);
+  h.frame(20);assert.equal(h.contexts[0].clears,1,'not due yet');
+  h.frame(42);assert.equal(h.contexts[0].clears,2,'the timer brings the paint to the first due frame');
+  h.toggle.listeners.click();assert.equal(h.pending(),0,'pausing clears the timer as well');
 });
 
 test('a custom background suspends the hidden title renderer and restoring default resumes one loop',()=>{
   const h=harness();h.frame(0);
   h.doc.documentElement.classList.add('has-user-background');h.refresh();
-  assert.equal(h.frames.size,0);
+  assert.equal(h.pending(),0);
   const painted=h.contexts[0].clears;h.frame(100);assert.equal(h.contexts[0].clears,painted);
   h.doc.documentElement.classList.remove('has-user-background');h.refresh();h.refresh();
-  assert.equal(h.frames.size,1);
+  assert.equal(h.pending(),1);
 });

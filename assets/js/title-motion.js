@@ -25,7 +25,7 @@
     var ctx = canvas.getContext('2d');
     if (!ctx) { scene.remove(); toggle.remove(); return; }
     var reduced = matchMedia('(prefers-reduced-motion: reduce)');
-    var paused = reduced.matches, active = false, raf = null, last = null, time = 0;
+    var paused = reduced.matches, active = false, raf = null, timer = null, last = null, time = 0;
     var w = 1, h = 1, targetX = 0, targetY = 0, mouseX = 0, mouseY = 0;
     var gl = null, renderer = null, rendererAttempted = false;
     // Spend pixels on the source artwork, with a smaller decorative overlay.
@@ -144,13 +144,25 @@ vec3 col=texture2D(image,clamp(uv,.001,.999)).rgb;float warm=(.5+.5*sin(t*.3))*.
         ctx.moveTo(bx-3,by-wing);ctx.quadraticCurveTo(bx-1,by-2,bx,by);ctx.quadraticCurveTo(bx+1,by-2,bx+3,by-wing);ctx.stroke();
       }
     }
+    // Wait for the next paint on a timer instead of skipping display frames: every frame the
+    // page requests also ticks the CSS light and mist animations through a style update.
+    function schedule(delay) {
+      if (delay > 0) timer = setTimeout(function () { timer = null; raf = requestAnimationFrame(draw); }, delay);
+      else raf = requestAnimationFrame(draw);
+    }
+    function stop() {
+      if (raf !== null) cancelAnimationFrame(raf);
+      if (timer !== null) clearTimeout(timer);
+      raf = timer = null;
+    }
     function draw(now) {
       raf=null;
       if (!active || paused) return;
-      if (last!==null && now-last<frameInterval) { raf=requestAnimationFrame(draw); return; }
+      // The timer leads the frame slightly so the paint lands on the first display frame that is due.
+      if (last!==null && now-last<frameInterval) { schedule(frameInterval-(now-last)-4); return; }
       var dt=last===null?0:Math.min((now-last)/1000,.05);last=now;time+=dt;
       mouseX+=(targetX-mouseX)*Math.min(1,dt*4);mouseY+=(targetY-mouseY)*Math.min(1,dt*4);
-      paintImage();paintPetals();raf=requestAnimationFrame(draw);
+      paintImage();paintPetals();schedule(frameInterval-4);
     }
     function refresh() {
       var wasActive=active;
@@ -160,9 +172,9 @@ vec3 col=texture2D(image,clamp(uv,.001,.999)).rgb;float warm=(.5+.5*sin(t*.3))*.
       toggle.setAttribute('aria-label',paused?'播放主界面动态':'暂停主界面动态');
       if (active && !paused) initRenderer();
       if(!active||paused) {
-        if(raf!==null)cancelAnimationFrame(raf);raf=null;last=null;
+        stop();last=null;
         if(active)paintImage();
-      } else if(raf===null) {
+      } else if(raf===null&&timer===null) {
         if(!wasActive)resize();last=null;raf=requestAnimationFrame(draw);
       }
     }
