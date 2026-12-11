@@ -1,0 +1,91 @@
+/* Design tokens: one palette, type scale, spacing grid, radii, shadows and motion for both surfaces.
+ *
+ * Two surfaces share one skeleton:
+ *   night  - title screen, sidebar, toasts, battle (deep teal with gold)
+ *   paper  - creation, game views, settings, saves (warm paper with jade ink)
+ * Every --ink-* value is measured against the darkest background of its surface:
+ * paper inks reach 4.5:1 on #e7eddf (the selected tint), night inks on #203c33.
+ * Change a value only together with a contrast re-check (see docs/design/tokens.md).
+ */
+:root {
+  /* Night surface */
+  --night-0: #0b242b;
+  --night-1: #102c30;
+  --night-2: #173a35;
+  --night-3: #203c33;
+  --night-ink-strong: #f3ead7;   /* 10.0:1 on night-3 */
+  --night-ink: #dbe5dc;
+  --night-ink-muted: #c8d6cd;    /* 7.95:1 */
+  --night-ink-faint: #9db3a6;    /* 5.37:1 */
+  --night-line: #9eae9b55;
+  --night-line-strong: #d8c8a666;
+
+  /* Paper surface */
+  --paper-0: #f1f2eb;
+  --paper-1: #f8f7f0;
+  --paper-2: #fffef9;
+  --paper-tint: #e7eddf;
+  --ink-strong: #233e37;         /* 9.68:1 on paper-tint */
+  --ink: #3e4c42;                /* 7.59:1 */
+  --ink-muted: #4f5d4c;          /* 5.85:1 */
+  --ink-faint: #5d6a5a;          /* 4.78:1, the lightest text colour allowed on paper */
+  --ink-placeholder: #5d6a5a;
+  --line: #dce0d3;
+  --line-strong: #b9c8b5;
+
+  /* Accents */
+  --gold-1: #f5e3b9;
+  --gold-2: #d8ba82;
+  --gold-ink: #74603a;           /* gold text on paper, 5.06:1 */
+  --jade-1: #31583f;
+  --jade-2: #203c33;
+  --jade-ink: #3d6a4b;           /* 5.23:1 */
+  --danger: #c25b4a;
+  --danger-ink: #9a4234;         /* 5.49:1 */
+  --warn-ink: #7c5a12;           /* 5.28:1 */
+  --ok: #6f8f74;
+  --focus: #fff1cc;
+  --focus-paper: #527650;
+
+  /* Currency text on paper */
+  --coin-gold: #7d5f12;
+  --coin-silver: #5b6670;
+  --coin-copper: #8e4f22;
+  --coin-spirit: #6d45a8;
+
+  /* Type scale (px): 11 is the smallest label, 12 the smallest body text. */
+  --fs-label: 11px;
+  --fs-small: 12px;
+  --fs-body: 14px;
+  --fs-lead: 16px;
+  --fs-title: 22px;
+  --fs-display: 30px;
+  --lh-prose: 1.95;
+
+  /* 4px spacing grid */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+
+  /* Radii and shadows */
+  --radius-control: 6px;
+  --radius-card: 12px;
+  --radius-dialog: 14px;
+  --shadow-night: 0 4px 15px #06171c33;
+  --shadow-paper: 0 2px 8px #24463412;
+  --shadow-float: 0 10px 30px #0b1c1a2e;
+
+  /* Motion: state change / panel / scene */
+  --dur-1: 150ms;
+  --dur-2: 250ms;
+  --dur-3: 400ms;
+  --ease-out: cubic-bezier(.2, .7, .3, 1);
+
+  /* Hit areas */
+  --tap-min: 40px;
+  --tap-touch: 44px;
+}

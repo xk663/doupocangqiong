@@ -1166,12 +1166,12 @@ function buildProtocolCards() {
     var custom = state.custom;
     html += '<div class="settings-card' + (!def.alwaysOn && !enabled ? '' : ' active-card') + '" style="margin-bottom:10px;">' +
       // Header row
-      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">' +
-        '<div>' +
-          '<span style="color:var(--text-primary);font-family:var(--font-serif);font-size:15px;font-weight:600;">' + def.name + '</span>' +
-          '<span style="font-size:12px;color:var(--text-muted);margin-left:10px;">' + def.desc + '</span>' +
+      '<div class="protocol-head">' +
+        '<div class="protocol-title">' +
+          '<span class="protocol-name">' + def.name + '</span>' +
+          '<span class="protocol-desc">' + def.desc + '</span>' +
         '</div>' +
-        '<div style="display:flex;gap:16px;align-items:center;flex-shrink:0;">' +
+        '<div class="protocol-switches">' +
           // Enable toggle (hidden for always-on)
           (def.alwaysOn ? '<span style="font-size:12px;color:var(--accent-green);white-space:nowrap;">始终启用</span>' :
             '<div style="display:flex;align-items:center;gap:6px;cursor:pointer;" onclick="var cb=this.querySelector(\'input[type=checkbox]\');cb.checked=!cb.checked;toggleProtocolEnabled(\'' + key + '\',cb.checked)">' +
@@ -1193,7 +1193,7 @@ function buildProtocolCards() {
       '</div>' +
       // Content area
       '<textarea id="protocol-content-' + key + '" class="settings-form-input settings-textarea" ' +
-        'style="min-height:' + (def.alwaysOn ? '70' : '50') + 'px;font-size:13px;line-height:1.6;' + (custom ? '' : 'opacity:0.4;pointer-events:none;') + '"' +
+        'style="min-height:' + (def.alwaysOn ? '70' : '50') + 'px;font-size:13px;line-height:1.6;"' +
         (custom ? '' : ' readonly') + ' oninput="saveProtocolContent(\'' + key + '\',this.value)">' + state.content + '</textarea>' +
       '<div style="display:flex;gap:8px;margin-top:8px;">' +
         '<button class="save-action-btn" onclick="resetProtocolContent(\'' + key + '\')" style="font-size:10px;">↺ 恢复默认</button>' +
@@ -1813,26 +1813,43 @@ function openAbout() {
 // TOAST NOTIFICATIONS
 // ==============================
 
+// A repeated message refreshes its toast instead of stacking a copy; at most three stay on screen.
+var TOAST_LIMIT = 3, TOAST_MS = { info: 3000, success: 3000, warning: 4500, error: 5500 };
 function showToast(msg, type) {
-  type = type || 'info';
+  type = TOAST_MS[type] ? type : 'info';
   var container = document.getElementById('notifications-container');
-  var id = 'toast-' + Date.now();
-  var colors = { info: 'var(--border-gold)', success: 'var(--accent-green)', warning: '#ffaa00', error: '#cc4444' };
-  var icons = { info: 'ℹ', success: '✓', warning: '⚠', error: '✕' };
-  var toast = document.createElement('div');
-  toast.id = id;
-  toast.style.cssText =
-    'pointer-events:all;display:flex;align-items:center;gap:8px;' +
-    'padding:10px 16px;background:var(--bg-panel);border:1px solid ' + colors[type] + ';' +
-    'border-radius:6px;font-size:12px;color:var(--text-body);' +
-    'animation:toast-in 0.3s ease-out;max-width:320px;' +
-    'box-shadow:0 4px 16px rgba(0,0,0,0.4);';
-  toast.innerHTML = '<span style="color:' + colors[type] + ';">' + (icons[type] || 'ℹ') + '</span> ' + escapeHtml(msg);
-  container.appendChild(toast);
-  setTimeout(function() {
-    toast.style.animation = 'toast-out 0.3s ease-in forwards';
-    setTimeout(function() { if (toast.parentNode) toast.remove(); }, 300);
-  }, 3000);
+  if (!container) return;
+  var text = String(msg == null ? '' : msg), key = type + '\u0000' + text;
+  var toast = Array.prototype.find.call(container.querySelectorAll('.toast'), function(t) { return t.__toastKey === key && !t.classList.contains('leaving'); });
+  if (toast) {
+    var repeat = (toast.__toastRepeat || 1) + 1, count = toast.querySelector('.toast-count');
+    toast.__toastRepeat = repeat;
+    if (!count) { count = document.createElement('span'); count.className = 'toast-count'; toast.appendChild(count); }
+    count.textContent = '×' + repeat;
+    container.appendChild(toast);
+  } else {
+    toast = document.createElement('div');
+    toast.className = 'toast toast-' + type;
+    toast.__toastKey = key;
+    // The container is a polite live region; errors interrupt as alerts.
+    if (type === 'error') toast.setAttribute('role', 'alert');
+    var icon = document.createElement('span'), body = document.createElement('span');
+    icon.className = 'toast-icon'; icon.setAttribute('aria-hidden', 'true');
+    icon.textContent = { info: 'i', success: '✓', warning: '!', error: '✕' }[type];
+    body.className = 'toast-message'; body.textContent = text;
+    toast.appendChild(icon); toast.appendChild(body);
+    container.appendChild(toast);
+    var live = container.querySelectorAll('.toast:not(.leaving)');
+    for (var i = 0; i < live.length - TOAST_LIMIT; i++) dismissToast(live[i]);
+  }
+  clearTimeout(toast.__toastTimer);
+  toast.__toastTimer = setTimeout(function() { dismissToast(toast); }, TOAST_MS[type]);
+}
+function dismissToast(toast) {
+  if (!toast || toast.classList.contains('leaving')) return;
+  clearTimeout(toast.__toastTimer);
+  toast.classList.add('leaving');
+  setTimeout(function() { if (toast.parentNode) toast.remove(); }, 250);
 }
 
 // ==============================
@@ -2164,10 +2181,10 @@ function renderEconomyBar() {
   var c = summaryNumber(Economy.copper);
   var ss = summaryNumber(Economy.spiritStones);
   var html =
-    '<span class="currency-badge gold"><span class="currency-icon">🪙</span><span class="currency-value" style="color:#d4a84b;">' + g + '</span><span style="font-size:10px;color:var(--text-muted);">金</span></span>' +
-    '<span class="currency-badge silver"><span class="currency-icon">⬤</span><span class="currency-value" style="color:#aaa;">' + s + '</span><span style="font-size:10px;color:var(--text-muted);">银</span></span>' +
-    '<span class="currency-badge copper"><span class="currency-icon">⬤</span><span class="currency-value" style="color:#cc8844;">' + c + '</span><span style="font-size:10px;color:var(--text-muted);">铜</span></span>' +
-    '<span class="currency-badge spirit"><span class="currency-icon">💎</span><span class="currency-value" style="color:#c084fc;">' + ss + '</span><span style="font-size:10px;color:var(--text-muted);">灵石</span></span>';
+    '<span class="currency-badge gold"><span class="currency-icon" aria-hidden="true">🪙</span><span class="currency-value">' + g + '</span><span class="currency-unit">金</span></span>' +
+    '<span class="currency-badge silver"><span class="currency-icon" aria-hidden="true">⬤</span><span class="currency-value">' + s + '</span><span class="currency-unit">银</span></span>' +
+    '<span class="currency-badge copper"><span class="currency-icon" aria-hidden="true">⬤</span><span class="currency-value">' + c + '</span><span class="currency-unit">铜</span></span>' +
+    '<span class="currency-badge spirit"><span class="currency-icon" aria-hidden="true">💎</span><span class="currency-value">' + ss + '</span><span class="currency-unit">灵石</span></span>';
   var el = document.getElementById('economy-display');
   if (el) el.innerHTML = html;
 }

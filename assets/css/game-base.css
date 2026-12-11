@@ -52,9 +52,11 @@ body{
 button{border:none;outline:none;cursor:pointer;font-family:inherit}
 .tavern-tool[hidden]{display:none!important}
 input,textarea,select{font-family:inherit;outline:none}
-::-webkit-scrollbar{width:4px}
-::-webkit-scrollbar-track{background:var(--bg-deep)}
-::-webkit-scrollbar-thumb{background:var(--text-muted);border-radius:2px}
+/* Thin scrollbars that stay quiet on both surfaces. */
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:#8a9a8466;border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:#6f806a99}
 
 /* === Typography === */
 h1,h2,h3,h4{font-family:var(--font-serif);color:var(--text-primary);font-weight:600}
@@ -178,46 +180,6 @@ h1,h2,h3,h4{font-family:var(--font-serif);color:var(--text-primary);font-weight:
   overflow:hidden;
 }
 
-/* === Sidebar === */
-#game-sidebar {
-  background:
-    radial-gradient(circle at 50% 20%, rgba(212,168,75,0.04) 0%, transparent 70%),
-    linear-gradient(180deg, #0a0a16 0%, #0c0c1a 40%, #0a0a12 100%);
-  border-right:1px solid rgba(212,168,75,0.15);
-  box-shadow:2px 0 20px rgba(0,0,0,0.3);
-}
-.sidebar-btn {
-  width:48px;height:52px;display:flex;flex-direction:column;align-items:center;
-  justify-content:center;background:transparent;color:var(--text-dim);
-  border-radius:10px;transition:0.3s cubic-bezier(0.4,0,0.2,1);transition-property:background-color,color,box-shadow,transform;gap:2px;position:relative;
-  overflow:visible;
-}
-.sidebar-btn::before {
-  content:'';position:absolute;inset:0;border-radius:10px;
-  background:radial-gradient(circle at center, rgba(212,168,75,0.12) 0%, transparent 70%);
-  opacity:0;transition:opacity 0.3s ease;
-}
-.sidebar-btn:hover { color:var(--text-secondary);transform:translateY(-1px); }
-.sidebar-btn:hover::before { opacity:1; }
-.sidebar-btn.active {
-  color:var(--text-primary);
-  background:linear-gradient(180deg, rgba(212,168,75,0.1) 0%, rgba(212,168,75,0.03) 100%);
-  box-shadow:0 0 16px rgba(212,168,75,0.12), inset 0 1px 0 rgba(212,168,75,0.08);
-}
-.sidebar-btn.active::after {
-  content:'';position:absolute;left:0;top:8px;bottom:8px;
-  width:3px;background:var(--text-primary);border-radius:0 2px 2px 0;
-  box-shadow:0 0 10px rgba(212,168,75,0.6);
-  animation:sidebar-glow 2s ease-in-out infinite;
-}
-@keyframes sidebar-glow {
-  0%,100% { box-shadow:0 0 8px rgba(212,168,75,0.4); }
-  50% { box-shadow:0 0 16px rgba(212,168,75,0.8), 0 0 24px rgba(212,168,75,0.3); }
-}
-.sidebar-btn svg { transition:0.3s ease;transition-property:filter,opacity; }
-.sidebar-btn.active svg { filter:drop-shadow(0 0 4px rgba(212,168,75,0.5)); }
-.sidebar-label { font-size:9px;letter-spacing:1px;font-family:var(--font-serif);opacity:0.75; }
-.sidebar-btn.active .sidebar-label { opacity:1; }
 .game-subview { display:none;position:absolute;top:0;left:0;width:100%;height:100%;overflow-y:auto; }
 .game-subview.active { display:flex;flex-direction:column; animation:fadeIn 0.25s ease-out; }
 @keyframes fadeIn { from{opacity:0;transform:translateY(4px);} to{opacity:1;transform:translateY(0);} }
@@ -316,8 +278,6 @@ input:checked + .toggle-slider::before { background:var(--text-primary);transfor
 .quick-cmd:hover { border-color:var(--border-gold);color:var(--text-primary); }
 
 /* === Toast === */
-@keyframes toast-in { from{transform:translateX(100%);opacity:0;} to{transform:translateX(0);opacity:1;} }
-@keyframes toast-out { from{transform:translateX(0);opacity:1;} to{transform:translateX(100%);opacity:0;} }
 
 /* === Selection === */
 ::selection { background: rgba(212,168,75,0.3);color: var(--text-primary); }
@@ -578,6 +538,18 @@ input:checked + .toggle-slider::before { background:var(--text-primary);transfor
 .currency-badge.spirit { border-color:#c084fc88; }
 .currency-icon { font-size:16px; }
 .currency-value { font-size:16px;font-weight:600; }
+.currency-unit { font-size:var(--fs-label);color:var(--text-muted); }
+.currency-icon { color:var(--text-muted); }
+.currency-badge .currency-value { font-variant-numeric:tabular-nums; }
+.currency-badge.gold .currency-value { color:#d4a84b; }
+.currency-badge.silver .currency-value { color:#aaa; }
+.currency-badge.copper .currency-value { color:#cc8844; }
+.currency-badge.spirit .currency-value { color:#c084fc; }
+/* On paper the bright night-surface coin colours fall to 2.2-2.9:1; use the paper inks. */
+#view-game .currency-badge.gold .currency-value { color:var(--coin-gold); }
+#view-game .currency-badge.silver .currency-value, #view-game .currency-badge.silver .currency-icon { color:var(--coin-silver); }
+#view-game .currency-badge.copper .currency-value, #view-game .currency-badge.copper .currency-icon { color:var(--coin-copper); }
+#view-game .currency-badge.spirit .currency-value { color:var(--coin-spirit); }
 
 /* Desire Bars (传奇血条风格) */
 
