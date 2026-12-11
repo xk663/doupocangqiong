@@ -98,7 +98,7 @@ doupocangqiong/
 │   │   ├── creation/          # 创角画景
 │   │   ├── covers/            # 封面与装饰
 │   │   └── …                 # 地点、地区、异火、人物立绘与可选背景
-│   ├── videos/                # 封面与背景视频
+│   ├── fonts/                 # 自托管 Noto 子集字体（tools/font-subset.py 生成）
 │   ├── data/                  # 地图与图集配置
 │   └── js/
 │       ├── tavern-core.js     # 提示词、上下文预算、请求与流式解析
@@ -160,6 +160,8 @@ node --test tests/*.test.cjs
 同一人生内的聊天共用当前角色与世界进度，聊天切换不加载旧角色副本。回溯和重演包含记忆、待核对技能和开放世界事实。详情及旧存档边界见 [结构完整性修订](docs/verification/structure-integrity.md)。
 
 运行 `node tools/release.cjs` 检查发布引用和未跟踪文件；`node tools/release.cjs --build` 生成独立本地发布目录。发布包排除测试、旧入口和暂留本地的素材，不自动上线。Git 部署前使用 `--require-tracked` 检查是否遗漏运行文件。
+
+源码目录逐个模块加载脚本和样式，开发时无需构建。发布包（`--build` 与 `--vercel`）由 `tools/bundle.cjs` 按入口页原有顺序把首屏脚本和样式各合并为一个文件（`assets/js/app.js`、`assets/css/app.css`，带内容指纹 `?v=`），首屏请求从约 80 个降到 8 个；懒加载模块不变。要在合并后的发布包上跑浏览器回归，给 `tests/game-tabs.browser.cjs` 加 `--root dist/release-…`。
 
 ## 历史改动记录
 

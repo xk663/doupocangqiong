@@ -1,10 +1,11 @@
 /* Static release allowlist. No upload, credential access or Git mutations. */
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),{execFileSync}=require('node:child_process');
+const {writeBundle}=require('./bundle.cjs');
 const root=path.resolve(__dirname,'..');
 const excluded=/^assets\/images\/xiaoyan-xuner\//;
 const extensions=new Set(['.html','.css','.js','.json','.png','.jpg','.jpeg','.webp','.svg','.mp4','.woff','.woff2','.ttf','.txt']);
-const backendFiles=['package.json','package-lock.json','vercel.json','hosting/vercel-proxy.ts','hosting/vercel-gate.cjs',...['serve','serve-discord','discord-gate','discord-access','discord-session-store','discord-redis-store','session-record','client-address','backend-observability','static-files','gemini-relay','release'].map(name=>'tools/'+name+'.cjs')];
+const backendFiles=['package.json','package-lock.json','vercel.json','hosting/vercel-proxy.ts','hosting/vercel-gate.cjs',...['serve','serve-discord','discord-gate','discord-access','discord-session-store','discord-redis-store','session-record','client-address','backend-observability','static-files','gemini-relay','release','bundle'].map(name=>'tools/'+name+'.cjs')];
 function files(dir='assets'){
  return fs.readdirSync(path.join(root,dir),{withFileTypes:true}).flatMap(e=>{
   const name=dir+'/'+e.name;
@@ -18,6 +19,8 @@ function references(file,source){
  // Definite HTML/CSS references; dynamic asset literals relative to the main page.
  const pattern=file.endsWith('.html')?/(?:src|href)\s*=\s*["']([^"']+)["']/g:file.endsWith('.css')?/url\(\s*["']?([^\s)'"<>]+)["']?\s*\)/g:null;
  if(pattern)for(const m of source.matchAll(pattern))if(!m[1].includes('${'))found.push(m[1]);
+ // Responsive image candidates: "url 1280w, url 2x".
+ if(file.endsWith('.html'))for(const m of source.matchAll(/(?:imagesrcset|srcset)\s*=\s*["']([^"']+)["']/g))for(const candidate of m[1].split(','))if(candidate.trim())found.push(candidate.trim().split(/\s+/)[0]);
  for(const m of source.matchAll(/["'`](assets\/[\w./-]+\.(?:js|css|json|png|jpg|webp|svg|mp4)(?:\?[^"'`\s]*)?)["'`]/g))found.push('/'+m[1]);
  return [...new Set(found)].filter(x=>! /^(?:https?:|data:|blob:|#|mailto:|javascript:)/i.test(x)).map(x=>{
   x=x.split(/[?#]/)[0];return x.startsWith('/')?x.slice(1):path.posix.normalize(path.posix.join(path.posix.dirname(file),x));
@@ -45,6 +48,10 @@ function build(report,{vercel=false}={}){
   const target=path.join(output,file);fs.mkdirSync(path.dirname(target),{recursive:true});fs.copyFileSync(path.join(root,file),target);
   if(crypto.createHash('sha256').update(fs.readFileSync(target)).digest('hex')!==sha256)throw Error('文件在检查后发生变化，请重新生成发布包：'+file);
  }
+ // The published entry page loads one script and one stylesheet built from the verified copies.
+ const bundled=writeBundle(output);
+ const unresolved=references('index.html',bundled.html).filter(ref=>!fs.existsSync(path.join(output,ref)));
+ if(unresolved.length)throw Error('合并后的入口页引用缺失：'+unresolved.join(', '));
  if(vercel){
   const target=path.join(dist,'vercel');
   if(!target.startsWith(root+path.sep)||path.dirname(target)!==dist)throw Error('Invalid release target');
@@ -54,7 +61,7 @@ function build(report,{vercel=false}={}){
   fs.renameSync(output,target);
   return target;
  }
- fs.writeFileSync(path.join(output,'release-manifest.json'),JSON.stringify({createdAt:new Date().toISOString(),...report},null,2));
+ fs.writeFileSync(path.join(output,'release-manifest.json'),JSON.stringify({createdAt:new Date().toISOString(),...report,bundle:{scripts:bundled.scripts,styles:bundled.styles,sha256:bundled.sha256}},null,2));
  fs.writeFileSync(path.join(output,'_headers'),'/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n  Cache-Control: no-store\n/assets/*\n  Cache-Control: private, no-cache\n');
  return output;
 }

@@ -19,7 +19,9 @@ async function main() {
   const binary = process.argv[2];
   assert.ok(binary, 'Pass a Chromium executable path');
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'doupo-tabs-'));
-  const server = createServer();
+  // --root <dir> runs the same checks against a built release (for example dist/release-*).
+  const rootFlag = process.argv.indexOf('--root');
+  const server = createServer(rootFlag > 0 ? { root: path.resolve(process.argv[rootFlag + 1]) } : {});
   await new Promise(resolve => server.listen(0,'127.0.0.1',resolve));
   const url = 'http://127.0.0.1:' + server.address().port + '/';
   const child = spawn(binary, ['--headless=new','--no-first-run','--disable-gpu','--disable-extensions','--disable-background-networking',
