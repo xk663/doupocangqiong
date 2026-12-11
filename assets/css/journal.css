@@ -28,7 +28,6 @@
 .journal-card h2{font:500 27px/1.5 var(--font-serif);color:#31563f;margin:9px 0}
 .journal-card h4{font-size:12px;font-weight:500;color:#8c805e;margin:24px 0 8px;letter-spacing:2px}
 .journal-tag{display:inline-block;color:#79856a;background:#eef0e5;border:1px solid #e0e4d5;border-radius:5px;font-size:10px;padding:4px 9px;line-height:1.5}
-.journal-filters{display:flex;gap:8px;margin:20px 0 26px;flex-wrap:wrap}
 .journal-filters button,.journal-button{border:1px solid #cdd5c0;background:#fffdf7;color:#466347;padding:10px 17px;border-radius:8px;font-size:12px;cursor:pointer}
 .journal-filters .selected,.journal-button:hover{background:#355d49;color:#fff5da;border-color:#355d49}
 .journal-page button:focus-visible,.journal-page summary:focus-visible{outline:2px solid #527650;outline-offset:3px}
@@ -40,7 +39,6 @@
 .flame-card p{position:relative;margin-bottom:0;font-size:12px}
 .journal-card[hidden]{display:none}
 .portrait-card{padding-top:32px;background:linear-gradient(155deg,#fffef8 60%,#edf0e3)}
-.portrait-seal{position:absolute;top:22px;right:22px;display:grid;place-items:center;width:56px;height:66px;border:1px solid #cdd6bf;border-radius:28px 28px 9px 9px;font:27px var(--font-serif);color:#7d9372;background:#e7eddd77}
 .portrait-card>.journal-eyebrow{max-width:calc(100% - 70px)}
 .portrait-card h3{font-size:25px;max-width:100%}
 .journal-card details{border-top:1px solid #e0e4d7;padding-top:14px;margin-top:18px}

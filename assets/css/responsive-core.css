@@ -70,11 +70,6 @@
   }
   
   /* 输入区域: 压缩高度 */
-  .tavern-input-wrapper,
-  .tavern-footer {
-    min-height: 48px !important;
-    padding: 4px 8px !important;
-  }
   
   .tavern-input {
     height: 28px !important;
@@ -83,13 +78,6 @@
   }
   
   /* 工具栏按钮: 缩小 */
-  .tavern-actions button,
-  .world-actions button {
-    width: 32px !important;
-    height: 32px !important;
-    font-size: 13px !important;
-    padding: 0 !important;
-  }
 }
 
 /* ===== 手机横屏 - 紧凑模式 (500px < height ≤ 650px) ===== */
@@ -135,13 +123,6 @@ body.keyboard-active {
     gap: 8px !important;
   }
   
-  .creation-form,
-  .creation-preview {
-    max-height: 45% !important;
-    overflow-y: auto !important;
-    font-size: 12px !important;
-  }
-  
   .step-indicator {
     padding: 3px 6px !important;
     gap: 2px !important;
@@ -167,15 +148,6 @@ body.keyboard-active {
   .world-heading h2 {
     font-size: 16px !important;
     letter-spacing: 2px !important;
-  }
-  
-  .world-supplies {
-    font-size: 9px !important;
-    gap: 8px !important;
-  }
-  
-  .world-supplies strong {
-    font-size: 16px !important;
   }
 }
 

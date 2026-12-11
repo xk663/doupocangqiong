@@ -11,8 +11,6 @@
 .has-user-background #view-title .title-cover-layer,
 .has-user-background #view-title .title-motion-toggle {display:none}
 .has-user-background #game-view-tavern .msg-maintext {background:rgba(255,254,249,.94)}
-.has-user-background #game-view-tavern .msg-header,
-.has-user-background #game-view-tavern .msg-actions {background:rgba(248,247,240,.94);border-radius:6px;padding:6px 10px}
 .has-user-background #game-view-tavern .composer-caption {color:#fff8e8;text-shadow:0 1px 3px #000}
 #settings-panel .settings-tab-sidebar {overflow-y:auto;flex-shrink:0}
 .background-settings {font-size:15px;line-height:1.75;color:var(--text-body)}
