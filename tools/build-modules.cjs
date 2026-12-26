@@ -4,6 +4,7 @@ const path = require('node:path');
 const {buildSync} = require('esbuild');
 const root = path.resolve(__dirname, '..');
 const entries = [
+  {source:'src/llm-engine/index.mts', target:'assets/js/llm-engine.js', global:'TavernLiteEngine'},
   {source:'src/gameplay/practice-core.mts', target:'assets/js/practice-core.js', global:'PracticeCore'},
   {source:'src/turn/replay-guard.mts', target:'assets/js/replay-guard.js', global:'ReplayGuard'},
   {source:'src/turn/turn-engine.mts', target:'assets/js/turn-engine.js', global:'createTurnEngine', named:true},
@@ -14,13 +15,16 @@ const entries = [
 function compile({source, global, named = false}) {
   const returned = named ? 'return api.' + global + ';' : 'return api;';
   const exported = named ? 'module.exports = {' + global + '};' : 'module.exports = ' + global + ';';
+  const browserGlobal = global === 'TavernLiteEngine'
+    ? "\nvar __tavernLiteRoot = typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : null); if (__tavernLiteRoot) __tavernLiteRoot.TavernLiteEngine = TavernLiteEngine;"
+    : '';
   const result = buildSync({
     absWorkingDir:root, entryPoints:[source], bundle:true, write:false,
     format:'iife', globalName:'api', platform:'browser', target:'es2022', charset:'utf8',
     // Scope the emitted strict-mode directive inside this entry. An eager script
     // is later concatenated with classic scripts that rely on their own scope.
     banner:{js:'/* Generated from '+source+' by npm run build:modules. */\nvar '+global+' = (function () {'},
-    footer:{js:returned+"\n})();\nif (typeof module !== 'undefined' && module.exports) "+exported}
+    footer:{js:returned+"\n})();"+browserGlobal+"\nif (typeof module !== 'undefined' && module.exports) "+exported}
   });
   return result.outputFiles[0].text;
 }

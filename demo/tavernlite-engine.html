@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>TavernLite Engine 调试页</title>
+  <link rel="stylesheet" href="../assets/css/llm-engine.css">
+</head>
+<body class="llm-engine-demo">
+  <header>
+    <div><h1>TavernLite Engine</h1><p>独立前端 LLM 引擎 · 预览、流式请求与提交回归页</p></div>
+    <span class="llm-badge" id="engine-version">加载中</span>
+  </header>
+  <main class="llm-grid">
+    <section>
+      <div class="llm-card">
+        <h2>本轮输入</h2>
+        <label for="llm-input">玩家输入</label>
+        <textarea id="llm-input">我决定进入森林，寻找夜间线索。</textarea>
+        <label for="llm-mode">请求模式</label>
+        <select id="llm-mode"><option value="mock">模拟 provider</option><option value="openai">OpenAI 兼容接口</option></select>
+        <label for="llm-base-url">Base URL（真实接口模式）</label>
+        <input id="llm-base-url" value="https://api.openai.com/v1" autocomplete="off">
+        <label for="llm-model">模型</label>
+        <input id="llm-model" value="demo-model" autocomplete="off">
+        <label for="llm-key">Key（只留在当前页面内存）</label>
+        <input id="llm-key" type="password" autocomplete="off">
+        <div class="llm-actions"><button id="preview">预览最终请求</button><button id="send">发送并提交</button><button class="secondary" id="cancel" disabled>停止生成</button><button class="secondary" id="export">导出脱敏配置</button></div>
+        <div class="llm-status" id="status">正在初始化模拟配置</div>
+      </div>
+      <div class="llm-card">
+        <h2>模型原始回复</h2>
+        <div class="llm-output" id="output">尚未生成</div>
+      </div>
+    </section>
+    <section>
+      <div class="llm-card"><h2>提示词检查器</h2><pre id="inspector">等待预览</pre></div>
+      <div class="llm-card"><h2>事件日志</h2><pre id="events">暂无事件</pre></div>
+    </section>
+  </main>
+  <script src="../assets/js/llm-engine.js"></script>
+  <script>
+    (() => {
+      const $ = id => document.getElementById(id);
+      const api = (typeof globalThis !== 'undefined' ? globalThis : window).TavernLiteEngine;
+      let engine, sessionId, activeProvider;
+      const eventLines = [];
+      const show = (node, value) => { node.textContent = typeof value === 'string' ? value : JSON.stringify(value, null, 2); };
+      const log = value => { eventLines.push(`[${new Date().toLocaleTimeString()}] ${typeof value === 'string' ? value : JSON.stringify(value)}`); if (eventLines.length > 30) eventLines.shift(); show($('events'), eventLines.join('\n')); };
+      const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+      function mockProvider() {
+        return { generate: async (_connection, request, callbacks) => { const input = request.messages.at(-1).content; const result = `<status>HP:80</status>你在${input.includes('森林') ? '森林边缘' : '王城'}发现了一个秘密。`; for (const part of result.match(/.{1,4}/gu) || []) { await wait(55); callbacks.onToken(part); } return {content: result}; } };
+      }
+      async function configure() {
+        const storage = api.createMemoryStorage();
+        engine = new api.TavernEngine({storage, getGameState: () => ({player: {name: '演示旅人', location: '王城', level: 3}, scene: {description: '夜色下的王城'}, description: '演示世界设定', behavior: '保持叙事清晰', scenario: '独立调试场景'})});
+        await engine.init();
+        await engine.saveConnection({id: 'demo-connection', name: '演示连接', baseUrl: $('llm-base-url').value, model: $('llm-model').value, stream: true});
+        await engine.importPreset({id: 'demo-preset', name: '演示预设', settings: {temperature: .8, top_p: .95, max_tokens: 512, max_context: 4096}, prompts: [{identifier: 'main', role: 'system', content: '{{description}} 玩家名为 {{user}}。'}, {identifier: 'scenario', role: 'system', content: '{{scenario}}'}, {identifier: 'chatHistory', marker: true}, {identifier: 'userInput', marker: true}], prompt_order: [{identifier: 'main'}, {identifier: 'scenario'}, {identifier: 'chatHistory'}, {identifier: 'userInput'}]});
+        await engine.importWorldbook({id: 'demo-worldbook', name: '演示世界书', entries: [{id: 'night', keys: ['森林', '王城'], content: '夜间规则：守卫会检查出城者。', position: 'before'}]});
+        await engine.importRegexProfile({id: 'demo-regex', name: '演示正则', scripts: [{id: 'output', scriptName: '输出词替换', findRegex: '秘密', replaceString: '线索', stage: 'output'}, {id: 'display', scriptName: '隐藏状态', findRegex: '<status>[\\s\\S]*?<\\/status>\\s*', replaceString: '', stage: 'display'}]});
+        await engine.connection.use('demo-connection'); await engine.preset.use('demo-preset'); await engine.worldbook.enable(['demo-worldbook']); await engine.regex.use('demo-regex');
+        sessionId = await engine.sessions.forSave('demo-save');
+        for (const type of ['generation:start', 'generation:delta', 'generation:complete', 'generation:abort', 'generation:error']) engine.addEventListener(type, event => log(`${type} ${JSON.stringify(event.detail)}`));
+        $('engine-version').textContent = `v${api.ENGINE_VERSION}`; $('status').textContent = '已就绪。预览不会写入历史。';
+      }
+      async function preview() { try { const value = await engine.preview({sessionId, input: $('llm-input').value}); show($('inspector'), value); $('status').textContent = '预览完成，未发起请求。'; } catch (error) { $('status').textContent = error.message; } }
+      async function send() {
+        $('send').disabled = true; $('cancel').disabled = false; $('output').textContent = '';
+        try {
+          if ($('llm-mode').value === 'openai') { await engine.saveConnection({id: 'demo-connection', name: '当前连接', baseUrl: $('llm-base-url').value, model: $('llm-model').value, apiKey: $('llm-key').value, stream: true}); activeProvider = new api.OpenAICompatibleProvider(); engine.provider = activeProvider; }
+          else { engine.provider = mockProvider(); }
+          const result = await engine.generate({sessionId, input: $('llm-input').value, onToken: chunk => { $('output').textContent += chunk; }}); $('output').textContent = result.displayContent; $('status').textContent = `已提交，耗时 ${result.durationMs}ms。`;
+        } catch (error) { if (error.name !== 'AbortError') $('status').textContent = error.message; else $('status').textContent = '已取消，本轮未提交。'; }
+        finally { $('send').disabled = false; $('cancel').disabled = true; }
+      }
+      $('preview').addEventListener('click', preview); $('send').addEventListener('click', send); $('cancel').addEventListener('click', () => engine.abort({sessionId}));
+      $('export').addEventListener('click', async () => show($('inspector'), await engine.exportConfig()));
+      window.addEventListener('DOMContentLoaded', () => configure().catch(error => $('status').textContent = error.message));
+    })();
+  </script>
+</body>
+</html>
