@@ -19,7 +19,7 @@ test('custom profiles enter actual model whitelist and locked facts enter main p
 });
 function ui(){const nodes={},notices=[],store=new Map();const el=id=>nodes[id]??={value:'',focus(){}};
  const s={TavernCore:core,GameState:{phase:'game',player:{name:'玩家'}},tavernState:{activeChatId:'chat',isSending:false,isLoading:false,tavernSettings:{id:'main'}},WorldMapBridge:{isBusy:()=>false},showToast:(msg,type)=>notices.push({msg,type}),document:{getElementById:el},saveToLocalStorage:()=>true,switchGameView(){},DoupoPanels:{rankTab:'beauties',rankings(){}},console};
- s.db={tavernSettings:{async put(v){store.set(v.id,core.clone(v));}},async transaction(mode,tables,fn){const old=new Map(store);try{await fn();}catch(e){store.clear();for(const[k,v]of old)store.set(k,v);throw e;}}};vm.createContext(s);vm.runInContext(fs.readFileSync('assets/js/beauty-roster.js','utf8'),s);return{s,el,notices,store};
+ s.db={tavernSettings:{async put(v){store.set(v.id,core.clone(v));}},async transaction(mode,tables,fn){const old=new Map(store);try{await fn();}catch(e){store.clear();for(const[k,v]of old)store.set(k,v);throw e;}}};require('./helpers/game-services.cjs')(s);vm.runInContext(fs.readFileSync('assets/js/beauty-roster.js','utf8'),s);return{s,el,notices,store};
 }
 test('editing durably commits together with player, rollback cannot create phantom characters',async()=>{
  const{s,store}=ui();assert.equal(await s.BeautyRoster.commit({type:'add',name:'柳知秋'}),true);assert.equal(store.get('main').playerState.beautyChronicle.roster.custom.length,1);const previous=s.GameState.player;s.db.tavernSettings.put=async()=>{throw Error('quota');};assert.equal(await s.BeautyRoster.commit({type:'add',name:'药童'}),false);assert.equal(s.GameState.player,previous);
@@ -29,6 +29,16 @@ test('an edit cannot cross a changed chat or overwrite newer player state',async
 test('interaction appends a draft, does not auto-send or mutate resources, and free action requires intent',()=>{
  const{s,el}=ui();el('tavern-input').value='已有草稿';el('beauty-action-0').value='invite';el('beauty-intent-0').value='去坊市';const before=JSON.stringify(s.GameState);s.BeautyRoster.draft('小医仙',0);assert.ok(el('tavern-input').value.startsWith('已有草稿'));assert.ok(el('tavern-input').value.includes('可以拒绝'));assert.equal(JSON.stringify(s.GameState),before);
  const draft=el('tavern-input').value;el('beauty-action-0').value='free';el('beauty-intent-0').value='';s.BeautyRoster.draft('小医仙',0);assert.equal(el('tavern-input').value,draft);
+});
+test('empty relationships are concise and partial or locked facts remain visible and editable',()=>{
+ const {s}=ui();
+ assert.match(s.BeautyRoster.controls('云韵',0),/尚无关系记录/);
+ s.GameState.player.beautyChronicle={records:{'云韵':{stance:'同行',locks:{trust:true}}}};
+ const html=s.BeautyRoster.controls('云韵',0);
+ assert.match(html,/<dt>立场<\/dt><dd>同行/);
+ assert.match(html,/<dt>信任<\/dt><dd>尚未确认<small> · 已锁定/);
+ assert.doesNotMatch(html,/<dt>恩怨<\/dt>/);
+ for(const field of roster.relations)assert.ok(html.includes('beauty-edit-0-'+field));
 });
 test('original names and backgrounds remain inert HTML in controls and management',()=>{const{s}=ui();s.GameState.player.beautyChronicle=roster.edit(null,{type:'add',name:'<img onerror=x>',bio:'</textarea><script>x</script>'});const html=s.BeautyRoster.management()+s.BeautyRoster.controls('<img onerror=x>',0);assert.ok(!html.includes('<script>'));assert.ok(!html.includes('<img onerror=x>'));assert.ok(html.includes('&lt;'));
 });

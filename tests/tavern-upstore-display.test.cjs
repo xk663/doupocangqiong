@@ -9,7 +9,8 @@ const html=appSource();
 function setup(){
   const typing={textContent:''},state={TavernCore:core,parser:core.streamParser(),ensureCurrent(){},document:{getElementById:()=>typing}};
   vm.createContext(state);
-  vm.runInContext(html.match(/parser\.onTag\(function\(tag, text\)[^\n]+/)[0],state);
+  require('./helpers/game-services.cjs')(state);
+  state.parser.onTag(state.TurnRuntime.paint);
   vm.runInContext(html.match(/function parseUpstore\([^]*?\n\}/)[0],state);
   return {state,typing};
 }

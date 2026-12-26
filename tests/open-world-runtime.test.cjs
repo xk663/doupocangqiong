@@ -19,7 +19,7 @@ test('actual assembled model prompt receives the open-world guardrails',()=>{
   assert.ok(match,'assembler exists');
   const state={TavernCore,OpenWorldRuntime,GameState:{player:{name:'旅人'},settings:{apis:[]}},tavernState:{characterCard:{name:'旅人'},tavernSettings:{},},WorldState:{location:'乌坦城',specificSpot:'城门'},
     getStyleGuide(){return '开放世界测试';},NPC_DYNAMIC_RULES:['NPC测试规则'],buildProtocolSystemPrompt(){return ''},StoryQuests:{protocol:'',context(){return ''}},console,Set,Date,JSON,Math,Object,Array,String,Number,RegExp};
-  vm.createContext(state);
+  require('./helpers/game-services.cjs')(state);
   vm.runInContext(match[0],state);
   const result=state.assembleTavernPrompt({userInput:'观察城门',preview:true,openWorldState:{mode:'character',facts:[],knowledge:[],events:[],changes:[],focus:[]}});
   const outbound=result.messages.map(m=>m.content).join('\n');

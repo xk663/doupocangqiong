@@ -1,56 +1,86 @@
 /* Jade navigation, warm paper ledgers, and code-drawn ornamental seals. */
-.journal-page{flex:1;min-height:0;overflow:auto;padding:38px clamp(20px,4vw,64px) 50px;background:radial-gradient(ellipse at 95% 0,#d8dec65c,transparent 48%),repeating-linear-gradient(0deg,#8b977604 0 1px,transparent 1px 5px),#f4f3eb;color:#344a3d}
-.journal-heading{display:flex;align-items:center;justify-content:space-between;gap:22px;padding-bottom:25px;border-bottom:1px solid #d7dccd;margin-bottom:24px}
-.journal-eyebrow{display:block;font-size:10px;letter-spacing:3px;color:#8c805e;margin-bottom:13px}
-.journal-heading h1{font:600 clamp(27px,3vw,40px)/1.35 var(--font-serif);color:#294c3b;margin:0 0 12px;letter-spacing:4px}
-.journal-page p{line-height:1.9;font-size:13px;color:#627062;margin:10px 0;overflow-wrap:anywhere}
+.journal-page{flex:1;min-height:0;overflow:auto;padding:38px clamp(20px,4vw,64px) 50px;background:var(--paper-wash),repeating-linear-gradient(0deg,#8e786004 0 1px,transparent 1px 5px),var(--paper-0);color:var(--ink)}
+.journal-heading{display:flex;align-items:center;justify-content:space-between;gap:22px;padding-bottom:25px;border-bottom:1px solid var(--line);margin-bottom:24px}
+.journal-eyebrow{display:block;font-size:10px;letter-spacing:3px;color:var(--ink-faint);margin-bottom:13px}
+.journal-heading h1{font:600 clamp(27px,3vw,40px)/1.35 var(--font-serif);color:var(--ink-strong);margin:0 0 12px;letter-spacing:4px}
+.journal-page p{line-height:1.9;font-size:13px;color:var(--ink-muted);margin:10px 0;overflow-wrap:anywhere}
 .journal-heading p{margin:0;max-width:650px}
-.journal-metric{padding:6px 6px 6px 24px;border-left:1px solid #c8cebd;min-width:100px;text-align:center}
-.journal-metric strong{display:block;font:500 32px/1.4 var(--font-serif);color:#38624a}
-.journal-metric span{display:block;font-size:10px;letter-spacing:2px;color:#83917b}
-.journal-note{font-size:11px;line-height:1.8;color:#778269;border-left:2px solid #b6bb91;padding:8px 14px;margin:15px 0 24px;background:#e9ebdf88}
+.journal-metric{padding:6px 6px 6px 24px;border-left:1px solid var(--line);min-width:100px;text-align:center}
+.journal-metric strong{display:block;font:500 32px/1.4 var(--font-serif);color:var(--gold-ink)}
+.journal-metric span{display:block;font-size:10px;letter-spacing:2px;color:var(--ink-faint)}
+.journal-note{font-size:11px;line-height:1.8;color:var(--ink-muted);border-left:2px solid var(--line-strong);padding:8px 14px;margin:15px 0 24px;background:var(--paper-1)}
 .journal-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:20px;align-items:stretch}
-.journal-card{background:#fffef8;border:1px solid #dce0d1;border-radius:16px;padding:26px;min-width:0;box-shadow:0 5px 18px #24463405;position:relative;overflow:hidden}
-.journal-card h3{font:600 20px/1.5 var(--font-serif);color:#335b43;margin:0 0 12px}
-.journal-card h2{font:500 27px/1.5 var(--font-serif);color:#31563f;margin:9px 0}
-.journal-card h4{font-size:12px;font-weight:500;color:#8c805e;margin:24px 0 8px;letter-spacing:2px}
-.journal-tag{display:inline-block;color:#79856a;background:#eef0e5;border:1px solid #e0e4d5;border-radius:5px;font-size:10px;padding:4px 9px;line-height:1.5}
-.journal-filters button,.journal-button{border:1px solid #cdd5c0;background:#fffdf7;color:#466347;padding:10px 17px;border-radius:8px;font-size:12px;cursor:pointer}
-.journal-filters .selected,.journal-button:hover{background:#355d49;color:#fff5da;border-color:#355d49}
-.journal-page button:focus-visible,.journal-page summary:focus-visible{outline:2px solid #527650;outline-offset:3px}
+.journal-card{background:var(--paper-2);border:1px solid var(--line);border-radius:var(--radius-card);padding:var(--space-5);min-width:0;box-shadow:var(--shadow-paper);position:relative;overflow:hidden}
+.journal-card h3{font:600 20px/1.5 var(--font-serif);color:var(--ink-strong);margin:0 0 12px}
+.journal-card h2{font:500 27px/1.5 var(--font-serif);color:var(--ink-strong);margin:9px 0}
+.journal-card h4{font-size:12px;font-weight:500;color:var(--ink-faint);margin:24px 0 8px;letter-spacing:2px}
+.journal-tag{display:inline-block;color:var(--jade-ink);background:var(--jade-soft);border:1px solid var(--line);border-radius:var(--radius-control);font-size:var(--fs-label);padding:4px 9px;line-height:1.5}
+.journal-filters button,.journal-button{border:1px solid var(--line);background:var(--paper-2);color:var(--ink);padding:10px 17px;border-radius:8px;font-size:12px;cursor:pointer}
+.journal-filters .selected,.journal-button:hover{background:var(--action);color:var(--on-action);border-color:var(--action)}
+.journal-page button:focus-visible,.journal-page summary:focus-visible{outline:2px solid var(--action);outline-offset:3px}
 .flame-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr))}
-.flame-card{padding:23px 25px 25px;border-top:2px solid color-mix(in srgb,var(--fire) 50%,#667754);min-height:225px}
+.flame-card{padding:23px 25px 25px;border-top:2px solid color-mix(in srgb,var(--fire) 50%,var(--ink-muted));min-height:225px}
 .flame-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;position:relative}
-.flame-number{font:500 34px/1 var(--font-serif);color:#829275;letter-spacing:-2px}
+.flame-number{font:500 34px/1 var(--font-serif);color:var(--ink-faint);letter-spacing:-2px}
 .flame-ornament{position:absolute;right:13px;bottom:3px;color:var(--fire);opacity:.09;font-size:118px;line-height:1;pointer-events:none}
 .flame-card p{position:relative;margin-bottom:0;font-size:12px}
 .journal-card[hidden]{display:none}
-.portrait-card{padding-top:32px;background:linear-gradient(155deg,#fffef8 60%,#edf0e3)}
-.portrait-card>.journal-eyebrow{max-width:calc(100% - 70px)}
-.portrait-card h3{font-size:25px;max-width:100%}
-.journal-card details{border-top:1px solid #e0e4d7;padding-top:14px;margin-top:18px}
-.journal-page summary{cursor:pointer;color:#5d7955;font-size:12px;line-height:1.7}
-.journal-guide{border:1px solid #d5ddca;border-radius:12px;padding:20px;margin-top:25px;background:#edf0e5}
+/* Ranking portraits are laid out in beauty-art.css. */
+.journal-card details{border-top:1px solid var(--line);padding-top:14px;margin-top:18px}
+.journal-page summary{min-height:var(--tap-size);cursor:pointer;color:var(--ink-muted);font-size:12px;line-height:1.7}
+.journal-guide{border:1px solid var(--line);border-radius:12px;padding:20px;margin-top:25px;background:var(--paper-2)}
 .journal-guide>.journal-grid{margin-top:20px}
 .journal-card dl{display:grid;grid-template-columns:80px 1fr;gap:10px;font-size:12px;margin:18px 0}
-.journal-card dt{color:#829174}.journal-card dd{margin:0;color:#38553d}
-.journal-empty{padding:32px 20px;text-align:center;border:1px dashed #cdd5c1;border-radius:14px;margin:20px 0;background:#ffffff44}
-.journal-empty>span{font-size:36px;color:#a2b192}.journal-empty h3{font:20px var(--font-serif);color:#617d56}
-.self-card{background:linear-gradient(130deg,#344f40,#526d51);color:#e5e6d1}.self-card h2,.self-card p{color:#f0eed9}
-.studio-banner{padding:30px 35px;background:linear-gradient(110deg,#344f43,#688063);border-radius:16px;color:#fff3d8;position:relative;overflow:hidden;margin-bottom:25px}
+.journal-card dt{color:var(--ink-faint)}.journal-card dd{margin:0;color:var(--ink)}
+.journal-empty{padding:32px 20px;text-align:center;border:1px dashed var(--line);border-radius:14px;margin:20px 0;background:var(--paper-1)}
+.journal-empty>span{font-size:36px;color:var(--ink-faint)}.journal-empty h3{font:20px var(--font-serif);color:var(--ink-muted)}
+.self-card{background:var(--night-2);color:var(--night-ink)}.self-card h2,.self-card p{color:var(--night-ink-strong)}
+.studio-banner{padding:30px 35px;background:linear-gradient(110deg,var(--night-1),var(--night-3));border-radius:16px;color:var(--night-ink-strong);position:relative;overflow:hidden;margin-bottom:25px}
 .studio-banner:after{content:'山';position:absolute;right:18px;top:-50px;font:220px var(--font-serif);color:#e6ecd316;pointer-events:none}
-.journal-page .studio-banner h2{font:30px var(--font-serif);margin:8px 0;color:#fff2d7}.studio-banner p,.studio-banner .journal-eyebrow{color:#e0e6d1}
-.studio-card{padding-top:32px}.studio-glyph{display:grid;place-items:center;width:64px;height:68px;border:1px solid #cbd5bc;border-radius:28px 28px 8px 8px;color:#748e61;font:30px var(--font-serif);margin-bottom:25px;background:linear-gradient(#f3f6e9,#e5eddb)}
+.journal-page .studio-banner h2{font:30px var(--font-serif);margin:8px 0;color:var(--night-ink-strong)}.studio-banner p,.studio-banner .journal-eyebrow{color:var(--night-ink)}
+.studio-card{padding-top:32px}.studio-glyph{display:grid;place-items:center;width:64px;height:68px;border:1px solid var(--line);border-radius:28px 28px 8px 8px;color:var(--ink-muted);font:30px var(--font-serif);margin-bottom:25px;background:linear-gradient(var(--paper-2),var(--paper-1))}
 .studio-card .journal-button{width:100%;margin-top:15px}.studio-card .journal-note{min-height:54px;margin-bottom:0}
-.quest-ledger{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}.quest-ledger section>h2{font:20px var(--font-serif);margin:0 0 20px;color:#466345;display:flex;justify-content:space-between}.quest-ledger h2>span{font:12px var(--font-sans);border:1px solid #ccd7c0;border-radius:20px;padding:4px 10px}.quest-card{margin-bottom:15px}.quest-card h3{margin-top:15px}.quest-reward{color:#956d35!important}
-#game-view-summary .summary-container{background:#f4f3eb;min-width:0}.summary-header{padding:25px 30px;background:linear-gradient(100deg,#eff0e4,#fffdf7);flex-wrap:wrap;gap:15px;border-bottom:1px solid #d7dccd}.summary-tabs{padding:14px 25px;gap:8px;background:#edeee3;flex-wrap:wrap}.summary-tab{border:1px solid #d2dac6;border-radius:8px;padding:10px 15px;color:var(--ink-muted)}.summary-tab.active{background:#355d49;color:#fff4d8;border-color:#355d49}.summary-body{padding:30px;min-width:0}.summary-section{border:1px solid #dbe0d1;background:#fffef8;border-radius:14px;padding:24px;margin-bottom:20px}.summary-section h4{font-size:17px;color:#365a40;letter-spacing:2px;margin-bottom:18px}.summary-kv{padding:12px 0;gap:15px}.summary-kv .val{overflow-wrap:anywhere;min-width:0;color:#44573f}.summary-kv .key{color:#829174}
+.quest-ledger{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}.quest-ledger section>h2{font:20px var(--font-serif);margin:0 0 20px;color:var(--ink-strong);display:flex;justify-content:space-between}.quest-ledger h2>span{font:12px var(--font-sans);border:1px solid var(--line);border-radius:20px;padding:4px 10px}.quest-card{margin-bottom:15px}.quest-card h3{margin-top:15px}.quest-card p.quest-reward{color:var(--gold-ink);margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+#game-view-summary .summary-container{background:var(--paper-2);min-width:0}.summary-header{padding:25px 30px;background:var(--paper-2);flex-wrap:wrap;gap:15px;border-bottom:1px solid var(--line)}.summary-tabs{padding:10px 24px;gap:6px;background:var(--paper-1);flex-wrap:wrap}.summary-tab{border:1px solid var(--line);border-radius:8px;padding:10px 15px;color:var(--ink-muted)}.summary-tab.active{background:var(--primary-fill);color:var(--on-gold);border-color:var(--gold-2)}.summary-body{padding:24px max(24px,calc((100% - var(--content-panel-width)) / 2));min-width:0;background:var(--paper-wash),var(--paper-0);overscroll-behavior:contain}.summary-section{border:1px solid var(--line);background:var(--paper-2);border-radius:14px;padding:24px;margin-bottom:20px}.summary-section h4{font-size:17px;color:var(--gold-ink);letter-spacing:2px;margin-bottom:18px}.summary-kv{padding:12px 0;gap:15px}.summary-kv .val{overflow-wrap:anywhere;min-width:0;color:var(--ink)}.summary-kv .key{color:var(--ink-faint)}
 @media(max-width:1050px){.quest-ledger{grid-template-columns:1fr}.journal-page{padding:28px 25px}.journal-heading h1{font-size:29px}}
 @media(max-width:700px){.journal-page{padding:24px 16px 35px}.journal-heading{align-items:flex-start;gap:12px;padding-bottom:18px}.journal-heading h1{font-size:25px;letter-spacing:2px}.journal-heading p{font-size:11px}.journal-metric{min-width:48px;padding:4px 0 4px 10px}.journal-metric strong{font-size:25px}.journal-metric span{font-size:9px;letter-spacing:0}.journal-grid{gap:14px}.journal-card{padding:22px}.journal-page p{font-size:12px}.studio-banner{padding:24px}.summary-body{padding:18px 14px}.summary-header{padding:18px 14px}.summary-tabs{padding:12px;gap:5px}.summary-tab{font-size:11px;padding:8px 10px}.summary-section{padding:18px}.summary-kv .key{width:70px}.journal-eyebrow{letter-spacing:2px}}
-.summary-body .journal-card p{color:#627062;font-size:13px;line-height:1.9;margin:10px 0;overflow-wrap:anywhere}
-.summary-body .journal-guide p{color:#627062;font-size:13px;line-height:1.9}
+.summary-body .journal-card p{color:var(--ink-muted);font-size:13px;line-height:1.9;margin:10px 0;overflow-wrap:anywhere}
+.summary-body .journal-guide p{color:var(--ink-muted);font-size:13px;line-height:1.9}
 @media(max-width:700px){.journal-heading .journal-metric{max-width:43%}.journal-heading .journal-metric strong{font-size:22px;overflow-wrap:anywhere}}
-.ranking-tabs{display:flex;gap:10px;margin-bottom:28px;border-bottom:1px solid #d2dcc7;padding-bottom:14px}.ranking-tabs button{padding:11px 24px;border:1px solid #ccd7bc;border-radius:8px;background:#fffdf5;color:#53724a;font-size:13px}.ranking-tabs button[aria-pressed="true"]{background:#365d49;color:#fff4da;border-color:#365d49}.quest-grade{display:block;font:22px var(--font-serif);color:#74824a;margin-bottom:14px}.quest-card[data-grade="天"]{border-top:3px solid #a77a42}.quest-card[data-grade="地"]{border-top:3px solid #8e78aa}.quest-card[data-grade="玄"]{border-top:3px solid #6b8c99}.quest-card[data-grade="黄"]{border-top:3px solid #a2ad78}
+#game-view-flames .journal-page{position:relative;isolation:isolate;padding:20px clamp(24px,3.4vw,64px) 44px;scrollbar-gutter:stable}
+#game-view-flames .journal-page::before{content:'';position:absolute;inset:0 0 auto;height:260px;background:url('../images/ink/ink-mountain.webp') right 49% / max(74%,640px) auto no-repeat;mix-blend-mode:multiply;opacity:.29;mask-image:linear-gradient(180deg,#000 0%,#0009 52%,transparent),linear-gradient(90deg,transparent 28%,#000 70%);mask-composite:intersect;z-index:-1;pointer-events:none}
+:root[data-theme="night"] #game-view-flames .journal-page::before{filter:invert(1) grayscale(1);mix-blend-mode:screen;opacity:.18}
+.ranking-tabs{display:flex;align-items:center;justify-content:center;gap:clamp(14px,2vw,36px);margin-bottom:20px}
+.ranking-tabs::before,.ranking-tabs::after{content:'';flex:1;height:1px;background:linear-gradient(90deg,transparent,var(--line-strong))}
+.ranking-tabs::after{transform:rotate(180deg)}
+#game-view-flames .ranking-tabs button{position:relative;min-height:44px;padding:6px 14px 10px;background:transparent;color:var(--ink-muted);font:500 17px/1.5 var(--font-serif);letter-spacing:3px}
+#game-view-flames .ranking-tabs button[aria-pressed="true"]{color:var(--gold-ink);font-weight:700;background:linear-gradient(0deg,var(--paper-tint),transparent 85%);box-shadow:inset 0 -2px var(--gold-ink)}
+.ranking-tabs button[aria-pressed="true"]::after{content:'';position:absolute;bottom:-3px;left:calc(50% - 4px);width:8px;height:8px;transform:rotate(45deg);background:var(--gold-ink);outline:2px solid var(--paper-0)}
+.ranking-tabs button:hover{background:var(--paper-1)}
+@media(max-width:700px){#game-view-flames .journal-page::before{opacity:.18}#game-view-flames .journal-page{padding:10px 12px 30px;scrollbar-gutter:auto}.ranking-tabs{gap:8px;margin-bottom:14px}#game-view-flames .ranking-tabs button{padding-inline:10px;font-size:15px;letter-spacing:2px}}
+.quest-grade{display:inline-block;font:18px var(--font-serif);color:var(--gold-ink);margin-right:12px}.quest-card[data-grade="天"]{border-top:3px solid #a77a42}.quest-card[data-grade="地"]{border-top:3px solid #8e78aa}.quest-card[data-grade="玄"]{border-top:3px solid #6b8c99}.quest-card[data-grade="黄"]{border-top:3px solid #a2ad78}
 
-.beauty-api label{display:flex;flex-direction:column;gap:6px;margin:12px 0}.beauty-api input,.beauty-api select{padding:10px;background:var(--bg-card,#fffef8);color:inherit;border:1px solid #cdd5c1;border-radius:7px;max-width:100%}.beauty-api label:has(input[type=checkbox]){flex-direction:row;align-items:center}.beauty-current{margin-top:22px}.beauty-current dl{display:grid;grid-template-columns:44px 1fr;gap:8px}.beauty-current dd{margin:0}.beauty-current small{color:#86927a}
-.beauty-manager{margin-bottom:22px}.beauty-create{display:grid;gap:12px;max-width:700px}.beauty-create label,.beauty-actions label,.beauty-correction label{display:flex;flex-direction:column;gap:7px;margin:10px 0;color:#63775e;font-size:12px}.beauty-create input,.beauty-create textarea,.beauty-actions textarea,.beauty-actions select,.beauty-correction input{box-sizing:border-box;width:100%;padding:10px;border:1px solid #d2dbc8;border-radius:7px;background:#fffdf5;color:#365541;font:inherit}.beauty-create textarea,.beauty-actions textarea{min-height:88px;resize:vertical}.beauty-relations{padding-top:8px;margin-top:14px;border-top:1px solid #e3e8d8}.beauty-relations dl{display:grid;grid-template-columns:38px minmax(0,1fr);gap:9px;font-size:12px;color:#60725a}.beauty-relations dt{color:#8b987e}.beauty-relations dd{margin:0;overflow-wrap:anywhere}.beauty-correction label.beauty-lock{flex-direction:row;align-items:center;gap:6px}.beauty-lock input{width:auto}.beauty-order{display:flex;flex-wrap:wrap;gap:10px;border-top:1px solid #e3e8d8;margin-top:18px;padding-top:14px}.beauty-order button{border:0;background:transparent;color:#7c8e70;font-size:11px;cursor:pointer}.beauty-order button:hover{color:#365d49}.beauty-manager p,.beauty-current p,.beauty-correction p,.beauty-actions p{overflow-wrap:anywhere}.beauty-manager .journal-button{margin:5px 6px 5px 0}.people-grid{align-items:start}
-.beauty-correction textarea{box-sizing:border-box;width:100%;min-height:88px;resize:vertical;padding:10px;border:1px solid #d2dbc8;border-radius:7px;background:#fffdf5;color:#365541;font:inherit}
+.beauty-api label{display:flex;flex-direction:column;gap:6px;margin:12px 0}.beauty-api input,.beauty-api select{padding:10px;background:var(--bg-card,var(--paper-2));color:inherit;border:1px solid var(--line);border-radius:7px;max-width:100%}.beauty-api label:has(input[type=checkbox]){flex-direction:row;align-items:center}.beauty-current{margin-top:22px}.beauty-current dl{display:grid;grid-template-columns:44px 1fr;gap:8px}.beauty-current dd{margin:0}.beauty-current small{color:var(--ink-faint)}
+.beauty-manager{margin-bottom:22px}.beauty-create{display:grid;gap:12px;max-width:700px}.beauty-create label,.beauty-actions label,.beauty-correction label{display:flex;flex-direction:column;gap:7px;margin:10px 0;color:var(--ink-muted);font-size:12px}.beauty-create input,.beauty-create textarea,.beauty-actions textarea,.beauty-actions select,.beauty-correction input{box-sizing:border-box;width:100%;padding:10px;border:1px solid var(--line);border-radius:7px;background:var(--paper-2);color:var(--ink);font:inherit}.beauty-create textarea,.beauty-actions textarea{min-height:88px;resize:vertical}.beauty-relations{padding-top:8px;margin-top:14px;border-top:1px solid var(--paper-1)}.beauty-relations dl{display:grid;grid-template-columns:38px minmax(0,1fr);gap:9px;font-size:12px;color:var(--ink-muted)}.beauty-relations dt{color:var(--ink-faint)}.beauty-relations dd{margin:0;overflow-wrap:anywhere}.beauty-correction label.beauty-lock{flex-direction:row;align-items:center;gap:6px}.beauty-lock input{width:auto}.beauty-order{display:flex;flex-wrap:wrap;gap:10px;border-top:1px solid var(--paper-1);margin-top:18px;padding-top:14px}.beauty-order button{border:0;background:transparent;color:var(--ink-faint);font-size:11px;cursor:pointer}.beauty-order button:hover{color:var(--gold-ink)}.beauty-manager p,.beauty-current p,.beauty-correction p,.beauty-actions p{overflow-wrap:anywhere}.beauty-manager .journal-button{margin:5px 6px 5px 0}.people-grid{align-items:start}
+.beauty-correction textarea{box-sizing:border-box;width:100%;min-height:88px;resize:vertical;padding:10px;border:1px solid var(--line);border-radius:7px;background:var(--paper-2);color:var(--ink);font:inherit}
+
+#game-view-quests .journal-page {padding-inline:max(18px,calc((100% - var(--content-panel-width)) / 2))}
+.quest-ledger section>h2 {align-items:center;gap:8px}
+.quest-ledger section>h2 span {color:var(--ink-muted);background:var(--paper-1);font-variant-numeric:tabular-nums}
+.quest-ledger section:first-child>h2 span {background:var(--surface-muted);color:var(--gold-ink)}
+.quest-ledger section:nth-child(2)>h2 span {background:var(--jade-soft);color:var(--jade-ink)}
+.quest-ledger .journal-empty {margin-top:0;border-radius:var(--radius-card)}
+.journal-empty>span {color:var(--gold-ink);font:32px var(--font-serif)}
+.journal-empty h3 {margin-top:var(--space-3);color:var(--ink-strong)}
+@media(max-width:499px) {
+  .summary-header {padding:12px;gap:8px}
+  .summary-header .summary-resources {gap:6px}
+  .summary-tabs {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:8px 10px;gap:4px}
+  .summary-tab {padding:6px 1px;font-size:var(--fs-label)}
+}
+@media (max-height:520px) {
+  .summary-container {overflow-y:auto;overscroll-behavior:contain}
+  .summary-header {padding:10px 14px;gap:8px;flex:none}
+  .summary-tabs {padding:6px 12px}
+  .summary-body {flex:1 0 auto;overflow:visible;padding:14px}
+}

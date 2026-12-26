@@ -5,7 +5,7 @@ function setup(features){
  function element(active=false){const classes=new Set(active?['active']:[]);return {classes,changes:0,attrs:{},classList:{toggle(name,on){if(classes.has(name)!==on){on?classes.add(name):classes.delete(name);this.owner.changes++;}}},setAttribute(k,v){this.attrs[k]=v;},removeAttribute(k){delete this.attrs[k];}};}
  for(const id of ids){views[id]=element(id==='tavern');views[id].classList.owner=views[id];buttons[id]=element(id==='tavern');buttons[id].classList.owner=buttons[id];}buttons.tavern.attrs['aria-current']='page';
  const sandbox={document:{getElementById:id=>views[id.replace('game-view-','')],querySelector:selector=>buttons[selector.match(/data-view="([^"]+)"/)?.[1]],querySelectorAll:selector=>selector==='.game-subview'?Object.values(views):Object.values(buttons)},summaryActiveTab:'overview',renderEconomyBar(){},renderTimeDisplay(){}};
- for(const [fn,id] of [['buildTavern','tavern'],['buildWorldMap','worldmap'],['buildStudio','studio'],['buildPersonnel','personnel'],['renderSummaryTab','summary'],['buildFlamesView','flames'],['buildQuestsView','quests']])sandbox[fn]=()=>rendered.push(id);
+ for(const [fn,id] of [['buildTavern','tavern'],['buildWorldMap','worldmap'],['buildStudio','studio'],['buildPersonnel','personnel'],['buildPlayerSummary','summary'],['buildFlamesView','flames'],['buildQuestsView','quests']])sandbox[fn]=()=>rendered.push(id);
  const notices=[];sandbox.showToast=message=>notices.push(message);if(features)sandbox.FeatureRuntime=features;
  const source=appSource(),start=source.indexOf('var gameViewRevision ='),end=source.indexOf('\n// ==============================',start);assert.ok(start>0&&end>start);vm.createContext(sandbox);vm.runInContext(source.slice(start,end),sandbox);
  return {views,buttons,rendered,notices,switchView:sandbox.switchGameView};
@@ -15,7 +15,7 @@ test('clicking the current view does not restart its visibility and an unknown v
 
 test('slow optional loading cannot steal navigation from a later chat selection',async()=>{
  let finish;const pending=new Promise(resolve=>{finish=resolve;});
- const s=setup({forView:id=>id==='worldmap'?'world':null,enabled:()=>true,ensureView:()=>pending});
+ const s=setup({forView:id=>id==='worldmap'?'world':null,enabled:()=>true,ensureView:id=>id==='worldmap'?pending:Promise.resolve()});
  const map=s.switchView('worldmap');assert.ok(s.views.tavern.classes.has('active'));
  await s.switchView('personnel');finish();assert.equal(await map,false);
  assert.ok(s.views.personnel.classes.has('active'));assert.ok(!s.rendered.includes('worldmap'));

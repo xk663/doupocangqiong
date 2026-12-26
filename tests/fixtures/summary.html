@@ -3,4 +3,7 @@ var GameState={phase:'game',player:{name:'测试旅人',realm:'斗者 · 一星'
 var fixtureChat={id:'isolated',messages:[{id:'m1',role:'assistant',content:'你抵达青山镇。小医仙借给你一本药草图录，你答应归还。向导说青莲地心火的线索或许在石漠城。你的身体状态为轻伤，尚未完全恢复。',turnBefore:{player:{realm:'斗之气 · 七段',soulRealm:'凡境',inventory:[{name:'回气丹',qty:3},{name:'干粮',qty:1}],skills:[]}}}]};
 function getActiveChat(){return fixtureChat;}function showToast(t){document.getElementById('status').textContent=t;}var db={tavernSettings:{async put(v){document.getElementById('status').textContent='模拟保存成功';}},async transaction(_,__,fn){await fn();}};function saveToLocalStorage(){return true;}
 function switchGameView(id){document.getElementById('summary-body').style.display=id==='summary'?'block':'none';document.getElementById('fixture-tavern').style.display=id==='tavern'?'block':'none';if(id==='summary')SummaryUI.render();else if(id!=='tavern')showToast('已请求跳转：'+id+'（隔离预览）');}function switchSummaryTab(id){showToast('已请求概要分栏：'+id+'（隔离预览）');}function renderTavernMessages(){document.getElementById('tavern-messages').innerHTML=fixtureChat.messages.map(m=>'<span class="summary-message-anchor" data-summary-message="'+m.id+'"></span><p>'+TavernCore.escapeHtml(m.content)+'</p>').join('');}var DoupoPanels={rankings(){showToast('人物档案入口（隔离预览）');}};
-</script><script src="assets/js/summary-ui.js"></script><script>SummaryUI.render();</script></body></html>
+</script><script src="assets/js/game-state.js"></script>
+<script src="assets/js/game-storage.js"></script>
+<script src="assets/js/game-transactions.js"></script>
+<script src="assets/js/summary-ui.js"></script><script>SummaryUI.render();</script></body></html>

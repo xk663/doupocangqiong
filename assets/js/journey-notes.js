@@ -34,12 +34,6 @@ var JourneyNotes = (() => {
     ['北窑就是火源','北窑先亮是有用的证词，但青釉也能反光。还缺少能辨认热源的现场证据。'],
     ['两处可能看见同一束反光','两份口述不必有一份是假话。风孔和时差支持反光的解释。这宗旧案能排除“见光即有火”，还不能证明青莲地心火在此。']
   ];
-  const methods = {
-    breath:['数息收气','我把一周天拆作三段，只在换息时留意斗气散在哪一段。先试一遍，若气息不稳便停下。'],
-    posture:['换势复练','我保持原来的吐纳节奏，只放松肩肘，比较同一处经脉在换势前后的滞涩。'],
-    mentor:['请人听息','我先确认附近是否有愿意指点、也懂这门功法的人。如能请教，请其听我走半个周天，指出一处可复验的偏差。'],
-    verify:['复验并尝试过关','我按上次观察重走原来的周天，再撤去刚才的辅助，试能否独立稳住。若仍散气，记下与上次不同之处；只有积累与身体条件确实足够，才尝试正式突破。']
-  };
   function cluePanel(){
     if(!enabled('atlas'))return '';
     const note=GameState.player.flameCase||{}, seen=Array.isArray(note.seen)?note.seen:[];
@@ -52,23 +46,25 @@ var JourneyNotes = (() => {
   function updateCase(change){
     if(!available('atlas'))return;
     if(caseBlocked()){showToast('请先结束当前操作并确认此页面可写，再记入调查手记','info');return;}
-    const old=GameState.player,next=TavernCore.clone(old);
+    const next=TavernCore.clone(GameState.player);
     next.flameCase=change(next.flameCase||{seen:[]});
-    GameState.player=next;
-    if(!saveToLocalStorage()){GameState.player=old;showToast('调查手记未能保存','error');return;}
+    try { GameTransactions.local({player:next},{failure:'调查手记未能保存'}); }
+    catch(error){showToast(error.message,'error');return;}
     if(typeof FlameUI!=='undefined')FlameUI.render();
   }
   function clue(i){if(Number.isInteger(i)&&exhibits[i])updateCase(n=>({...n,seen:[...new Set([...(n.seen||[]),i])]}));}
   function conclude(i){if(Number.isInteger(i)&&conclusions[i])updateCase(n=>[0,1,2].every(k=>n.seen.includes(k))?{...n,answer:i}:n);}
   function practicePanel(){
-    if(!enabled('residence'))return '';
+    if(!enabled('residence') || typeof PracticeCore==='undefined')return '';
+    const {methods}=PracticeCore;
     const log=GameState.player.breathPractice||[],esc=TavernCore.escapeHtml;
     return '<section class="res-proposal"><div><h3>静修课 · 稳住一个周天</h3><p>引得气来，却未必留得住。选一种方法，只改变一个条件，再看散气发生在哪里。</p>'+
       log.slice(-3).map(r=>'<p><strong>'+esc(r.method)+'</strong> · '+esc(r.observation)+'</p>').join('')+
       Object.entries(methods).filter(([id])=>id!=='verify'||log.length).map(([id,[title]])=>'<button class="res-text-button" onclick="JourneyNotes.practice(\''+id+'\')">'+title+' ↗</button>').join('')+'</div></section>';
   }
   function practice(id){
-    if(!available('residence'))return;
+    if(!available('residence') || typeof PracticeCore==='undefined')return;
+    const {methods}=PracticeCore;
     if(!Object.hasOwn(methods,id))return;
     if(id==='verify'&&!GameState.player.breathPractice?.length)return;
     const log=GameState.player.breathPractice||[];
@@ -79,13 +75,7 @@ var JourneyNotes = (() => {
     if(typeof SceneDialogue!=='undefined')return SceneDialogue.draft(text,'residence');
   }
   function recordPractice(player,user,body){
-    if(!enabled('residence'))return;
-    const method=Object.values(methods).find(([label])=>user?.content?.startsWith('【静修课 · '+label+'】'));
-    if(!method)return;
-    const visible=TavernCore.proseText(TavernCore.parseOutput(body.replace(/<(think|thinking|sum|vars|option|ui_sys|[a-z_]+_updates)\b[^>]*>[\s\S]*?(?:<\/\1>|$)/gi,'')).maintext);
-    const sentences=visible.match(/[^。！？\n]+[。！？]?/g)||[];
-    const quote=sentences.filter(s=>/周天|散气|吐纳|换息|气息|经脉|突破|指点/.test(s)).slice(-2).join('').slice(0,360);
-    if(quote)player.breathPractice=(player.breathPractice||[]).filter(r=>r.turn!==user.id).concat({turn:user.id,method:method[0],observation:quote}).slice(-12);
+    if(enabled('residence') && typeof PracticeCore!=='undefined')PracticeCore.recordPractice(player,user,body,TavernCore);
   }
   return {cluePanel,clue,conclude,practicePanel,practice,recordPractice};
 })();

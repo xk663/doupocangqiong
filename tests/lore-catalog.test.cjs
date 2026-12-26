@@ -18,7 +18,7 @@ test('actual startup migration saves archive and catalogue atomically, and rolls
  const h=appSource(),source=h.match(/async function upgradeLoreCatalogBooks\([^]*?\n\}/)[0];
  for(const fail of [false,true]){
   const original={id:'b',name:'斗破苍穹世界观',entries:[oldSea()]},records=new Map([['b',core.clone(original)]]),state={LoreCatalog:catalog,console:{warn(){}},db:{lorebooks:{async get(id){return records.get(id);},async put(b){if(fail&&b.catalogVersion===3)throw Error('quota');records.set(b.id,core.clone(b));}},async transaction(mode,tables,fn){const before=new Map(records);try{await fn();}catch(e){records.clear();for(const [k,v]of before)records.set(k,v);throw e;}}}};
-  vm.createContext(state);vm.runInContext(source,state);const out=await state.upgradeLoreCatalogBooks([original]);
+  require('./helpers/game-services.cjs')(state);vm.runInContext(source,state);const out=await state.upgradeLoreCatalogBooks([original]);
   if(fail){assert.equal(out.length,1);assert.deepEqual(out[0],original);assert.equal(records.size,1);assert.deepEqual(records.get('b'),original);}
   else{assert.equal(out.length,2);assert.equal(records.get('b').catalogVersion,3);assert.deepEqual(records.get('b-before-canon3').entries,original.entries);const again=await state.upgradeLoreCatalogBooks(out);assert.equal(again.length,2);}
  }

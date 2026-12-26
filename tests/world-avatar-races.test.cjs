@@ -13,7 +13,7 @@ class Node {
  on(){}
  destroy(){if(this.destroyed)throw Error('double destroy');this.destroyed=true;this.remove();for(const n of [...this.children])n.destroy();}
 }
-class Graphics extends Node {rect(){return this;}fill(){return this;}circle(){return this;}stroke(){return this;}ellipse(){return this;}moveTo(){return this;}lineTo(){return this;}closePath(){return this;}quadraticCurveTo(){return this;}}
+class Graphics extends Node {clear(){return this;}rect(){return this;}fill(){return this;}circle(){return this;}stroke(){return this;}ellipse(){return this;}moveTo(){return this;}lineTo(){return this;}closePath(){return this;}quadraticCurveTo(){return this;}}
 function renderer(dom=false){
  const gates=new Map(),backgrounds=new Map(),actors=[],leases=[];
  class Actor {
@@ -90,4 +90,34 @@ test('retrying a failed figure reloads the saved choice without executing a game
  const retry=host.querySelector('[data-map-action=retry-avatar]');assert.equal(retry.hidden,false);assert.equal(retry.disabled,false);
  fail=false;const count=models.length;view.action('retry-avatar',{});await view.renderPromise;
  assert.equal(models.length,count+1);assert.equal(models.at(-1).avatar.id,state.avatarId);assert.equal(retry.hidden,true);assert.equal(commits,0);assert.equal(JSON.stringify(ctx),before);
+});
+
+for(const dom of [false,true])test((dom?'lightweight':'Pixi')+' reuses the terrain, labels and actor while only overlays change',async()=>{
+ const {r,model,leases,actors}=renderer(dom);
+ const m=model('xiaoyan');
+ m.nodes=[{id:'gate',name:'城门',known:true,x:40,y:60},{id:'inn',name:'客栈',known:true,x:66,y:50}];
+ await r.render(m);
+ const {layers,actor,labelRecords,backgroundLease}=r,layout=r.labelLayoutKey;
+ const first=labelRecords[0],label=first.text||first.label;
+ const overlay={...m,selected:'inn',fog:true,pose:{x:45,y:47,direction:1},npcs:[{id:'local',name:'行人',locationId:'gate',x:40,y:60}],
+  nodes:m.nodes.map(n=>({...n,visited:n.id==='gate'})),routes:[{id:'route',a:'gate',b:'inn'}],showRoutes:true,routeIds:['route']};
+ await r.render(overlay);
+ assert.equal(r.layers,layers);assert.equal(r.backgroundLease,backgroundLease);assert.equal(r.actor,actor);
+ assert.equal(r.labelRecords,labelRecords);assert.equal(first.text||first.label,label);assert.equal(r.labelLayoutKey,layout);
+ assert.equal(first.visited,true);assert.equal(labelRecords[1].selected,true);assert.equal(r.pins.length,1);
+ assert.equal(r.actorPosition.x,45);assert.equal(actors.length,1);
+ if(dom){assert.equal(r.layers.fog.hidden,false);assert.equal(r.layers.routes.children.length,1);}
+ await r.render({...overlay,nodes:[m.nodes[0]],npcs:[],routes:[]});
+ assert.equal(r.layers,layers);assert.equal(r.tapTargets.length,1);assert.equal(r.pins.length,0);assert.equal(r.actor,actor);
+ await r.render({...m,form:'convoy'});assert.equal(r.layers,layers);assert.notEqual(r.actor,actor);assert.ok(actor.destroyed);
+ assert.equal(leases.length,dom?0:1);r.destroy();
+ if(!dom)assert.equal(backgroundLease.released,1);
+});
+for(const dom of [false,true])test((dom?'lightweight':'Pixi')+' cancelled avatar loads cannot replace a newer selection or camera',async()=>{
+ const {r,model,gates}=renderer(dom);const m=model('xiaoyan');await r.render(m);
+ r.zoomAt(1.8);const {layers,actor}=r;
+ gates.set('xuner',defer());const stale=r.render(model('xuner'));await flush();
+ await r.render({...m,selected:'new',pose:{x:37,y:41}});gates.get('xuner').resolve();assert.equal(await stale,false);
+ assert.equal(r.layers,layers);assert.equal(r.actor,actor);assert.equal(r.model.selected,'new');assert.equal(r.actorPosition.x,37);assert.equal(r.zoom,1.8);
+ assert.equal(r.pending.size,0);r.destroy();
 });

@@ -36,7 +36,7 @@ const GameTabs = (() => {
   // Opening an absent database in read mode must not create or migrate a save.
   function readChat() {
     return new Promise((resolve, reject) => {
-      const open = indexedDB.open('DoupocangqiongTavern');
+      const open = indexedDB.open(GameStorage.databaseName);
       open.onupgradeneeded = () => open.transaction.abort();
       open.onerror = () => open.error?.name === 'AbortError' ? resolve({}) : reject(open.error);
       open.onsuccess = () => {
@@ -62,20 +62,20 @@ const GameTabs = (() => {
     try {
       const {settings,chat} = await readChat();
       if (!dialog().open || revision !== viewRevision) return;
-      const runtime = JSON.parse(localStorage.getItem('doupo_runtime') || '{}');
-      const player = settings?.playerState && settings.playerStateAt > (runtime.settings?.playerSavedAt || 0)
-        ? settings.playerState : runtime.player;
+      const player = GameStorage.persistedPlayer(GameStorage.readRuntime(), settings);
       el('game-tab-player').textContent = player?.name || '尚未创建角色';
       const rows = chat && (!chat.lifeId || chat.lifeId === player?.lifeId) ? chat.messages : [];
       el('game-tab-story').textContent = (rows || []).filter(m => m.role === 'user' || m.role === 'assistant')
-        .map(m => m.role === 'user' ? '你 · ' + m.content : TavernCore.proseText(TavernCore.parseOutput(m.content).maintext)).join('\n\n') || '暂无已保存的正文';
+        .map(m => m.role === 'user' ? '你 · ' + m.content
+          : TavernCore.proseText(TavernCore.parseOutput(TurnRuntime.visible(m.content)).maintext))
+        .join('\n\n') || '暂无已保存的正文';
     } catch { el('game-tab-story').textContent = '暂时无法读取已保存的剧情，可稍后刷新。'; }
   }
   function signal(data) {
     localStorage.setItem(signalKey, JSON.stringify({...data, from:id, nonce:Math.random()}));
   }
   function busy() {
-    return document.body.inert || activeWrites > 0 || tavernState.isLoading || tavernState.isSending || tavernState.isEditingMemory ||
+    return document.body.inert || activeWrites > 0 || GameTransactions.isBusy() || tavernState.isLoading || tavernState.isSending || tavernState.isEditingMemory ||
       (typeof WorldMapBridge!=='undefined'&&WorldMapBridge.isBusy()) || BattleBridge.isSaving() || SaveManager.isBusy() ||
       !!document.querySelector('.modal-overlay.show, #settings-panel.show');
   }

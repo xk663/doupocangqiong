@@ -5,4 +5,6 @@ test('panning and focal zoom stay bounded on zoomed axes and centered on fitted 
 
 test('resize repaints a visible map even if the animation ticker is already marked running',()=>{const r=renderer(600,500);let draws=0,resizes=0;r.app={renderer:{resize(){resizes++;}},ticker:{started:true},render(){draws++;}};r.resize();assert.equal(resizes,1);assert.equal(draws,1);});
 
+test('idle static maps stop the ticker while animated maps keep it running',()=>{const r=renderer(600,500);let starts=0,stops=0,draws=0;r.app={renderer:{},ticker:{started:false},start(){starts++;},stop(){stops++;},render(){draws++;}};r.active=true;r.motion=true;r.animated=[];r.actor={form:'walk'};r.syncTicker();assert.equal(starts,0);assert.equal(stops,1);assert.equal(draws,1);r.animated=[{obj:{},y:0,phase:0}];r.syncTicker();assert.equal(starts,1);r.actor={form:'flight'};r.animated=[];r.syncTicker();assert.equal(starts,2);});
+
 test('initializing in a hidden subview never poisons the camera with NaN before the first reveal',()=>{const r=renderer(0,0);r.reset();r.transform();assert.ok(Number.isFinite(r.pan.x)&&Number.isFinite(r.pan.y));r.host.getBoundingClientRect=()=>({width:1200,height:650});r.resize();assert.ok(Number.isFinite(r.fit));assert.equal(r.pan.x,0);assert.equal(r.pan.y,0);assert.ok(r.W*r.fit<=1200+.001);assert.ok(r.H*r.fit<=650+.001);});

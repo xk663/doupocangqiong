@@ -10,19 +10,19 @@
 
    登录限流为每 IP 每分钟 60 次、每浏览器每分钟 5 次。浏览器标识由 HttpOnly Cookie 保存；IP 限流同时约束清除 Cookie 的请求。该限流是访问保护，不将浏览器标识作为登录凭证。
 
-2. **Node 与 Vercel 入口**
+2. **Node 入口**
 
-   本地预览：`npm start`。本地认证：`npm run start:auth`，读取被 Git 忽略的 `.env.discord`。公开 Node 站点先运行 `npm run build:vercel`，默认从 `dist/vercel` 服务静态文件，也可用 STATIC_ROOT 指向一个已验收的发布目录。只监听 127.0.0.1，由反向代理终止 HTTPS。
+   本地预览：`npm start`。本地认证：`npm run start:auth`，读取被 Git 忽略的 `.env.discord`。生产 Node 站点建议先运行 `node tools/release.cjs --require-tracked --build`，再通过 `STATIC_ROOT` 指向生成的 `dist/release-*` 目录。只监听 127.0.0.1，由反向代理终止 HTTPS。
 
-   可信代理使用 TRUSTED_PROXY_IPS 指定精确 IP，例如 `127.0.0.1,::1`。只有连接来自可信代理时才解析 X-Forwarded-For，并从右往左排除可信代理节点。代理必须覆盖外部传入的该头；不信任 X-Forwarded-Host/Proto。Vercel 使用平台 ipAddress()，忽略 Node 的代理名单。无法识别地址时登录返回 503，不把所有人归入 unknown。
+   可信代理使用 TRUSTED_PROXY_IPS 指定精确 IP，例如 `127.0.0.1,::1`。只有连接来自可信代理时才解析 X-Forwarded-For，并从右往左排除可信代理节点。代理必须覆盖外部传入的该头；不信任 X-Forwarded-Host/Proto。无法识别地址时登录返回 503，不把所有人归入 unknown。
 
-   Node 默认使用单进程内存会话，重启后需重新登录；配置完整的 UPSTASH_REDIS_REST_URL 和 UPSTASH_REDIS_REST_TOKEN 后使用共享存储。Vercel 必须使用共享存储。命名空间由站点 origin、应用 ID、社区 ID 组成；正式站和测试站隔离。
+   Node 默认使用单进程内存会话，重启后需重新登录；配置完整的 UPSTASH_REDIS_REST_URL 和 UPSTASH_REDIS_REST_TOKEN 后使用共享存储。多进程或多服务器部署应使用共享存储。命名空间由站点 origin、应用 ID、社区 ID 组成；正式站和测试站隔离。
 
    Redis 会话读取使用 EVAL 包装 GET，不使用可能读取副本的普通 GET 或 EVAL_RO。OAuth state 以 Lua 比较并删除；刷新使用租约锁；会话更新使用 XX/KEEPTTL，不能重建已退出的会话。单条 Redis 请求最多 3.5 秒，复查预算 20 秒、释放锁最多另 1 秒，租约 30 秒，认证请求总预算 25 秒。存储故障拒绝访问。
 
 3. **资源与转发**
 
-   所有条件请求和范围请求都先经过认证。HTML、认证和错误响应 no-store；受保护资源 private, no-cache，使用 ETag/Last-Modified 重新验证。Vercel 同时关闭共享 CDN 缓存，避免覆盖私有策略。退出后新请求不会通过 304 绕过认证；已经下载的浏览器内容无法远程收回。
+   所有条件请求和范围请求都先经过认证。HTML、认证和错误响应 no-store；受保护资源 private, no-cache，使用 ETag/Last-Modified 重新验证。反向代理应遵守这些缓存策略，避免共享缓存覆盖私有响应。退出后新请求不会通过 304 绕过认证；已经下载到浏览器的内容无法远程收回。
 
    Node 使用流读取大文件，支持单段视频范围、后缀范围、HEAD、If-Range 日期及 416。弱 ETag 不接受为 If-Range 强验证器。多段范围返回整个表示。补全视频/字体 MIME。压缩按权重协商，q=0 不使用；压缩异步执行，结果缓存最多 32 MiB，单文件最多 4 MiB，同时压缩最多 4 项，避免无界内存和同步压缩阻塞。
 
@@ -40,7 +40,7 @@
 
    `npm run check:release`：检查引用和前后端运行文件是否纳入 Git；未跟踪的必需文件会导致检查失败。它不会暂存、提交或推送文件。
 
-   `npm run build:vercel`：生成发布目录，不上线。GitHub Actions 执行完整测试、发布审计与构建；只有 workflow_dispatch 手动触发的 Redis 验收任务会读取专用测试密钥，缺失时明确失败。
+   `node tools/release.cjs --require-tracked --build`：生成发布目录，不上线。GitHub Actions 执行完整测试和发布审计；只有 workflow_dispatch 手动触发的 Redis 验收任务会读取专用测试密钥，缺失时明确失败。
 
 5. **真实 Redis 验收**
 
@@ -60,7 +60,5 @@
 
 - https://upstash.com/docs/redis/features/consistency
 - https://upstash.com/docs/redis/sdks/ts/commands/scripts/eval_ro
-- https://vercel.com/docs/routing-middleware
-- https://vercel.com/docs/functions/runtimes/node-js/node-js-versions
 - https://docs.discord.com/developers/topics/rate-limits
 - https://www.rfc-editor.org/rfc/rfc9110.html

@@ -14,4 +14,6 @@
 
 测试规则来自 Sub2API 的 `backend/internal/service/channel_monitor_challenge.go`、`channel_monitor_checker.go` 和 `channel_monitor_const.go`。渠道监控 V1 从 1 至 50 随机取两个整数做加法或非负减法，并在回答的整数中匹配预期值。答对且耗时低于 6 秒为通过，达到 6 秒显示响应较慢。答案不匹配、HTTP 错误和 45 秒超时分别显示。测试本身的模型声明单独展示。算术题能验证当前渠道回答简单请求的能力，不能识别隐藏模型或重建历史路由。
 
+勾选「测试流式回复」后，OpenAI 兼容和 Gemini 原生渠道会使用 SSE，Ollama 使用 NDJSON。测试沿用聊天解析器与当前渠道的结束标记设置，显示首段正文用时和总耗时。如果渠道只返回整段 JSON，面板会明确提示流式未生效。KoboldCPP 当前只提供非流式测试。
+
 OpenAI 兼容和 Gemini 原生请求使用项目配置的地址、鉴权及 Gemini 本机转发。Ollama 和 KoboldCPP 使用本项目已有的原生请求格式。测试问题独立于游戏聊天，关闭面板会中止本机等待。测试结果只显示在面板内。

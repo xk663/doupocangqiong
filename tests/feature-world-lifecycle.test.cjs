@@ -54,6 +54,45 @@ function harness({sceneGate,initGates=[],actorMissing=false}={}){
   listenerCount:()=>nodes.reduce((sum,node)=>sum+[...node.listeners.values()].reduce((n,set)=>n+set.size,0),0)};
 }
 
+test('re-entering the map through the game sidebar preserves the mounted controls and canvas',async()=>{
+ const h=harness(),errors=[];
+ h.s.GameState={phase:'game'};
+ h.s.showToast=message=>errors.push(message);
+ const source=fs.readFileSync('assets/js/game-core.js','utf8');
+ vm.runInContext(source.slice(source.indexOf('function buildWorldMap()'),source.indexOf('function openRegionDetail(')),h.s);
+ // The map root is the host itself, never one of its descendants.
+ const find=h.host.querySelector.bind(h.host);
+ h.host.querySelector=selector=>selector==='.world-map-root'?null:find(selector);
+ const first=await h.s.buildWorldMap();
+ const canvas=first.renderer.host,search=h.host.querySelector('input[type=search]');
+ search.value='乌坦';search.fire('input',search);
+ const second=await h.s.buildWorldMap();
+ assert.deepEqual(errors,[]);
+ assert.equal(second,first);
+ assert.equal(canvas.isConnected,true);
+ assert.equal(h.host.querySelector('.world-canvas'),canvas);
+ assert.equal(h.host.querySelector('input[type=search]').value,'乌坦');
+ assert.equal(h.renderers.length,1);
+ assert.equal(h.subscriptions.size,1);
+ h.s.WorldMapUI.suspend(h.host);
+});
+test('panel-only refreshes reuse the current map render instead of rebuilding the scene',async()=>{
+ const h=harness(),view=await h.s.WorldMapUI.mount(h.host);await view.renderPromise;
+ const renders=h.models.length;
+ h.ctx.economy.gold+=1;
+ h.s.WorldMapBridge.refresh();
+ await flush();
+ assert.equal(h.models.length,renders);
+ h.s.WorldMapUI.suspend(h.host);
+});
+test('global route preview reuses the rule path without changing saved map state',async()=>{
+ const h=harness(),view=await h.s.WorldMapUI.mount(h.host);await view.renderPromise;
+ assert.equal(h.ctx.state.locationId,'wutan-market');
+ view.scene='world';view.selected='qingshan';const before=JSON.stringify(h.ctx);view.update();await view.renderPromise;
+ const model=h.models.at(-1);assert.deepEqual(model.routeIds,['wutan--wutan-market','wutan--qingshan']);assert.equal(model.routes.length,2);assert.equal(model.showRoutes,true);assert.equal(JSON.stringify(h.ctx),before);
+ h.s.WorldMapUI.suspend(h.host);
+});
+
 test('closing and reopening the world module disposes the old view and binds each control once',async()=>{
  const h=harness(),first=await h.s.WorldMapUI.mount(h.host);await first.renderPromise;
  assert.equal(h.host.listeners.get('click').size,1);assert.equal(h.subscriptions.size,1);
@@ -115,7 +154,7 @@ test('failed initialization disposes the partial renderer and leaves the next mo
 
 test('a movement waiting for its render cannot spend resources or restore UI after the module closes',async()=>{
  const h=harness(),view=await h.s.WorldMapUI.mount(h.host);await view.renderPromise;
- const gate=deferred();h.renderGate=gate;view.update();const before=JSON.stringify(h.ctx);
+ const gate=deferred();h.renderGate=gate;view.fog=true;view.update();const before=JSON.stringify(h.ctx);
  const moving=view.move({point:{x:60,y:40},sceneId:view.scene});h.enabled(false);gate.resolve(true);await moving;
  assert.equal(h.commits,0);assert.equal(JSON.stringify(h.ctx),before);assert.equal(h.s.WorldMapBridge.isMoving(),false);
  assert.equal(h.host.innerHTML,'');assert.equal(h.listenerCount(),0);

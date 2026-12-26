@@ -19,7 +19,7 @@ function setup(sessionCard,globalCard){
     createChatMessage:(role,content)=>({role,content}),
     assembleTavernPrompt(opts){requestCard=opts.characterCard;return {messages:[]};}};
   state.getActiveChat=()=>state.tavernState.chats.find(c=>c.id===state.tavernState.activeChatId);
-  vm.createContext(state);
+  require('./helpers/game-services.cjs')(state);
   for(const name of ['createChatSession','createNewTavernChat','prepareTavernRequest']){
     const match=html.match(new RegExp('(?:async )?function '+name+'\\([^]*?\\n\\}'));
     assert.ok(match,name);vm.runInContext(match[0],state);

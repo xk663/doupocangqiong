@@ -1,0 +1,111 @@
+import type { TurnAbortSignal, TurnChat, TurnMessage, TurnProposal, TurnSnapshot } from './turn-engine.mts';
+
+declare const module: { exports: unknown } | undefined;
+declare function require(path: string): { standard: TurnSettlementModules };
+declare const TurnModules: { standard: TurnSettlementModules };
+
+export interface TurnSettlementState {
+  player: Record<string, unknown>;
+  variables: Record<string, unknown>;
+  chat: TurnChat;
+  user: TurnMessage | undefined;
+  source: string;
+  text: string;
+  notices: string[];
+  before: TurnSnapshot;
+  current: { chat: TurnChat; player: Record<string, unknown>; openWorldState?: Record<string, unknown>; [key: string]: unknown };
+  regenerate: boolean | undefined;
+  sceneIncluded: boolean | undefined;
+  signal: TurnAbortSignal;
+  requestId: string;
+  check(): void;
+  messageId: string;
+}
+
+export interface TurnSettlementModules {
+  settle(turn: TurnSettlementState, deps: TurnEffectsDependencies): void | Promise<void>;
+  protect(turn: TurnSettlementState, deps: TurnEffectsDependencies): void;
+}
+
+export interface TurnEffectsInput {
+  before: TurnSnapshot;
+  working: TurnChat;
+  current: TurnSettlementState['current'];
+  full: string;
+  regenerate: boolean | undefined;
+  selection: { scripts?: unknown[]; regexParams?: unknown; effects?: unknown[] };
+  sceneIncluded?: boolean;
+  signal: TurnAbortSignal;
+  requestId: string;
+  modelAudit?: unknown;
+  modelProbeTarget?: unknown;
+  check(): void;
+}
+
+export interface TurnEffectsDependencies {
+  core: {
+    clone<T>(value: T): T;
+    applyOperations(variables: Record<string, unknown>, operations: unknown[]): Record<string, unknown>;
+  };
+  modules?: TurnSettlementModules;
+  parseUpstore(text: string): { cleaned: string; operations: unknown[] };
+  extractVariables(text: string): { cleanedText: string; updates: Record<string, unknown> };
+  mergeVariables(left: Record<string, unknown>, right: Record<string, unknown>): Record<string, unknown>;
+  id(): string;
+  message(role: string, content: string): TurnMessage;
+  now(): number;
+  storeReply?(text: string, scripts: unknown[], regexParams: unknown): Promise<string>;
+  completeReport?(chat: TurnChat, assistant: TurnMessage): void;
+}
+
+function getStandardModules(): TurnSettlementModules {
+  if (typeof module !== 'undefined' && module.exports) return require('../../assets/js/turn-modules.js').standard;
+  return TurnModules.standard;
+}
+
+async function applyTurnEffects(input: TurnEffectsInput, deps: TurnEffectsDependencies): Promise<TurnProposal> {
+  const { before, working, current, full, regenerate, selection, sceneIncluded,
+    signal, requestId, modelAudit, modelProbeTarget, check } = input;
+  const { core } = deps;
+  const modules = deps.modules || getStandardModules();
+  const clone = core.clone;
+  const notices: string[] = [];
+  const chat: TurnChat = { ...working, messages: working.messages.slice() };
+  if (working.battle) chat.battle = clone(working.battle);
+  const user = chat.messages.at(-1);
+  const source = chat.id + '|' + (user?.id || user?.content);
+  const upstore = deps.parseUpstore(full);
+  const legacy = deps.extractVariables(upstore.cleaned);
+  const variables = deps.mergeVariables(core.applyOperations(before.variables, upstore.operations), legacy.updates);
+  const turn: TurnSettlementState = {
+    player: clone(before.player), variables, chat, user, source, text: legacy.cleanedText, notices,
+    before, current, regenerate, sceneIncluded, signal, requestId, check, messageId: deps.id()
+  };
+  if (!turn.player.lifeId && current.player.lifeId) turn.player.lifeId = current.player.lifeId;
+  await modules.settle(turn, deps);
+  check();
+  let { text } = turn;
+  if (selection.scripts?.length) {
+    if (!deps.storeReply) throw Error('reply transform dependency is unavailable');
+    text = await deps.storeReply(text, selection.scripts, selection.regexParams);
+    check();
+  }
+  const assistant = deps.message('assistant', text);
+  assistant.id = turn.messageId;
+  modules.protect(turn, deps);
+  const { player } = turn;
+  if (modelAudit) assistant.modelAudit = clone(modelAudit);
+  if (modelProbeTarget) assistant.modelProbeTarget = clone(modelProbeTarget);
+  deps.completeReport?.(chat, assistant);
+  assistant.turnBefore = before;
+  chat.messages.push(assistant);
+  chat.loreEffects = selection.effects || [];
+  chat.variables = variables;
+  chat.playerState = clone(player);
+  chat.openWorldState = clone(chat.turnWorldOverride || current.openWorldState || {});
+  delete chat.turnWorldOverride;
+  chat.updatedAt = deps.now();
+  return { chat, player, openWorldState: clone(chat.openWorldState as Record<string, unknown>), notices };
+}
+
+export { applyTurnEffects };

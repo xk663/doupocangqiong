@@ -28,7 +28,7 @@ class WorldActor {
  frames(texture){const list=[],w=texture.width/4,h=texture.height/3;for(let row=0;row<3;row++)for(let col=0;col<4;col++){const rect=this.form==='flight'&&this.avatar.flightFrames?.frames[row*4+col],frame=rect?new PIXI.Rectangle(rect.x,rect.y,rect.width,rect.height):new PIXI.Rectangle(col*w,row*h,w,h);const f=new PIXI.Texture({source:texture.source,frame,...(rect?{orig:new PIXI.Rectangle(0,0,w,h),trim:new PIXI.Rectangle(rect.trimX,rect.trimY,rect.width,rect.height)}:{})});list.push(f);this.textures.push(f);}return list;}
  async init(){
   if(this.fallback){await WorldActor.loadDOMImage(this.image);if(!this.destroyed)this.createDOM();return this;}
-  const lease=await WorldActor.acquire(this.image);if(this.destroyed){lease.release();return this;}this.assetLease=lease;this.heroFrames=this.frames(lease.texture);
+  const lease=await WorldActor.acquire(this.image);if(this.destroyed){lease.release();if(this.closed)WorldActor.trimAssets(true);return this;}this.assetLease=lease;this.heroFrames=this.frames(lease.texture);
   this.root=new PIXI.Container();this.shadow=new PIXI.Graphics().ellipse(0,0,22,7).fill({color:0x203d2c,alpha:.25});this.root.addChild(this.shadow);
   this.effects=new PIXI.Graphics();this.root.addChild(this.effects);this.hero=new PIXI.Sprite(this.heroFrames[0]);this.hero.anchor.set(.5,.94);this.root.addChild(this.hero);this.world.addChild(this.root);this.layout();return this;
  }

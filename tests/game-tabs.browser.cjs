@@ -62,7 +62,19 @@ async function main() {
     const writer = tab => until(()=>tab.run('GameTabs.canWrite() && !document.body.inert'),'writer startup');
     const reader = tab => until(()=>tab.run('document.querySelector("#game-tab-reader")?.open'),'read-only entry');
     async function take(tab) {
-      const [x,y] = await tab.run("(()=>{const r=document.querySelector('#game-tab-take').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})()");
+      // Closing the other tab can resize the formerly hidden viewport. Wait
+      // for layout before measuring, otherwise a real click can miss the button.
+      await send('Page.bringToFront',{},tab.sessionId);
+      const [x,y] = await until(() => tab.run(`(async()=>{
+        if (document.visibilityState !== 'visible') return null;
+        await document.fonts.ready;
+        const button = document.querySelector('#game-tab-take');
+        if (!button || button.disabled) return null;
+        const before = button.getBoundingClientRect();
+        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+        const r = button.getBoundingClientRect(), x = r.x+r.width/2, y = r.y+r.height/2;
+        return before.x === r.x && before.y === r.y && document.elementFromPoint(x,y) === button ? [x,y] : null;
+      })()`), 'visible takeover button');
       for (const type of ['mousePressed','mouseReleased'])
         await send('Input.dispatchMouseEvent',{type,x,y,button:'left',clickCount:1},tab.sessionId);
     }
@@ -73,6 +85,45 @@ async function main() {
       return states.includes('writer') && states.includes('reader') && tabs[states.indexOf('writer')];
     },'simultaneous startup');
     const a=owner, b=tabs.find(t=>t!==owner); await writer(a);
+    if(process.argv.includes('--theme')){
+      await require('./theme.browser.cjs')({a,b,send,until,url});
+      await send('Browser.close').catch(()=>{});
+      return;
+    }
+    if(process.argv.includes('--layout')){
+      await require('./ui-layout.browser.cjs')({a,send,until});
+      await send('Browser.close').catch(()=>{});
+      return;
+    }
+    if(process.argv.includes('--world-map')){
+      await require('./world-map.browser.cjs')({a,b,until,send,url});
+      await send('Browser.close').catch(()=>{});
+      return;
+    }
+    if(process.argv.includes('--battle-fixture')){
+      const page=await tab();
+      await send('Page.navigate',{url:url+'tests/fixtures/battle.html'},page.sessionId);
+      await until(()=>page.run('!!document.querySelector("#new-offer") && typeof BattleBridge !== "undefined"'),'battle fixture');
+      assert.deepEqual(await page.run(`(async()=>{
+        await document.querySelector('#new-offer').onclick();
+        const chat=getActiveChat();
+        chat.battle=BattleCore.transition(BattleCore.begin(chat.battle,GameState.player),{type:'surrender'});
+        GameState.player=BattleCore.settle(GameState.player,chat.battle);
+        await db.chats.put(chat);
+        failNetwork=true;
+        await BattleBridge.sendReport();
+        const pending=getActiveChat().battle.status;
+        failNetwork=false;
+        await BattleBridge.sendReport();
+        return [pending,getActiveChat().battle.status,calls,getActiveChat().messages.filter(m=>m.battleReportId).length];
+      })()`),['report-pending','reported',2,1]);
+      await send('Target.closeTarget',{targetId:page.targetId});
+      console.log('Passed: isolated battle fixture retry with real turn engine');
+    }
+    if(process.argv.includes('--turns'))await require('./turn-engine.browser.cjs')({a});
+    if(process.argv.includes('--modules'))await require('./turn-modules.browser.cjs')({a});
+    if(process.argv.includes('--loading'))await require('./feature-loading.browser.cjs')({a,root:rootFlag>0?process.argv[rootFlag+1]:'.'});
+    if(process.argv.includes('--services'))await require('./game-services.browser.cjs')({a,b,send,writer,reader,until});
     if(process.argv.includes('--editors'))await require('./frontend-editors.browser.cjs')({a,send});
     if(process.argv.includes('--journey')){
       const outcome=await a.run(`(async()=>{

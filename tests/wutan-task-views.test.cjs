@@ -54,7 +54,7 @@ function harness(initial=fixture()) {
     QuestSystem:{quests:[],completed:[],failed:[]},tavernState:{tavernSettings:{}},showToast(){},saveToLocalStorage:()=>true,
     document:{addEventListener(){},getElementById:id=>nodes[id]||null,querySelector:()=>null},
     switchGameView:view=>navigations.push(view)};
-  vm.createContext(c);
+  require('./helpers/game-services.cjs')(c);
   for(const name of ['journal-panels','summary-ui','wutan-journey-ui'])vm.runInContext(fs.readFileSync('assets/js/'+name+'.js','utf8'),c);
   let builds=0;c.buildQuestsView=()=>{builds++;c.DoupoPanels.quests();};
   function act(type,choice){return c.WutanJourneyUI.act(command({player:c.GameState.player},type,choice));}

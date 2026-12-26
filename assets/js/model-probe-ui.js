@@ -59,6 +59,14 @@ var ModelProbeUI = (function() {
     const api = resolve();
     dialog.appendChild(el('p','',api ? (api.name || api.id) + ' · ' + target.model : '原渠道未记录、已停用或地址已变更，无法重测。'));
     dialog.appendChild(el('p','model-route-note','每次测试向原渠道发送一道随机算术题，可能产生一次模型调用费用。结果反映测试时的可用性，无法证明历史回复由哪个模型生成。'));
+    const stream = el('input','model-probe-stream');
+    stream.type = 'checkbox';
+    if (api && target.backend !== 'kobold') {
+      const label = el('label','model-route-note');
+      label.appendChild(stream);
+      label.appendChild(el('span','',' 测试流式回复'));
+      dialog.appendChild(label);
+    }
     const start = el('button','model-probe-action','开始测试');
     start.type = 'button';
     start.disabled = !api;
@@ -71,22 +79,33 @@ var ModelProbeUI = (function() {
       if (!api) { result.textContent = '原渠道配置已变更，无法测试。'; start.disabled = true; return; }
       const controller = new AbortController();
       view.controller = controller;
-      start.disabled = true;
-      result.textContent = '正在等待渠道回答…';
+      start.disabled = stream.disabled = true;
+      result.textContent = stream.checked ? '正在等待流式正文…' : '正在等待渠道回答…';
       const timer = setTimeout(() => controller.abort(), 45000);
       try {
-        const check = await ModelProbeCore.run(api, target.model, controller.signal);
+        const run = stream.checked ? ModelProbeCore.runStream : ModelProbeCore.run;
+        const check = await run(api, target.model, controller.signal);
         if (!current(view)) return;
         const labels = {operational:'通过', degraded:'通过，响应较慢', failed:'答案未通过', error:'接口错误'};
-        result.textContent = labels[check.status] + ' · HTTP ' + check.http + ' · ' + check.elapsed + ' ms';
+        const fallback = check.format === 'JSON' ? '流式未生效 · 算术测试' : '';
+        result.textContent = fallback + labels[check.status] + ' · HTTP ' + check.http + ' · ' + check.elapsed + ' ms';
+        const hint = ModelProbeCore.httpHint(check.http);
+        if (hint) result.appendChild(el('p','',hint));
+        if (check.format) result.appendChild(el('p','', check.format === 'JSON'
+          ? '已请求流式，渠道返回整段 JSON。请检查后端流式设置。'
+          : check.format + (check.firstTextMs == null ? ' · 未收到正文' : ' · 首段正文 ' + check.firstTextMs + ' ms')));
         if (check.expected) result.appendChild(el('p','','题目 ' + check.question + '　预期 ' + check.expected + '　回答 ' + (check.answer || '（空）')));
         if (check.audit) result.appendChild(el('p','','本次测试报告模型：' + (check.audit.observedModel || '未披露')));
-      } catch {
-        if (current(view)) result.textContent = controller.signal.aborted ? '测试超时（45 秒）。' : '测试失败，请检查接口地址、网络、跨域设置及响应格式。';
+      } catch (error) {
+        if (!current(view)) return;
+        if (controller.signal.aborted) result.textContent = '测试超时（45 秒）。';
+        else if (error.code === 'PENDING_TOOL_CALL') result.textContent = '后端返回了待执行的函数调用。请让后端执行工具并返回最终正文。';
+        else if (error.code === 'INCOMPLETE_STREAM') result.textContent = '未收到流式结束标记，请检查后端响应格式及代理超时设置。';
+        else result.textContent = '测试失败，请检查接口地址、网络、跨域设置及响应格式。';
       } finally {
         clearTimeout(timer);
         view.controller = null;
-        if (current(view)) start.disabled = !resolve();
+        if (current(view)) start.disabled = stream.disabled = !resolve();
       }
     };
     dialog.appendChild(start);

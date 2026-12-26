@@ -62,6 +62,9 @@
     if (!/^https?:$/.test(url.protocol) || url.username || url.password) throw new Error('接口地址必须使用 HTTP 或 HTTPS');
     var suffix = backend === 'ollama' ? '/api/chat' : backend === 'kobold' ? '/api/v1/generate' : '/chat/completions';
     var path = url.pathname.replace(/\/+$/, '');
+    // A pasted listing URL and a chat URL should select the same API prefix.
+    const listing = backend === 'ollama' ? '/api/tags' : backend === 'kobold' ? '/api/v1/model' : '/models';
+    if (path.endsWith(listing)) path = path.slice(0, -listing.length) + suffix;
     if (!path.endsWith(suffix)) {
       if (backend === 'ollama' || backend === 'kobold') path = path.replace(/\/(?:api(?:\/v1)?|v1)$/, '');
       path += suffix;
@@ -71,6 +74,19 @@
     return url.href;
   }
   function abortError() { var error = new Error('推演已阻断'); error.name = 'AbortError'; return error; }
+  function authHeaders(api) {
+    const key = String(api.apiKey || api.key || '').trim();
+    if (!key) return {};
+    return api.backend === 'gemini' ? {'x-goog-api-key':key} : {Authorization:'Bearer ' + key};
+  }
+  function httpHint(status) {
+    if (status === 401 || status === 403) return '请检查 Key 和模型权限';
+    if (status === 404 || status === 405) return '请核对聊天路径、接口类型和模型名';
+    if (status === 429) return '请检查额度或稍后重试';
+    if (status >= 500) return '请检查后端和上游模型服务';
+    if (status === 400 || status === 422) return '请检查模型名及后端支持的请求参数';
+    return '';
+  }
   function transportURL(api,url){
     if(api.backend!=='gemini'||!api.localRelay)return url;
     var target=new URL(url);
@@ -390,6 +406,17 @@
     return {feed:function(chunk) { text += chunk; emit(); }, onTag:function(fn) { listeners.push(fn); }, reset:function() { text = ''; }, flushBuffer:function() { emit(); return text; }};
   }
 
+  // Do not commit provisional prose if the backend expects a tool result.
+  function checkToolCalls(data, backend) {
+    const choice = data.choices?.[0];
+    const message = backend === 'ollama' ? data.message : choice?.delta || choice?.message;
+    if (message?.tool_calls?.length || message?.function_call || ['tool_calls','function_call'].includes(choice?.finish_reason) ||
+        data.candidates?.[0]?.content?.parts?.some(part => part?.functionCall)) {
+      const error = Error('收到未完成的函数调用，请由后端执行工具并返回最终正文，本轮未提交');
+      error.code = 'PENDING_TOOL_CALL';
+      throw error;
+    }
+  }
   // A transport sentinel confirms delivery, but cannot override a generation failure.
   function completedReply(data, backend, eventType) {
     if (backend === 'gemini' || backend === 'kobold') return false;
@@ -414,6 +441,7 @@
       var data;
       try { data = JSON.parse(payload); } catch (_) { throw new Error('模型返回了无法解析的流式数据'); }
       if (data.error) throw new Error(backend==='gemini'?'Gemini 返回错误，请检查模型和接口配置':typeof data.error === 'string' ? data.error : data.error.message || '模型返回错误');
+      checkToolCalls(data, backend);
       if(onMetadata)onMetadata(data,eventType);
       var gemini=backend==='gemini'?geminiReply(data,onResponseText):null;
       if(gemini&&gemini.finish)geminiFinish=gemini.finish;
@@ -453,11 +481,18 @@
         if(activity)activity();
         pending += decoder.decode(chunk.value, {stream:true}); drain(false);
       }
-      if(backend==='gemini'&&geminiFinish!=='STOP')throw new Error('Gemini 流式回复不完整：未收到 STOP 结束标记（已接收 '+full.length+' 字符），本轮未提交');
+      if(backend==='gemini'&&geminiFinish!=='STOP'){
+        const error = Error('Gemini 流式回复不完整：未收到 STOP 结束标记（已接收 '+full.length+' 字符），本轮未提交');
+        error.code = 'INCOMPLETE_STREAM';
+        throw error;
+      }
       if(backend==='gemini'&&!full.trim())throw new Error('Gemini 已结束但没有返回正文，可能仅返回了思考内容，本轮未提交');
       checkAbort(signal);
-      if (backend !== 'gemini' && !done && !confirmed && !allowUnmarkedEOF)
-        throw new Error('流式回复未收到结束标记，本轮未提交。可查看已接收的内容');
+      if (backend !== 'gemini' && !done && !confirmed && !allowUnmarkedEOF) {
+        const error = Error('流式回复未收到结束标记，本轮未提交。可查看已接收的内容');
+        error.code = 'INCOMPLETE_STREAM';
+        throw error;
+      }
       return full;
     } finally { if(signal)signal.removeEventListener('abort',onAbort);try { await reader.cancel(); } catch (_) {} reader.releaseLock(); }
   }
@@ -499,19 +534,22 @@
     var profile=null;
     function observe(data,eventType){audit.observe(data,eventType);if(profile)profile.observe(data);}
     function finish(text){checkAbort(options.signal);if(profile&&typeof options.onResponseProfile==='function')options.onResponseProfile(profile.result());if(typeof options.onModelAudit==='function')options.onModelAudit(audit.result());return text;}
-    var backend = api.backend || 'openai', stream = !!onChunk, body=requestBody(api,messages,options,stream), headers = {'Content-Type':'application/json'};
+    var backend = api.backend || 'openai', stream = !!onChunk, body=requestBody(api,messages,options,stream), headers = {'Content-Type':'application/json', ...authHeaders(api)};
     if(typeof options.onResponseProfile==='function'&&ModelResponseProfile)profile=ModelResponseProfile.create(backend,options.profileContext,body);
-    if(backend==='gemini'){
-      if(!options.model&&!api.model)throw new Error('请填写 Gemini 模型标识');
-      if(api.apiKey||api.key)headers['x-goog-api-key']=api.apiKey||api.key;
-    } else if(backend!=='ollama'&&backend!=='kobold'&&(api.apiKey||api.key))headers.Authorization='Bearer '+(api.apiKey||api.key);
+    if(backend==='gemini'&&!options.model&&!api.model)throw new Error('请填写 Gemini 模型标识');
     var response = await (fetcher || fetch)(transportURL(api,endpoint(api.url, backend,options.model||api.model,stream)), {method:'POST', headers:headers, body:JSON.stringify(body), signal:options.signal});
     checkAbort(options.signal);
-    if (!response.ok) { var error = new Error('模型请求失败（HTTP ' + response.status + '）'); error.status = response.status; throw error; }
-    options.activity?.();options.onConnected?.();
+    if (!response.ok) {
+      await response.body?.cancel().catch(()=>{});
+      const error = new Error('模型请求失败（HTTP ' + response.status + '）' + httpHint(response.status));
+      error.status = response.status; throw error;
+    }
+    options.activity?.();
     audit.headers(response.headers);
     var contentType = (response.headers.get('content-type') || '').toLowerCase();
-    if (backend === 'kobold' || !stream || contentType.includes('application/json')) {
+    const jsonReply = backend === 'kobold' || !stream || contentType.includes('application/json');
+    options.onConnected?.({http:response.status, format:jsonReply ? 'JSON' : backend === 'ollama' ? 'NDJSON' : 'SSE'});
+    if (jsonReply) {
       var data;
       if(options.activity && response.body){
         const reader=response.body.getReader(),decoder=new TextDecoder();let json='';
@@ -521,6 +559,7 @@
       }else data=await response.json();
       checkAbort(options.signal);
       if (data.error) throw new Error('模型返回错误，请检查模型和接口配置');
+      checkToolCalls(data, backend);
       observe(data);
       if(backend==='gemini'){
         var reply=geminiReply(data,options.onResponseText);if(reply.finish!=='STOP'||!reply.text.trim())throw new Error('Gemini 回复不完整或缺少正文，本轮未提交');
@@ -594,5 +633,5 @@
     ['personality','scenario','firstMessage'].forEach(function(k) { if (card[k] != null && typeof card[k] !== 'string') throw new Error('角色卡字段类型错误：' + k); });
     return card;
   }
-  return {cleanAddress:cleanAddress,presetOptions:function(p){return PresetCore.options(p);}, presetReport:function(p,b){return PresetCore.report(p,b);}, requestBody:requestBody, clone:clone, redact:function(v) { return clone(v,true); }, escapeHtml:escapeHtml, handlerArg:handlerArg, estimateTokens:estimateTokens, endpoint:endpoint, transportURL:transportURL, abortError:abortError, checkAbort:checkAbort, matchLorebooks:matchLorebooks, evaluateLorebooks:evaluateLorebooks, promptPlan:promptPlan, composePrompt:composePrompt, parseOutput:parseOutput, proseText:proseText, streamParser:streamParser, visibleBranches:visibleBranches, visibleUpstore:visibleUpstore, request:request, readStream:readStream, applyOperations:applyOperations, regeneration:regeneration, parseJSON:parseJSON, importCard:importCard, importPngMetadata:importPngMetadata};
+  return {cleanAddress:cleanAddress,presetOptions:function(p){return PresetCore.options(p);}, presetReport:function(p,b){return PresetCore.report(p,b);}, requestBody:requestBody, clone:clone, redact:function(v) { return clone(v,true); }, escapeHtml:escapeHtml, handlerArg:handlerArg, estimateTokens:estimateTokens, endpoint:endpoint, authHeaders, httpHint, checkToolCalls, transportURL:transportURL, abortError:abortError, checkAbort:checkAbort, matchLorebooks:matchLorebooks, evaluateLorebooks:evaluateLorebooks, promptPlan:promptPlan, composePrompt:composePrompt, parseOutput:parseOutput, proseText:proseText, streamParser:streamParser, visibleBranches:visibleBranches, visibleUpstore:visibleUpstore, request:request, readStream:readStream, applyOperations:applyOperations, regeneration:regeneration, parseJSON:parseJSON, importCard:importCard, importPngMetadata:importPngMetadata};
 });

@@ -74,6 +74,20 @@ test('blank endpoints report the missing address without a request',async()=>{
  const s=setup(),nodes=controls(s);s.GameState.settings.apis[0].url='';s.fetch=()=>{throw Error('Must not request');};
  await s.ApiSettings.sync('one');assert.match(nodes['sync-status-one'].textContent,/请先填写接口地址/);
 });
+test('endpoint previews follow channel changes without echoing keys or query parameters',()=>{
+ const s=setup(),nodes=controls(s);
+ nodes['api-preview-one']={};
+ s.ApiSettings.change('one','url',' https://gateway.invalid/custom/v1/models?region=hidden ');
+ s.ApiSettings.change('one','apiKey','SECRET');
+ const preview=nodes['api-preview-one'].textContent;
+ assert.match(preview,/POST https:\/\/gateway.invalid\/custom\/v1\/chat\/completions/);
+ assert.match(preview,/GET https:\/\/gateway.invalid\/custom\/v1\/models/);
+ assert.match(preview,/Bearer/);
+ assert.doesNotMatch(preview,/SECRET|region|hidden/);
+ s.ApiSettings.change('one','url','https://gateway.invalid/v1?key=SECRET');
+ assert.match(nodes['api-preview-one'].textContent,/认证信息/);
+ assert.doesNotMatch(nodes['api-preview-one'].textContent,/SECRET/);
+});
 test('EOF compatibility is a boolean preference of one channel', () => {
   const s = setup();
   s.GameState.settings.apis.push({id:'two',backend:'openai'});

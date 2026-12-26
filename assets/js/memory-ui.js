@@ -18,16 +18,14 @@ var MemoryUI=(function(){
    const result=transform(clone(source),clone(owner)),next=result.chat,nextPlayer=result.player;
    next.updatedAt=Date.now();
    const check=()=>{if(tavernState.isSending||getActiveChat()?.id!==source.id||JSON.stringify(getActiveChat())!==fingerprint||GameState.player!==owner||JSON.stringify(owner)!==playerStamp)throw Error('会话或人物已变化，本次修改已取消');};
-   await db.transaction('rw',[db.chats,db.tavernSettings],async()=>{
-    check();
-    if(db.chats.get){const stored=await db.chats.get(source.id);if(!stored||JSON.stringify(stored)!==fingerprint)throw Error('其他页面已更新会话，请刷新后重试');}
-    if(nextPlayer)next.playerState=clone(nextPlayer);
-    await db.chats.put(next);
-    if(nextPlayer)await db.tavernSettings.put({...tavernState.tavernSettings,id:'main',playerState:nextPlayer,playerStateAt:Date.now()});
-    check();
+   if(nextPlayer)next.playerState=clone(nextPlayer);
+   const resultSaved=await GameTransactions.commit({
+    chat:next, player:nextPlayer, check,
+    checkStored(stored){
+     if(!stored||JSON.stringify(stored)!==fingerprint)throw Error('其他页面已更新会话，请刷新后重试');
+    }
    });
-   tavernState.chats=tavernState.chats.map(c=>c.id===next.id?next:c);
-   if(nextPlayer){GameState.player=nextPlayer;if(!saveToLocalStorage())showToast('已存入数据库，本地备份失败','info');}
+   if(resultSaved.mirrored===false)showToast('已存入数据库，本地备份失败','info');
    const body=document.getElementById('summary-body');if(body)renderMemoryTable(body);
    return true;
   }catch(e){showToast('未保存：'+e.message,'error');return false;}

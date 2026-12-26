@@ -2,4 +2,7 @@
 const fixtureKey='doupo-personnel-fixture-v1';var GameState={phase:'game',player:JSON.parse(localStorage.getItem(fixtureKey)||'null')||{name:'云渊',realm:'斗之气 · 三段',soulRealm:'凡境',skills:[{name:'基础吐纳术'}],relationships:[{name:'萧薰儿',realm:'尚未探明',relation:'萧家相识',desc:'在坊市重逢，曾谈起药草与修行。'}],exploration:{trust:{'su-trader':1}}}},tavernState={activeChatId:'isolated-personnel',tavernSettings:{}};
 var db={tavernSettings:{async put(row){localStorage.setItem(fixtureKey,JSON.stringify(row.playerState));}},async transaction(mode,tables,fn){await fn();}};
 function saveToLocalStorage(){return true;}function showToast(t){document.getElementById('fixture-status').textContent=t;}function showModal(html){closeAllModals();const box=document.createElement('div');box.className='fixture-modal';box.innerHTML='<div>'+html+'</div>';document.body.append(box);}function closeAllModals(){document.querySelectorAll('.fixture-modal').forEach(e=>e.remove());}function switchGameView(id){if(id==='tavern'){document.getElementById('game-view-personnel').hidden=true;document.getElementById('fixture-chat').hidden=false;}else showToast('正式游戏会打开大世界；此页仅验证人物手札。');}
-</script><script src="assets/js/personnel-ui.js"></script><script>PersonnelUI.render();</script></body></html>
+</script><script src="assets/js/game-state.js"></script>
+<script src="assets/js/game-storage.js"></script>
+<script src="assets/js/game-transactions.js"></script>
+<script src="assets/js/personnel-ui.js"></script><script>PersonnelUI.render();</script></body></html>

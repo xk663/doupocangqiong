@@ -8,4 +8,35 @@ test('quest ledger escapes imported quests and provides no test reward button',(
 test('all new scripts parse and the HTML loads the journal once',()=>{const h=fs.readFileSync('index.html','utf8');assert.equal((h.match(/src="assets\/js\/journal-panels.js"/g)||[]).length,1);new vm.Script(fs.readFileSync('assets/js/journal-panels.js','utf8'));});
 
 test('one rankings entry keeps flame and beauty branches in the same pane',()=>{const{p,nodes}=setup();const h=fs.readFileSync('index.html','utf8');assert.ok(!h.includes('id="sidebar-beauties"'));p.rankings();let s=nodes['game-view-flames'].innerHTML;assert.ok(s.includes('<h1>异火榜</h1>'));assert.ok(!s.includes('全部异火'));p.rankings('beauties');s=nodes['game-view-flames'].innerHTML;assert.ok(s.includes('<h1>美人榜</h1>'));assert.ok(s.includes('排行榜分支'));assert.equal(p.rankTab,'beauties');});
+test('gallery respects the saved order and hidden entries and escapes original names without rendering every edit form',()=>{
+ const {p,nodes,state}=setup();
+ state.TavernCore=core;
+ vm.runInContext(fs.readFileSync('assets/js/beauty-roster.js','utf8'),state);
+ let s=state.BeautyRoster.edit(null,{type:'add',name:'<b>柳知秋</b>',bio:'<script>private</script>'});
+ s=state.BeautyRoster.edit(s,{type:'hide',name:'云韵'});
+ s=state.BeautyRoster.edit(s,{type:'move',name:'彩鳞',direction:-1});
+ s.records['小医仙']={events:[{text:'不应自动展示的经历'}]};
+ state.GameState.player.beautyChronicle=s;
+ const before=JSON.stringify(s);
+ p.rankings('beauties');
+ const html=nodes['game-view-flames'].innerHTML;
+ assert.equal((html.match(/class="journal-card portrait-card"/g)||[]).length,10);
+ assert.match(html,/data-index="0" data-name="&lt;b&gt;柳知秋&lt;\/b&gt;"/);
+ assert.match(html,/data-index="1" data-name="彩鳞"/);
+ assert.match(html,/data-search="小医仙 医者 · 厄难毒体"/);
+ assert.match(html,/1 段经历/);
+ assert.doesNotMatch(html,/data-name="云韵"|<b>柳知秋|<script>|不应自动展示的经历|beauty-edit-/);
+ assert.equal(JSON.stringify(s),before);
+});
+test('gallery search matches names and affiliations while preserving the stored sequence',()=>{
+ const {state,p,nodes}=setup();
+ const cards=['云韵 云岚宗','萧薰儿 古族','纳兰嫣然 云岚宗'].map(search=>({dataset:{search}}));
+ state.document.querySelectorAll=()=>cards;
+ p.searchBeauty(' 云岚宗 ');
+ assert.deepEqual(cards.map(c=>c.hidden),[false,true,false]);
+ assert.equal(nodes['beauty-count'].textContent,'2 / 3 位');
+ p.searchBeauty('无结果');assert.equal(nodes['beauty-no-match'].hidden,false);
+ p.searchBeauty('');assert.equal(nodes['beauty-no-match'].hidden,true);
+ assert.ok(cards.every(c=>!c.hidden));
+});
 test('beauty cards remove every single-character seal and profile sequence label',()=>{const{p,nodes}=setup();p.rankings('beauties');const s=nodes['game-view-flames'].innerHTML;assert.ok(!s.includes('portrait-seal'));assert.ok(!s.includes('人物侧写'));assert.equal((s.match(/class="journal-card portrait-card"/g)||[]).length,10);});

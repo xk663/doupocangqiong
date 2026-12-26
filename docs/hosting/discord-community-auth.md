@@ -44,27 +44,15 @@ Node 默认将会话及访问令牌保存在服务器内存，最长一小时，
 
 ## 发布边界
 
-所有受保护的页面、脚本和图片都必须经过发布方控制的门禁。旧 GitHub Pages 站点和公开仓库的访问权限需要单独管理；Vercel 上的门禁只覆盖该项目的部署。
+所有受保护的页面、脚本和图片都必须经过 Node 服务端门禁。旧 GitHub Pages 站点和公开仓库的访问权限需要单独管理。
 
-### Vercel 部署
+正式服务器部署使用 Node 授权入口。先运行 `node tools/release.cjs --require-tracked --build`，再把 `STATIC_ROOT` 指向生成的 `dist/release-*` 目录。授权服务器只监听 127.0.0.1，由反向代理终止 HTTPS，并保留与 `DISCORD_PUBLIC_ORIGIN` 一致的 Host。代理必须覆盖 X-Forwarded-For，并通过 TRUSTED_PROXY_IPS 登记其精确地址。多进程或多服务器部署配置共享 Redis，单进程可以使用内存会话。
 
-从 Git 导入仓库。项目根目录是包含 `vercel.json` 的仓库根目录，Framework Preset 选 `Other`。构建命令 `npm run build:vercel` 检查静态引用，生成 `dist/vercel`，只包含 `index.html`、`map.html` 和发布白名单里的 `assets`。推送前在工作区运行 `node tools/release.cjs --require-tracked`，把审计列出的运行时文件随改动一起提交，确保 Git 部署拿到同一套文件。使用 `npm ci` 安装锁定的依赖后，运行 `node --test tests/vercel-gate.test.cjs` 可检查路由适配和模拟的跨实例会话。
+上线前在目标服务器验收：
 
-在 Vercel 设置前表中的 `DISCORD_CLIENT_ID`、`DISCORD_CLIENT_SECRET`、`DISCORD_PUBLIC_ORIGIN`，以及可选的 `DISCORD_GUILD_ID`。再连接 Upstash Redis，设置 `UPSTASH_REDIS_REST_URL` 和 `UPSTASH_REDIS_REST_TOKEN`。会话读取通过 EVAL 在主节点执行，OAuth 状态消费使用原子脚本；不能仅以区域配置推断一致性，发布前运行专用 Redis 跨实例验收。将正式站的 HTTPS origin 填入 `DISCORD_PUBLIC_ORIGIN`，并在 Discord 应用中登记准确的 `https://正式域名/auth/discord/callback`。
-
-给用于联调的 Preview 分支绑定固定 HTTPS 域名，在该分支的 Preview 环境设相应的 `DISCORD_PUBLIC_ORIGIN`，并在 Discord 应用另登记这个回调。中间件只接受环境中配置的 origin。其他自动生成的预览域名会拒绝访问。正式站和 Preview 会话按域名隔离。
-
-Routing Middleware 在缓存查找前处理匹配的每个请求，并共用本地服务器的 OAuth 与成员资格校验。Vercel 上的 OAuth 状态及会话保存在 Redis，分别最多十分钟和一小时。会话中包含用于定期复核的 Discord 访问令牌，Redis 凭据只放服务端。成员资格每五分钟复核，退出直接删除共享会话。配置缺失或 Redis 故障时，受影响的请求拒绝访问。
-
-先在 Preview 上验收，再切换正式域名：
-
-1. 退出登录后直接访问 `/`、`/map.html`、`/assets/js/tavern-core.js` 和地图图片，确认都返回 `401`，包括成员已经打开过的资源。访问其他部署域名应拒绝访问。
-2. 用实际的类脑成员账号完成回调并进入游戏，确认页面、脚本和图片正常。测试非成员账号被拒绝，退出后直接访问资源再次被拒绝。
-3. 在旧站导出一份完整备份，到 Preview 的「存档」导入并读档，检查角色、聊天和地图进度。使用目标浏览器连一次已配置的远程模型，检查流式回复和停止生成。
-
-平台文档见 [Vercel Routing Middleware](https://vercel.com/docs/routing-middleware) 和 [Upstash Redis 的 Vercel 集成](https://upstash.com/docs/redis/howto/vercelintegration)。
-
-正式站点使用 HTTPS，反向代理到本机 Node 端口，并保留与 `DISCORD_PUBLIC_ORIGIN` 一致的 Host。授权服务器只监听 127.0.0.1；不信任请求提供的 X-Forwarded-Host/Proto，也不把它们用于 OAuth 重定向。代理必须覆盖 X-Forwarded-For，并通过 TRUSTED_PROXY_IPS 登记其精确地址。多实例 Node 部署必须配置共享 Redis，内存模式用于单实例。公开 Node 默认服务 dist/vercel 发布目录，先运行 npm run build:vercel。
+1. 退出登录后直接访问 `/`、`/map.html`、`/assets/js/tavern-core.js` 和地图图片，确认都返回 `401`，包括成员已经打开过的资源。
+2. 用实际成员账号完成回调并进入游戏，确认页面、脚本和图片正常。测试非成员账号被拒绝，退出后直接访问资源再次被拒绝。
+3. 在旧站导出一份完整备份，到新服务器的「存档」导入并读档，检查角色、聊天和地图进度。使用目标浏览器连一次已配置的远程模型，检查流式回复和停止生成。
 
 公网授权站点禁用原来的 `localhost:8080` Gemini 通道，避免将发布服务器的本机模型服务暴露给用户；玩家仍可使用自己配置的 API。回调或登录不发送游戏存档、预设、API Key；Secret 和 Discord 用户访问令牌不会返回给前端。
 

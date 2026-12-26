@@ -22,7 +22,8 @@ function setup(){
     getActiveChat:()=>chat,requestAnimationFrame:fn=>frames.push(fn)};
   vm.createContext(state);
   vm.runInContext(html.match(/function renderTavernMessages\([^]*?\n\}/)[0],state);
-  vm.runInContext(html.match(/parser\.onTag\(function\(tag, text\)[^\n]+/)[0],state);
+  require('./helpers/game-services.cjs')(state);
+  state.parser.onTag(state.TurnRuntime.paint);
   return {state,list,typing,writes,frames,emit:text=>callback('maintext',text),setChat:value=>{chat=value;},setNextHeight:value=>{nextHeight=value;}};
 }
 

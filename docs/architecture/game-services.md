@@ -1,0 +1,70 @@
+# 第一阶段 · 状态与提交规则
+
+同一人生里的会话共用当前角色和世界进度。聊天记录中的 `playerState` 和 `openWorldState` 只描述当时的状态。切换会话、接受战斗或处理普通战斗行动时，旧副本不能覆盖当前进度。
+
+## 修改进度时选哪个入口
+
+| 操作 | 提交入口 | 成功与失败的边界 |
+| --- | --- | --- |
+| 地图移动、委托、修炼、调查、使用道具 | `GameTransactions.local(changes, options)` | 同步写入 `doupo_runtime`。写入失败撤回本次替换、保存标记和本次新增的回溯点，包括恢复被挤出的最旧回溯点。 |
+| 玩家输入 | `saveInput(chat, check, signal)` | 单独提交到 `chats`。提交前取消会保留草稿。提交后遇到模型失败，玩家消息留在会话中，可直接重演。 |
+| 模型回复、战斗、角色档案、记忆 | `commit({chat, player, openWorldState, check, checkStored, signal})` | 涉及角色或世界时，在同一个 IndexedDB 事务中更新主记录和相关会话。只改聊天时不重写角色。 |
+| 新会话、删除、重置 | `startChat`、`deleteChat`、`resetChat` | 开场与活动会话指针一起提交。删除时只更新必要的指针。重置时保留其他会话的回溯点。 |
+| 读档、回溯、跨表迁移 | `restore` 或 `write(tables, persist, options)` | 读档和回溯把主进度与对应人生的回溯记录一起提交。完整读档合并资料库，保留无关会话。仅角色存档也同步替换回溯记录。 |
+
+### 两条调用示例
+
+本地操作先计算新值。传入原对象并在调用前修改它，会让回滚失去原值。需要回溯的操作传入 `snapshot: true`。
+
+```js
+GameTransactions.local(
+  {player: nextPlayer, economy: nextEconomy, gameTime: nextTime},
+  {snapshot: true, failure: '修炼未保存，本次消耗已撤回'}
+);
+```
+
+数据库操作先构造工作副本，用 `check` 校验请求和当前状态，用可选的 `checkStored` 校验库中的原会话。取消信号一直有效到事务结束。业务计算、网络请求和界面更新都应放在数据库事务之外。
+
+```js
+const result = await GameTransactions.commit({
+  chat: nextChat, player: nextPlayer, openWorldState: nextWorld,
+  signal: controller.signal, check: ensureCurrent
+});
+if (result.mirrored === false) showToast('进度已保存到数据库，请导出备份', 'info');
+```
+
+数据库失败会抛错，界面保留旧状态。成功时 `committed` 为真，`mirrored` 表示本地副本写入结果。只保存会话时该值为 `null`。副本失败时保留已提交的结果，不能重复生成、消耗资源或结算战斗。
+
+## 服务分工
+
+| 文件 | 职责 |
+| --- | --- |
+| [game-state.js](../../assets/js/game-state.js) | `GameStore` 创建角色和会话默认值。`read()` 返回实时引用，`apply()` 只替换允许的字段。`snapshot()` 深拷贝回溯所需数据，不复制本机连接配置。 |
+| [game-storage.js](../../assets/js/game-storage.js) | `GameStorage` 打开 Dexie 数据库、读取资料库、生成主进度、写入自动进度并在启动时恢复。 |
+| [game-transactions.js](../../assets/js/game-transactions.js) | `GameTransactions` 检查写入权，阻止并发提交，管理事务、取消、发布和失败回滚。 |
+| [game-tabs.js](../../assets/js/game-tabs.js) | `GameTabs` 用 Web Locks 协调页面。只读页读取已保存的角色和剧情，保存期间不能接管。 |
+| [save-manager.js](../../assets/js/save-manager.js) | `SaveManager` 继续管理手动存档库、可携带备份、恢复点和回溯压缩。 |
+
+入口按 `game-state → game-storage → game-transactions → game-tabs → game-core` 的相对顺序加载。合并包沿用相同顺序。旧界面仍能使用 `GameState`、`tavernState`、`saveToLocalStorage()` 和 `takeSnapshot()`。世界书、预设和正则编辑器仍有各自的资料库事务。
+
+## 刷新后从哪里恢复
+
+1. 优先读取本地 `doupo_runtime` v2。缺少该记录时兼容 `doupo_settings`、`doupo_player` 和 `doupo_phase`。本地写入成功后才更新保存时间。兼容副本写入失败不会撤销主记录。
+2. 从 `DoupocangqiongTavern` 的 `tavernSettings/main` 读取角色和世界。以本地 `settings.playerSavedAt` 为基准，分别采用时间更新的 `playerStateAt` 和 `runtimeStateAt` 对应的数据。只读页用同一规则选取角色。
+3. 新时间戳至少比已知进度大一，即使连续操作发生在同一毫秒。数据库事务未完成时，旧版保存入口返回失败，避免把旧角色写成更新的进度。玩法开关继续独立比较 `featureModulesUpdatedAt`。
+4. 按恢复出的 `lifeId` 加载 `rewind:<lifeId>`，再从同一人生中选取活动会话。手动存档仍兼容 v1 至 v3，无需升级 IndexedDB 表结构。
+
+## 回归验证
+
+在仓库根目录使用 Node.js 24。浏览器脚本接收本机 Chromium 可执行文件路径，每次使用隔离配置和合成存档。
+
+```powershell
+node --test tests/*.test.cjs
+node tools/release.cjs --require-tracked --build
+node tests/game-tabs.browser.cjs $browser --services
+node tests/game-tabs.browser.cjs $browser --services --root $releaseDir
+```
+
+`$browser` 是浏览器路径，`$releaseDir` 是构建命令输出的目录。`--services` 验证真实 IndexedDB 中的输入取消、重试、本地副本失败、只读页刷新和主页面重载。将该选项依次换成 `--journey`、`--editors`、`--boundaries` 可复测玩法、编辑器和大存档。每组都会检查多标签页接管及草稿恢复。
+
+回合调用和提交次序见[第二阶段独立回合引擎](turn-engine-plan.md)。

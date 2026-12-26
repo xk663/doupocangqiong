@@ -1,68 +1,87 @@
-/* Design tokens: one palette, type scale, spacing grid, radii, shadows and motion for both surfaces.
- *
- * Two surfaces share one skeleton:
- *   night  - title screen, sidebar, toasts, battle (deep teal with gold)
- *   paper  - creation, game views, settings, saves (warm paper with jade ink)
- * Every --ink-* value is measured against the darkest background of its surface:
- * paper inks reach 4.5:1 on #e7eddf (the selected tint), night inks on #203c33.
- * Change a value only together with a contrast re-check (see docs/design/tokens.md).
- */
+/* 暖纸与玄墨。固定深色区域使用 night 系列，阅读区跟随日夜主题。
+ * 标题与正文使用墨色，鎏金用于主操作和选中状态，彩色用于提示与资源。 */
 :root {
-  /* Night surface */
-  --night-0: #0b242b;
-  --night-1: #102c30;
-  --night-2: #173a35;
-  --night-3: #203c33;
-  --night-ink-strong: #f3ead7;   /* 10.0:1 on night-3 */
-  --night-ink: #dbe5dc;
-  --night-ink-muted: #c8d6cd;    /* 7.95:1 */
-  --night-ink-faint: #9db3a6;    /* 5.37:1 */
-  --night-line: #9eae9b55;
-  --night-line-strong: #d8c8a666;
+  --night-0: #101116;
+  --night-1: #17191f;
+  --night-2: #22252e;
+  --night-3: #323641;
+  --night-ink-strong: #fff8e7;
+  --night-ink: #eae6df;
+  --night-ink-muted: #cfccd1;
+  --night-ink-faint: #b7b5be;
+  --night-line: #b5b1ba38;
+  --night-line-strong: #c7bca666;
 
-  /* Paper surface */
-  --paper-0: #f1f2eb;
-  --paper-1: #f8f7f0;
-  --paper-2: #fffef9;
-  --paper-tint: #e7eddf;
-  --ink-strong: #233e37;         /* 9.68:1 on paper-tint */
-  --ink: #3e4c42;                /* 7.59:1 */
-  --ink-muted: #4f5d4c;          /* 5.85:1 */
-  --ink-faint: #5d6a5a;          /* 4.78:1, the lightest text colour allowed on paper */
-  --ink-placeholder: #5d6a5a;
-  --line: #dce0d3;
-  --line-strong: #b9c8b5;
+  --paper-0: #f3f0e9;
+  --paper-1: #faf8f3;
+  --paper-2: #fffdfa;
+  --paper-tint: #f3e8d4;
+  --ink-strong: #362a23;
+  --ink: #302c29;
+  --ink-muted: #514b47;
+  --ink-faint: #68615b;
+  --ink-placeholder: #6a625b;
+  --line: #ddd5c8;
+  --line-strong: #ae9c84;
 
-  /* Accents */
-  --gold-1: #f5e3b9;
-  --gold-2: #d8ba82;
-  --gold-ink: #74603a;           /* gold text on paper, 5.06:1 */
-  --jade-1: #31583f;
-  --jade-2: #203c33;
-  --jade-ink: #3d6a4b;           /* 5.23:1 */
-  --danger: #c25b4a;
-  --danger-ink: #9a4234;         /* 5.49:1 */
-  --warn-ink: #7c5a12;           /* 5.28:1 */
-  --ok: #6f8f74;
-  --focus: #fff1cc;
-  --focus-paper: #527650;
+  --gold-1: #f2ddac;
+  --gold-2: #d9b879;
+  --on-gold: #251d13;
+  --gold-ink: #80551b;
+  --action: #61452f;
+  --action-hover: #493322;
+  --on-action: #fffaf0;
+  --primary-fill: linear-gradient(115deg, var(--gold-1), var(--gold-2));
+  --danger: #b44130;
+  --danger-ink: #9b3125;
+  --warn-ink: #744613;
+  --ok: #286147;
+  --focus: #f7dc96;
+  --focus-paper: #8a5b1b;
+  --seal: #a73e2d;
+  --seal-soft: #a73e2d10;
+  --ink-wash-1: radial-gradient(ellipse at 18% 16%, #bcb4ce0d, transparent 46%);
+  --ink-wash-2: radial-gradient(ellipse at 82% 72%, #08081118, transparent 50%);
+  --paper-wash: radial-gradient(ellipse at 95% 0, #cca96a16, transparent 52%);
 
-  /* Currency text on paper */
-  --coin-gold: #7d5f12;
-  --coin-silver: #5b6670;
-  --coin-copper: #8e4f22;
-  --coin-spirit: #6d45a8;
+  --jade-1: #b7d6c2;
+  --jade-2: #6f9f88;
+  --jade-ink: #315d4b;
+  --jade-soft: #6f9f881c;
+  --surface-raised: var(--paper-2);
+  --surface-muted: var(--paper-tint);
+  --text-primary: var(--ink-strong);
+  --text-secondary: var(--ink-muted);
+  --border-soft: var(--line);
+  --border-strong: var(--line-strong);
+  --border-danger: color-mix(in srgb, var(--danger-ink) 48%, var(--line));
+  --surface-danger: linear-gradient(var(--seal-soft), var(--seal-soft)), var(--paper-2);
+  --surface-map: color-mix(in srgb, var(--paper-2) 94%, transparent);
+  --shade-overlay: #0e1019a8;
+  --focus-ring: 0 0 0 3px color-mix(in srgb, var(--focus-paper) 24%, transparent);
+  --hover-lift: translateY(-2px);
+  --press-lift: translateY(0);
+  --content-reading-width: 760px;
+  --content-panel-width: 1120px;
+  --sidebar-width: 248px;
 
-  /* Type scale (px): 11 is the smallest label, 12 the smallest body text. */
-  --fs-label: 11px;
-  --fs-small: 12px;
+  --coin-gold: var(--gold-ink);
+  --coin-silver: #4d606a;
+  --coin-copper: #864425;
+  --coin-spirit: #734689;
+
+  /* Self-hosted Noto SC slices come first; system faces cover anything the slices omit. */
+  --font-serif: 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', 'STSong', 'SimSun', 'Microsoft YaHei', serif;
+  --font-sans: 'Noto Sans SC', 'Source Han Sans SC', 'PingFang SC', 'Microsoft YaHei', 'Hiragino Sans GB', sans-serif;
+
+  --fs-label: 12px;
+  --fs-small: 13px;
   --fs-body: 14px;
   --fs-lead: 16px;
   --fs-title: 22px;
   --fs-display: 30px;
   --lh-prose: 1.95;
 
-  /* 4px spacing grid */
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -71,21 +90,55 @@
   --space-6: 32px;
   --space-7: 48px;
 
-  /* Radii and shadows */
   --radius-control: 6px;
   --radius-card: 12px;
   --radius-dialog: 14px;
-  --shadow-night: 0 4px 15px #06171c33;
-  --shadow-paper: 0 2px 8px #24463412;
-  --shadow-float: 0 10px 30px #0b1c1a2e;
+  --shadow-night: 0 4px 15px #10111633;
+  --shadow-paper: 0 3px 12px #4e392510, 0 1px 2px #4e392508;
+  --shadow-float: 0 12px 34px #211c1526;
 
-  /* Motion: state change / panel / scene */
   --dur-1: 150ms;
   --dur-2: 250ms;
   --dur-3: 400ms;
   --ease-out: cubic-bezier(.2, .7, .3, 1);
-
-  /* Hit areas */
   --tap-min: 40px;
   --tap-touch: 44px;
+  --tap-size: var(--tap-min);
+}
+
+:root[data-theme="night"] {
+  --paper-0: #13151b;
+  --paper-1: #1a1d25;
+  --paper-2: #22252e;
+  --paper-tint: #38332e;
+  --ink-strong: #f8f4ee;
+  --ink: #eae6df;
+  --ink-muted: #cdcad0;
+  --ink-faint: #b4b3bc;
+  --ink-placeholder: #b4b3bc;
+  --line: #3c3e49;
+  --line-strong: #716d70;
+  --gold-ink: #e8cea0;
+  --action: var(--gold-2);
+  --action-hover: var(--gold-1);
+  --on-action: var(--on-gold);
+  --danger: #ff9985;
+  --danger-ink: #ffab99;
+  --warn-ink: #f6d08b;
+  --ok: #98d4bb;
+  --focus-paper: #f2d08d;
+  --seal-soft: #fd927214;
+  --jade-ink: #a6d9c4;
+  --jade-soft: #92d6b81a;
+  --shade-overlay: #07080dbd;
+  --paper-wash: radial-gradient(ellipse at 95% 0, #8587b012, transparent 52%);
+  --coin-silver: #c1d3eb;
+  --coin-copper: #f6bb8d;
+  --coin-spirit: #dcbaf9;
+  --shadow-paper: 0 3px 14px #00000030;
+  --shadow-float: 0 10px 30px #00000059;
+}
+
+@media (any-pointer: coarse), (max-width: 1024px) {
+  :root { --tap-size: var(--tap-touch); }
 }

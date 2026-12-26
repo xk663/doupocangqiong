@@ -37,9 +37,12 @@
     const summary=host.querySelector('.title-resume');
     const sourceLabel={current:'当前自动进度 · 独立于手动存档',save:'可读取的手动存档',creation:'尚未完成的创角',empty:'尚无可继续进度',error:'存档读取状态'}[info.source];
     if(summary){summary.setAttribute('aria-label',sourceLabel);let source=document.getElementById('title-resume-source');if(!source){source=document.createElement('small');source.id='title-resume-source';summary.querySelector('div')?.prepend(source);}source.textContent=sourceLabel;}
-    const resume=document.getElementById('btn-continue'),fresh=document.getElementById('btn-new-game');
-    if(resume){resume.disabled=!info.available;resume.setAttribute('aria-disabled',String(!info.available));resume.classList.toggle('primary',info.available);resume.style.opacity='';resume.style.pointerEvents='';}
-    if(fresh)fresh.classList.toggle('primary',!info.available);
+    const resume=document.getElementById('btn-continue');
+    if(resume){
+      resume.disabled=!info.available;
+      resume.setAttribute('aria-disabled',String(!info.available));
+      resume.setAttribute('data-available',String(info.available));
+    }
     for(const [id,value]of [['title-continue-label',info.label],['title-resume-name',info.name],['title-resume-details',info.details]]){const e=document.getElementById(id);if(e){e.textContent=value;e.title=value;}}
   }
   function init(){

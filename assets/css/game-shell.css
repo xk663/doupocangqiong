@@ -1,8 +1,24 @@
-/* Game shell: the navigation rail, the main area and the toast stack.
- * One file owns these elements, so no rule needs !important to win.
- * Rail widths: 112px desktop, 72px phone portrait, a 52px top bar in landscape phones.
- */
-#view-game { --sidebar-width: 112px; }
+/* 玄墨导航与通知。宽屏为侧栏，手机为底部工具栏，矮屏横放时移至顶部。 */
+/* Skip link: visually hidden until focused, then sits above the scene. */
+.skip-link {
+  position: fixed;
+  top: 10px;
+  left: 10px;
+  z-index: var(--z-toast);
+  padding: 10px 16px;
+  border-radius: var(--radius-control);
+  background: var(--night-2, #10262b);
+  color: var(--night-ink-strong, #f3ead7);
+  font: 14px/1 var(--font-sans);
+  text-decoration: none;
+  box-shadow: var(--shadow-float);
+  transform: translateY(-260%);
+  transition: transform var(--dur-1) var(--ease-out);
+}
+.skip-link:focus { transform: none; outline: 2px solid var(--focus); outline-offset: 2px; }
+@media (max-width: 1439px) {
+  #view-game { --sidebar-width: clamp(146px, 14vw, 200px); }
+}
 
 #game-sidebar {
   position: relative;
@@ -15,26 +31,29 @@
   width: var(--sidebar-width);
   min-width: var(--sidebar-width);
   min-height: 0;
-  padding: 18px 10px 14px;
+  padding: clamp(16px,3vh,32px) clamp(12px,1.4vw,22px) 16px;
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: none;
+  /* 玄墨侧栏保持固定深色。 */
   background:
-    radial-gradient(ellipse at 0 0, #617a6199, transparent 55%),
-    linear-gradient(165deg, #233e37, var(--night-1) 92%);
-  border-right: 1px solid #a5b19840;
-  box-shadow: 5px 0 24px #162e301a;
+    var(--ink-wash-1),
+    var(--ink-wash-2),
+    linear-gradient(165deg, var(--night-2), var(--night-1) 92%);
+  border-right: 1px solid var(--night-line-strong);
+  box-shadow: 5px 0 24px #12131a1a;
   color: var(--night-ink-muted);
 }
 #game-sidebar::-webkit-scrollbar { display: none; }
 
 .sidebar-brand {
   align-self: center;
-  display: grid;
-  justify-items: center;
-  gap: 6px;
-  padding-bottom: var(--space-3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding-bottom: var(--space-4);
   margin-bottom: 2px;
   border-bottom: 1px solid #d4c59830;
   width: 100%;
@@ -42,19 +61,21 @@
 .sidebar-brand span {
   display: grid;
   place-items: center;
-  width: 54px;
-  height: 48px;
-  border: 1px solid #d4c59888;
-  border-radius: 16px 4px 16px 4px;
-  background: linear-gradient(140deg, #c8b78524, #f9efd906);
-  font: 700 13px/1 var(--font-serif);
+  width: 48px;
+  height: 50px;
+  border: 1px solid var(--gold-2);
+  outline: 1px solid var(--night-line-strong);
+  outline-offset: -5px;
+  border-radius: var(--radius-control);
+  background: linear-gradient(145deg, var(--seal), var(--night-1));
+  font: 700 15px/1 var(--font-serif);
   letter-spacing: 1px;
-  color: #eee6ca;
+  color: var(--night-ink-strong);
 }
 .sidebar-brand small {
-  font-size: var(--fs-label);
+  font: 500 var(--fs-body)/1.5 var(--font-serif);
   letter-spacing: 3px;
-  color: var(--night-ink-faint);
+  color: var(--gold-1);
   white-space: nowrap;
 }
 
@@ -69,13 +90,13 @@
   flex-direction: row;
   align-items: center;
   justify-content: flex-start;
-  gap: 10px;
+  gap: clamp(10px,1vw,16px);
   width: 100%;
   min-height: var(--tap-touch);
   height: auto;
-  padding: 10px 12px;
+  padding: 11px clamp(10px,1.2vw,20px);
   border: 1px solid transparent;
-  border-radius: 10px;
+  border-radius: var(--radius-control);
   background: transparent;
   box-shadow: none;
   color: var(--night-ink-muted);
@@ -86,20 +107,20 @@
 #game-sidebar .sidebar-btn::before { content: none; }
 #game-sidebar .sidebar-btn::after { content: none; animation: none; }
 #game-sidebar .sidebar-btn svg { flex-shrink: 0; width: 19px; height: 19px; opacity: .9; filter: none; }
-#game-sidebar .sidebar-label { font-size: 13px; letter-spacing: 2px; white-space: nowrap; opacity: 1; }
+#game-sidebar .sidebar-label { font-size: 15px; letter-spacing: 2px; white-space: nowrap; opacity: 1; }
 
 #game-sidebar .sidebar-btn:hover { background: #e6e2c514; color: var(--night-ink-strong); border-color: #e6e2c51f; }
 #game-sidebar .sidebar-btn.active {
-  background: linear-gradient(130deg, #e8dcb4, #c3cfb2);
-  border-color: #eee2bd;
-  color: var(--ink-strong);
-  box-shadow: 0 5px 15px #061b2633;
+  background: var(--primary-fill);
+  border-color: #f2dcab;
+  color: var(--on-gold);
+  box-shadow: 0 5px 15px #12131a33;
 }
 #game-sidebar .sidebar-btn.active svg { opacity: 1; }
 #game-sidebar .sidebar-btn.active::before {
   content: '';
   position: absolute;
-  left: -10px;
+  left: -9px;
   top: 50%;
   width: 3px;
   height: 20px;
@@ -108,61 +129,129 @@
   background: var(--gold-2);
 }
 #game-sidebar .sidebar-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-#sidebar-return { color: var(--night-ink-faint); }
-
-#game-main { position: relative; flex: 1; min-width: 0; min-height: 0; overflow: clip; isolation: isolate; }
-
-/* Phones, portrait: icon over label. */
-@media (max-width: 700px) {
-  #view-game { --sidebar-width: 72px; }
-  #game-sidebar { gap: var(--space-2); padding: 12px 6px; }
-  .sidebar-brand { padding-bottom: var(--space-2); }
-  .sidebar-brand span { width: 42px; height: 40px; font-size: 12px; border-radius: 12px 4px 12px 4px; }
-  .sidebar-brand small { display: none; }
-  .sidebar-group { gap: 4px; }
-  .sidebar-divider { margin: 4px 10px; }
-  #game-sidebar .sidebar-btn { flex-direction: column; justify-content: center; gap: 4px; min-height: 54px; padding: 7px 2px; border-radius: 9px; }
-  #game-sidebar .sidebar-btn svg { width: 18px; height: 18px; }
-  #game-sidebar .sidebar-label { font-size: var(--fs-label); letter-spacing: 1px; }
-  #game-sidebar .sidebar-btn.active::before { left: -6px; }
+#game-sidebar .sidebar-group-system .sidebar-btn:not(:hover) { color:var(--night-ink-faint) }
+#game-sidebar .sidebar-group-system .sidebar-label { font-size:var(--fs-small) }
+#game-sidebar .sidebar-btn.active::after {
+  content:""; margin-inline-start:auto; width:6px; height:6px; flex:none;
+  border:1px solid currentColor; transform:rotate(45deg);
+}
+@media(max-width:1199px) {
+  .sidebar-brand { flex-direction:column; gap:6px }
+  #game-sidebar .sidebar-btn { justify-content:center; gap:9px; padding-inline:6px }
+  #game-sidebar .sidebar-btn.active::after { content:none }
+  #game-sidebar .sidebar-label { min-width:48px; font-size:14px; letter-spacing:1px; text-align:left }
 }
 
-/* Phones, landscape: the rail becomes a top bar. */
-@media (max-height: 500px) and (orientation: landscape) {
-  #view-game.active { flex-direction: column; }
-  #game-sidebar {
-    flex: 0 0 auto;
-    flex-direction: row;
-    align-items: center;
-    gap: var(--space-2);
-    width: 100%;
-    min-width: 100%;
-    max-height: 52px;
-    padding: 6px 10px;
-    overflow-x: auto;
-    overflow-y: hidden;
-    border-right: 0;
-    border-bottom: 1px solid #a5b19840;
+#game-main {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: clip;
+  isolation: isolate;
+  /* Faint paper grain so the main pane does not sit as a flat block against the dark rail. */
+  background:
+    repeating-linear-gradient(0deg, #544d4005 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, #544d4004 0 1px, transparent 1px 3px),
+    var(--paper-0);
+}
+
+/* Empty state: injected into a subview that has no content yet (e.g. the map still loading). */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  min-height: 100%;
+  padding: var(--space-6);
+  text-align: center;
+  color: var(--ink-muted);
+}
+.empty-state-glyph {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--paper-1);
+  font: 500 26px/1 var(--font-serif);
+  color: var(--gold-ink);
+}
+.empty-state-title { margin: 0; font: 500 var(--fs-lead)/1.5 var(--font-serif); color: var(--ink-strong); letter-spacing: 1px; }
+.empty-state-text { margin: 0; font-size: var(--fs-small); line-height: 1.8; color: var(--ink-faint); }
+.map-skeleton .empty-state-glyph { animation: empty-state-pulse calc(3 * var(--dur-3)) var(--ease-out) infinite alternate; }
+@keyframes empty-state-pulse { from { opacity: .55; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .map-skeleton .empty-state-glyph { animation: none; } }
+
+
+/* 平板窄栏。短屏只压缩留白，入口随功能开关增减。 */
+@media(max-height:760px) {
+  #game-sidebar { padding-block:10px; gap:8px }
+  .sidebar-brand { padding-bottom:8px }
+  .sidebar-group { gap:3px }
+  .sidebar-group-system { padding-top:8px }
+  #game-sidebar .sidebar-btn { padding-block:7px }
+}
+@media(max-width:940px) {
+  #view-game { --sidebar-width:76px }
+  #game-sidebar { padding:12px 7px; gap:8px }
+  .sidebar-brand small { display:none }
+  .sidebar-brand span { width:44px; height:44px; font-size:13px }
+  .sidebar-group { gap:4px }
+  #game-sidebar .sidebar-btn { flex-direction:column; gap:4px; padding:8px 2px }
+  #game-sidebar .sidebar-label, #game-sidebar .sidebar-group-system .sidebar-label {
+    min-width:0; font-size:var(--fs-label); text-align:center;
   }
-  .sidebar-brand { flex: 0 0 auto; width: auto; padding: 0 var(--space-2) 0 0; margin: 0; border-bottom: 0; border-right: 1px solid #d4c59830; }
-  .sidebar-brand span { width: 36px; height: 36px; font-size: 11px; border-radius: 10px 3px 10px 3px; }
-  .sidebar-brand small { display: none; }
-  .sidebar-group { flex-direction: row; align-items: center; gap: 4px; }
-  .sidebar-group-main { flex: 1 0 auto; }
-  .sidebar-group-system { padding: 0 0 0 var(--space-2); border-top: 0; border-left: 1px solid #d4c59830; }
-  .sidebar-divider { width: 1px; height: 24px; margin: 0 4px; background: #d4c5984d; }
-  #game-sidebar .sidebar-btn { width: auto; min-height: 40px; height: 40px; padding: 4px 10px; gap: 6px; }
-  #game-sidebar .sidebar-btn svg { width: 16px; height: 16px; }
-  #game-sidebar .sidebar-label { font-size: var(--fs-label); letter-spacing: 1px; }
-  #game-sidebar .sidebar-btn.active::before { left: 50%; top: auto; bottom: -7px; width: 20px; height: 3px; margin: 0 0 0 -10px; border-radius: 3px 3px 0 0; }
-}
-@media (max-height: 500px) and (orientation: landscape) and (any-pointer: coarse) {
-  body.keyboard-active #game-sidebar { max-height: 44px; }
-  body.keyboard-active .sidebar-label { display: none; }
+  #game-sidebar .sidebar-btn.active::before { left:-7px }
 }
 
-/* Toasts: at most three, newest last. Top right on wide screens; low and centred on phones,
- * where the top of the screen holds the creation points card and the chat toolbar. */
+/* 不依赖折叠按钮，DOM 和焦点顺序始终是主导航、系统操作、正文。 */
+@media(max-width:700px), (orientation:landscape) and (max-height:500px) {
+  #view-game.active { flex-direction:column-reverse }
+  #game-sidebar {
+    flex:none; flex-direction:row; align-items:stretch; gap:6px;
+    width:100%; min-width:0; padding:5px max(6px,env(safe-area-inset-right)) max(5px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left));
+    border:0; border-top:1px solid var(--night-line-strong); box-shadow:0 -3px 12px #10111620;
+  }
+  .sidebar-brand,.sidebar-divider { display:none }
+  .sidebar-group { flex:1 1 0; flex-direction:row; gap:2px }
+  .sidebar-group-main { flex-grow:7 }
+  .sidebar-group-system { flex-grow:3; padding:0 0 0 5px; border-top:0; border-left:1px solid var(--night-line) }
+  #game-sidebar .sidebar-btn {
+    flex:1 1 0; min-width:0; width:auto; flex-direction:column; gap:3px;
+    padding:5px 0; min-height:var(--tap-touch); border-radius:var(--radius-control);
+  }
+  #game-sidebar .sidebar-btn svg { width:18px; height:18px }
+  #game-sidebar .sidebar-label, #game-sidebar .sidebar-group-system .sidebar-label { font-size:var(--fs-label); letter-spacing:0 }
+  #game-sidebar .sidebar-btn.active::before { content:none }
+  #game-sidebar .sidebar-btn:focus-visible { outline-offset:-2px }
+  #game-sidebar .sidebar-btn.active:focus-visible { outline-color:var(--on-gold) }
+}
+@media(max-width:499px) {
+  #game-sidebar { flex-direction:column; gap:3px; padding-inline:4px; padding-bottom:env(safe-area-inset-bottom,0px) }
+  .sidebar-group { flex:auto; gap:0 }
+  .sidebar-group-system { padding:0; border:0; border-top:1px solid var(--night-line) }
+  #game-sidebar .sidebar-group-system .sidebar-btn { flex-direction:row; gap:7px; padding:0 }
+  #game-sidebar .sidebar-group-system svg { width:16px; height:16px }
+}
+@media(orientation:landscape) and (max-height:500px) {
+  #view-game.active { flex-direction:column }
+  #game-sidebar { padding-block:3px; border-top:0; border-bottom:1px solid var(--night-line) }
+  #game-sidebar .sidebar-btn { padding-block:2px; gap:2px }
+  .sidebar-group { gap:1px }
+}
+@media(orientation:landscape) and (max-height:500px) and (min-width:760px) {
+  #game-sidebar .sidebar-btn { flex-direction:row; gap:5px }
+}
+@media(max-height:500px) and (any-pointer:coarse) {
+  body.keyboard-active #game-sidebar .sidebar-label { display:none }
+  body.keyboard-active .tavern-heading {display:none}
+  body.keyboard-active .tavern-input {height:var(--tap-touch)}
+}
+
+/* 通知避开手机底部导航和创角操作栏。 */
 #notifications-container {
   position: fixed;
   z-index: var(--z-toast);
@@ -185,7 +274,7 @@
   border: 1px solid var(--night-line);
   border-left: 3px solid var(--toast-accent, var(--gold-2));
   border-radius: var(--radius-control);
-  background: #0f2a2ef2;
+  background: #191b23f7;
   box-shadow: var(--shadow-float);
   color: var(--night-ink);
   font: 13px/1.6 var(--font-sans);
@@ -205,7 +294,7 @@
 }
 .toast-message { min-width: 0; overflow-wrap: anywhere; }
 .toast-count { flex: 0 0 auto; margin-left: auto; padding: 0 6px; border-radius: 9px; background: #ffffff14; color: var(--night-ink-muted); font-size: var(--fs-label); line-height: 18px; }
-.toast-success { --toast-accent: #8fd0a4; }
+.toast-success { --toast-accent: #9bdfc9; }
 .toast-error { --toast-accent: #f0a091; }
 .toast-warning { --toast-accent: #f1c66b; }
 .toast-info { --toast-accent: #d9c48f; }
@@ -215,6 +304,9 @@
 @media (max-width: 700px) {
   #notifications-container { top: auto; right: auto; left: 50%; bottom: max(84px, calc(env(safe-area-inset-bottom) + 84px)); transform: translateX(-50%); align-items: stretch; width: min(420px, calc(100vw - 24px)); }
   @keyframes toast-in { from { transform: translateY(6px); opacity: 0; } to { transform: none; opacity: 1; } }
+}
+@media(max-width:499px) {
+  #view-game.active ~ #notifications-container { bottom:calc(112px + env(safe-area-inset-bottom)) }
 }
 @media (prefers-reduced-motion: reduce) {
   #game-sidebar .sidebar-btn, .toast { transition: none; animation: none; }

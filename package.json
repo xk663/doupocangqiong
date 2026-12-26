@@ -2,18 +2,24 @@
   "name": "doupocangqiong",
   "private": true,
   "scripts": {
+    "typecheck": "tsc -p src/tsconfig.json",
+    "build:modules": "npm run typecheck && node tools/build-modules.cjs",
+    "check:modules": "npm run typecheck && node tools/build-modules.cjs --check",
     "start": "node tools/serve.cjs",
     "start:auth": "node --env-file=.env.discord tools/serve-discord.cjs",
     "test": "node --test tests/*.test.cjs",
-    "test:backend": "node --test tests/backend-*.test.cjs tests/discord-access.test.cjs tests/discord-gate.test.cjs tests/vercel-gate.test.cjs tests/gemini-relay.test.cjs",
+    "test:backend": "node --test tests/backend-*.test.cjs tests/discord-access.test.cjs tests/discord-gate.test.cjs tests/gemini-relay.test.cjs",
     "test:redis": "node --test tests/integration/redis.integration.cjs",
     "check:release": "node tools/release.cjs --require-tracked",
     "check:preview": "node tools/check-preview.cjs",
-    "bench:backend": "node tools/benchmark-backend.cjs",
-    "build:vercel": "node tools/release.cjs --vercel"
+    "bench:backend": "node tools/benchmark-backend.cjs"
   },
-  "engines": { "node": "24.x" },
-  "dependencies": {
-    "@vercel/functions": "3.11.3"
+  "engines": {
+    "node": "24.x"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "esbuild": "0.25.12",
+    "typescript": "5.9.3"
   }
 }

@@ -35,7 +35,7 @@ test('a lethal enemy opening ends and saves before the first player action',()=>
  const b=B.begin(offered,{...player(),combatVitals:{hpRatio:.01,qiRatio:1}},()=>.5);assert.equal(b.status,'report-pending');assert.equal(b.state.result,'lose');B.validate(b);assert.equal(B.settle(player(),b).combatVitals.hpRatio,0);
 });
 test('rewind snapshot uses the pre-report battle reference matching its message list',()=>{
- const before={id:'b',status:'report-pending'},s={TavernCore:T,crypto:webcrypto,tavernState:{activeChatId:'c'},TimeRewind:{snapshots:[],maxSnapshots:20},GameState:{player:player()},GameTime:{},WorldState:{},getActiveChat:()=>({battle:{...before,reportUserId:'new-message'}})};vm.createContext(s);vm.runInContext(html.match(/function takeSnapshot\([^]*?\n\}/)[0],s);s.takeSnapshot([],{},before);assert.equal(s.TimeRewind.snapshots[0].battle.reportUserId,undefined);assert.equal(before.reportUserId,undefined);
+ const before={id:'b',status:'report-pending'},s={TavernCore:T,crypto:webcrypto,tavernState:{activeChatId:'c'},TimeRewind:{snapshots:[],maxSnapshots:20},GameState:{player:player()},GameTime:{},WorldState:{},getActiveChat:()=>({battle:{...before,reportUserId:'new-message'}})};require('./helpers/game-services.cjs')(s);vm.runInContext(html.match(/function takeSnapshot\([^]*?\n\}/)[0],s);s.takeSnapshot([],{},before);assert.equal(s.TimeRewind.snapshots[0].battle.reportUserId,undefined);assert.equal(before.reportUserId,undefined);
 });
 test('metadata stays hidden and malformed saves cannot become live battles',()=>{
  assert.equal(B.extract('正文<battle_updates>{坏数据}</battle_updates>').cleaned,'正文');assert.equal(B.visible('正文<battle_updates>{"skills":'),'正文');
@@ -48,7 +48,7 @@ function harness(){
  const initial={id:'chat',messages:[],variables:{},presetId:'p'},db={chats:table('chats'),tavernSettings:table('settings'),async transaction(mode,tables,fn){const previous=new Map(records);try{await fn({abort(){throw T.abortError();}});}catch(e){records.clear();previous.forEach((v,k)=>records.set(k,v));throw e;}}};
  const s={TavernCore:T,BattleCore:B,BattleEngine:E,AbortController,crypto:webcrypto,console,setTimeout,location:{origin:'http://fixture'},window:{addEventListener(name,fn){events[name]=fn;}},document:{getElementById(){return null;}},GameState:{player:player(),settings:{battle:{enabled:true,autoReport:false}}},tavernState:{isLoading:false,isSending:false,chats:[initial],activeChatId:'chat',tavernSettings:{}},db,
  getActiveChat(){return s.tavernState.chats.find(c=>c.id===s.tavernState.activeChatId);},showToast(x){notices.push(x);},saveToLocalStorage(){return true;},renderTavernMessages(){},updateTavernInfo(){},takeSnapshot(){},setTavernSendingUI(){},createChatMessage(role,content){return{id:webcrypto.randomUUID(),role,content};},prepareTavernRequest(){return{selection:{preset:{settings:{}}},result:{messages:[],estimatedTokens:0,removedMessages:0},requestOptions:{}};},StreamParser:T.streamParser,parseUpstore:T.parseUpstore,extractVariables(){return{cleanedText:s.lastReply,updates:{}};},mergeVariables:(a,b)=>({...a,...b}),async callLLMStream(){calls++;if(failNetwork)throw Error('network');s.lastReply=reply;return reply;}};
- vm.createContext(s);vm.runInContext(html.match(/function parseUpstore\([^]*?\n\}/)[0],s);vm.runInContext(fs.readFileSync(require('node:path').join(__dirname,'../assets/js/battle-bridge.js'),'utf8'),s);
+ require('./helpers/game-services.cjs')(s);vm.runInContext(html.match(/function parseUpstore\([^]*?\n\}/)[0],s);vm.runInContext(fs.readFileSync(require('node:path').join(__dirname,'../assets/js/battle-bridge.js'),'utf8'),s);
  s.ReplayGuard=require('../assets/js/replay-guard.js');vm.runInContext(html.match(/function getTavernReplayStamp\([^]*?\n\}/)[0],s);
  const src=html.match(/async function runTavernTurn\([^]*?\n\}/)[0];vm.runInContext(src,s);
  return{s,records,notices,events,get calls(){return calls;},set reply(v){reply=v;},set failNetwork(v){failNetwork=v;},set failStore(v){failStore=v;}};
@@ -62,6 +62,28 @@ test('battle blocks ordinary generation; failed report retry keeps one user repo
  h.failNetwork=true;await s.BattleBridge.sendReport();assert.equal(h.calls,2);assert.equal(s.getActiveChat().messages.filter(m=>m.battleReportId).length,1);assert.equal(s.getActiveChat().battle.status,'report-pending');
  h.failNetwork=false;h.reply='对手收起兵器，接受了你的认输。';await s.BattleBridge.sendReport();assert.equal(h.calls,3);assert.equal(s.getActiveChat().battle.status,'reported',h.notices.join());assert.equal(s.getActiveChat().messages.filter(m=>m.battleReportId).length,1);assert.equal(JSON.stringify(s.GameState.player.combatVitals),vitals);
  await s.BattleBridge.sendReport();assert.equal(h.calls,3);
+});
+test('battle report retry reuses its input and keeps the battle-report request type',async()=>{
+ const h=harness(),s=h.s,trace=[];
+ let sequence=0;
+ s.crypto={randomUUID:()=> 'report-'+(++sequence)};
+ s.Date=class extends Date{static now(){return 12345;}};
+ s.createChatMessage=(role,content)=>({id:s.crypto.randomUUID(),role,content});
+ await s.runTavernTurn('继续',false);
+ const ended=B.transition(B.begin(s.getActiveChat().battle,s.GameState.player),{type:'surrender'});
+ s.getActiveChat().battle=ended;
+ s.GameState.player=B.settle(s.GameState.player,ended);
+ const prepare=s.prepareTavernRequest,transaction=s.db.transaction;
+ s.prepareTavernRequest=(...args)=>{trace.push(args[5]);return prepare(...args);};
+ s.db.transaction=async(...args)=>{await transaction(...args);trace.push(h.records.get('chats:chat').messages.at(-1).role);};
+ h.failNetwork=true;await s.BattleBridge.sendReport();
+ const input=s.getActiveChat().messages.at(-1);
+ h.failNetwork=false;h.reply='战报已收';await s.BattleBridge.sendReport();
+ assert.deepEqual(trace,['user','battle-report','battle-report','assistant']);
+ assert.equal(h.calls,3);
+ assert.equal(s.getActiveChat().battle.reportUserId,input.id);
+ assert.equal(s.getActiveChat().messages.filter(m=>m.id===input.id).length,1);
+ assert.equal(s.getActiveChat().battle.status,'reported');
 });
 test('report response storage failure is retryable and cannot reopen an encounter',async()=>{
  const h=harness(),s=h.s;await s.runTavernTurn('继续',false);const ended=B.transition(B.begin(s.getActiveChat().battle,s.GameState.player),{type:'surrender'});s.getActiveChat().battle=ended;s.GameState.player=B.settle(s.GameState.player,ended);h.failStore=true;await s.BattleBridge.sendReport();assert.equal(s.getActiveChat().battle.status,'report-pending');h.failStore=false;await s.BattleBridge.sendReport();assert.equal(s.getActiveChat().battle.status,'reported');assert.equal(s.getActiveChat().battle.id,ended.id);
@@ -77,15 +99,20 @@ test('latest unchanged turn can regenerate after reload, failed initial request 
  const h2=harness();h2.failNetwork=true;await h2.s.runTavernTurn('失败输入',false);assert.equal(h2.s.getActiveChat().messages.length,1);h2.failNetwork=false;await h2.s.runTavernTurn('',true);assert.equal(h2.calls,2);assert.equal(h2.s.getActiveChat().messages.length,2);
 });
 test('legacy turns without a replay marker are rejected without overwriting state',async()=>{const h=harness();await h.s.runTavernTurn('继续',false);delete h.s.getActiveChat().replayStamp;await h.s.runTavernTurn('',true);assert.equal(h.calls,1);assert.ok(h.notices.some(x=>x.includes('旧回合')));});
-test('battle settlement appends to current shared world, never an old chat world snapshot',async()=>{
+test('starting a battle preserves the shared world and settlement appends to it, never to an old chat snapshot',async()=>{
  const OW=require('../assets/js/open-world-runtime.js'),h=harness(),s=h.s;
  await s.runTavernTurn('继续',false);
- const ended=B.transition(B.begin(s.getActiveChat().battle,s.GameState.player),{type:'surrender'});
+ const active=B.begin(s.getActiveChat().battle,s.GameState.player);
+ const ended=B.transition(active,{type:'surrender'});
  s.GameState.openWorldState={facts:[{id:'latest',statement:'当前世界事实',visibility:'public'}]};
  s.getActiveChat().openWorldState={facts:[{id:'obsolete',statement:'旧世界副本',visibility:'public'}]};
  s.OpenWorldRuntime=OW;s.copy=T.clone;s.chat=s.getActiveChat;s.idle=()=>{};s.refresh=()=>{};s.saving=false;
  const source=fs.readFileSync('assets/js/battle-bridge.js','utf8');const start=source.indexOf('async function commit('),end=source.indexOf('\nfunction ',start);vm.runInContext(source.slice(start,end),s);
+ const shared=s.GameState.openWorldState;
+ await s.commit(active,null);
+ assert.equal(s.GameState.openWorldState,shared);
  await s.commit(ended,B.settle(s.GameState.player,ended));
+ assert.deepEqual(h.records.get('settings:main').openWorldState,s.GameState.openWorldState);
  assert.ok(s.GameState.openWorldState.facts.some(x=>x.id==='latest'));assert.ok(!s.GameState.openWorldState.facts.some(x=>x.id==='obsolete'));assert.deepEqual(s.getActiveChat().playerState.combatVitals,s.GameState.player.combatVitals);
 });
 

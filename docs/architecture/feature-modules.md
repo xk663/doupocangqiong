@@ -17,22 +17,28 @@
 | 层 | 主要文件 | 责任 |
 | --- | --- | --- |
 | 聊天与保存基础 | `tavern-core.js`、`tavern-wiring.js`、预设、世界书、记忆、`save-manager.js`、`game-tabs.js`、主入口回合控制 | 请求组装、模型调用、历史显示、回合提交、保存、读档、回溯和多标签写入保护 |
-| 斗破内容 | `doupo-content.js`、`user-flames.js`、`lore-canon.js`、`lore-catalog-*.js` | 创角与界面静态目录、斗破默认规则、用户补充异火、世界书目录和迁移 |
+| 斗破内容 | `doupo-content.js`、`user-flames.js`、`lore-canon.js`、`lore-catalog-*.js`、`content-pack-core.js`、`doupo-content-pack.js` | 创角与界面静态目录、斗破默认规则、用户补充异火、世界书目录和迁移。内容包核心负责可替换的世界观资料注册与生成。 |
 | 可选玩法 | `feature-modules.js`、`feature-runtime.js` 与各玩法 UI/规则模块 | 开关持久化、依赖顺序、按需资源加载、入口挂载、关闭后的操作守卫 |
 
 `doupo-content.js` 是 UMD 模块。浏览器使用 `DoupoContent`，Node 使用 `require('./assets/js/doupo-content.js')`。浏览器必须先加载 `user-flames.js`，因为第18、20、21种异火引用其中的补充资料。
 
 内容包当前包含16个具名属性：`DIFFICULTY`、`RACES`、`IDENTITIES`、`STAT_CONFIG`、`PERF_STAT_LABELS`、`TALENTS`、`TALENT_TIERS`、`DOUQI_ATTRS`、`REGION_DATA`、`ROOM_DATA`、`HEAVENLY_FLAMES`、`MARKET_ITEMS`、`MARKET_LOCATIONS`、`DOUQI_REALMS`、`NPC_DYNAMIC_RULES`、`DEFAULT_STYLE_GUIDE`。入口保留同名别名，调用方无需改变；这些值按原声明迁移，没有改动数值、顺序和文案。`GameState`、`StudioState` 等可变运行状态不属于内容包。
 
+## 回合中的玩法接口
+
+[回合玩法模块](turn-modules.md)按固定顺序提供上下文并处理回复。开关决定哪些玩法能提供上下文和写入候选结果。已关闭玩法的控制块仍会从正文中清除，重演时保留当前档案。资源加载和开关持久化仍由下述服务处理。
+
 ## 加载与关闭
+
+[第四阶段资源加载说明](feature-loading.md)列出了上下文和页面各自的就绪条件、失败重试、浏览器测量方式及对照结果。
 
 `FeatureModules` 只接受 `assets/` 下可信的本地 JS/CSS 目录，按依赖顺序加载脚本，共享资源去重。并发打开同一模块使用同一次加载；失败可以再次打开重试。模块关闭后，已请求的脚本可能仍留在页面中，因此运行操作必须检查 `FeatureRuntime.enabled(id)`，不能把“存在某个全局变量”当成开关。
 
 | 开关 | 主要按需资源 | 保留行为 |
 | --- | --- | --- |
-| `world` | 地图数据、导航、规则与 bridge、地区和地点目录、`world-ui.js`、地图样式 | 首次打开地图或启用地图联动后的聊天准备时加载；渲染器再按需加载 PixiJS、人物和渲染代码 |
-| `residence` | `residence-art.js`、`residence-ui.js`、`journey-notes.js`、共享地区和地点目录、驻地样式 | 首次进入驻地或启用驻地联动后的聊天准备时加载；普通聊天的场景时间读取不依赖驻地 UI |
-| `atlas` | `journey-notes.js`、`flame-ui.js`、异火名录样式 | 名录和旧案可独立于地图、驻地打开；暂停新的异火与人物自动档案联动时，已有档案继续随存档保留；共享人物资料和部分名录展示代码仍在基础页 |
+| `world` | 地图数据、飞行帧、导航、规则、桥接 | 聊天只需要左列资源。进入地图后再加载地区和地点目录、地图样式、界面与渲染器。 |
+| `residence` | `practice-core.js` | 聊天可独立处理静修与场景时间。进入驻地时加载画景、页面、手记、地点目录和样式。 |
+| `atlas` | `beauty-art.js`、`journey-notes.js`、`flame-ui.js` 和名录样式 | 进入名录时加载，人物立绘脚本与人员页面共享。暂停自动归档后保留原资料。 |
 | `progression` | `cultivation-ui.js`、`wutan-journey-ui.js`、`progression-runtime.js`、对应样式 | 进入概要或任务页时加载操作界面；关闭后仍展示已有目标与任务账本 |
 
 `world-regions.js`、`place-scenes.js`、`place-interactions.js` 由地图和驻地共享，顺序不能颠倒。地图导航依赖 `world-flight-frames.js`，地图规则依赖导航。修炼 UI 必须在成长运行适配器配置之前可用。

@@ -4,7 +4,7 @@
   else root.FeatureModules = factory(root);
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (root) {
   'use strict';
-  let catalog = new Map(), configured = false, started = false, catalogSignature = '';
+  let catalog = new Map(), shared = new Map(), configured = false, started = false, catalogSignature = '';
   const enabled = new Map(), epochs = new Map(), ready = new Set(), resources = new Map(), runs = new Map();
 
   function assetPath(value, extension) {
@@ -28,9 +28,17 @@
     if (!entry) throw Error('未知模块：' + String(id));
     return entry;
   }
-  function configure(entries) {
+  function viewAssets(entry) {
+    return {
+      scripts: list(entry.scripts, 'scripts', path => assetPath(path, '.js')),
+      styles: list(entry.styles, 'styles', path => assetPath(path, '.css'))
+    };
+  }
+  function configure(entries, sharedViews = {}) {
     if (!Array.isArray(entries)) throw Error('模块目录必须是数组');
     const next = new Map();
+    // Standalone panels and shared scene data never become saved switches.
+    const views = new Map(Object.entries(sharedViews).map(([id, entry]) => [identifier(id), viewAssets(entry)]));
     for (const entry of entries) {
       if (!entry || typeof entry !== 'object') throw Error('模块目录条目无效');
       const id = identifier(entry.id);
@@ -39,8 +47,8 @@
         if (entry[field] !== undefined && typeof entry[field] !== 'boolean') throw Error('模块默认开关必须是布尔值');
       }
       next.set(id, { id, deps: list(entry.deps, 'deps', identifier),
-        scripts: list(entry.scripts, 'scripts', path => assetPath(path, '.js')),
-        styles: list(entry.styles, 'styles', path => assetPath(path, '.css')),
+        contextScripts: list(entry.contextScripts, 'contextScripts', path => assetPath(path, '.js')),
+        ...viewAssets(entry),
         defaultEnabled: entry.defaultEnabled === true,
         legacyEnabled: entry.legacyEnabled === undefined ? entry.defaultEnabled === true : entry.legacyEnabled });
     }
@@ -54,10 +62,10 @@
       visiting.delete(id); visited.add(id);
     }
     next.forEach(entry => visit(entry.id));
-    const signature = JSON.stringify([...next.values()]);
+    const signature = JSON.stringify([[...next.values()], [...views]]);
     if (configured && signature === catalogSignature) return config();
     if (started) throw Error('模块已开始加载，不能在当前页面替换目录');
-    catalog = next; catalogSignature = signature; configured = true;
+    catalog = next; shared = views; catalogSignature = signature; configured = true;
     enabled.clear(); epochs.clear(); ready.clear();
     next.forEach(entry => { enabled.set(entry.id, entry.defaultEnabled); epochs.set(entry.id, 0); });
     return config();
@@ -99,7 +107,7 @@
     return change([[id, value]]);
   }
   function isEnabled(id) { return enabled.get(id) === true; }
-  function loaded(id) { return ready.has(id); }
+  function loaded(id, scope = 'view') { return ready.has(scope + ':' + id); }
   function dependencySnapshot(id) {
     const result = new Map();
     function visit(key) {
@@ -144,12 +152,21 @@
     });
     return record.promise;
   }
-  function ensure(id) {
+  async function ensureShared(id) {
+    const assets = shared.get(id);
+    if (!assets) throw Error('未知共享资源：' + id);
+    started = true;
+    for (const path of assets.styles) await loadResource(path, 'style');
+    for (const path of assets.scripts) await loadResource(path, 'script');
+  }
+  function ensure(id, scope = 'view') {
+    if (scope !== 'view' && scope !== 'context') return Promise.reject(Error('未知模块加载范围'));
     let entry, snapshot;
     try { entry = requireModule(id); snapshot = dependencySnapshot(id); check(snapshot); }
     catch (error) { return Promise.reject(error); }
-    if (loaded(id)) return Promise.resolve(id);
-    const signature = JSON.stringify(snapshot), previous = runs.get(id);
+    if (loaded(id, scope)) return Promise.resolve(id);
+    const key = scope + ':' + id;
+    const signature = JSON.stringify(snapshot), previous = runs.get(key);
     if (previous?.signature === signature) return previous.promise;
     started = true;
     let cancel;
@@ -157,19 +174,26 @@
     const record = { snapshot, signature, cancel, promise: null };
     const loading = Promise.resolve().then(async () => {
       check(snapshot);
-      for (const dependency of entry.deps) { await ensure(dependency); check(snapshot); }
-      for (const path of entry.styles) { check(snapshot); await loadResource(path, 'style'); }
-      for (const path of entry.scripts) { check(snapshot); await loadResource(path, 'script'); }
+      for (const dependency of entry.deps) { await ensure(dependency, scope); check(snapshot); }
+      if (scope === 'view') {
+        for (const path of entry.styles) { check(snapshot); await loadResource(path, 'style'); }
+      }
+      for (const path of entry.contextScripts) { check(snapshot); await loadResource(path, 'script'); }
+      // A failed panel can be retried without invalidating working turn rules.
+      ready.add('context:' + id);
+      if (scope === 'view') {
+        for (const path of entry.scripts) { check(snapshot); await loadResource(path, 'script'); }
+      }
       // Physical readiness remains true even if the final download completed after closing.
-      ready.add(id);
+      ready.add(key);
       check(snapshot);
       return id;
     });
     record.promise = Promise.race([loading, cancelled]);
-    runs.set(id, record);
-    const clear = () => { if (runs.get(id) === record) runs.delete(id); };
+    runs.set(key, record);
+    const clear = () => { if (runs.get(key) === record) runs.delete(key); };
     record.promise.then(clear, clear);
     return record.promise;
   }
-  return { configure, sync, config, setEnabled, isEnabled, loaded, ensure };
+  return { configure, sync, config, setEnabled, isEnabled, loaded, ensure, ensureShared };
 });

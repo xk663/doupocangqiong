@@ -32,7 +32,7 @@ function context(names, overrides = {}) {
     assembleTavernPrompt(){return {messages:[],estimatedTokens:4,removedMessages:0};},matchLorebookEntries(){return [];},StreamParser:core.streamParser,
     applyRegexScripts(text){return text;},saveToLocalStorage(){return true;},takeSnapshot(){},createDefaultTavernSettings(){return {id:'main'};},
     ...overrides};
-  vm.createContext(state);vm.runInContext(fs.readFileSync(path.join(__dirname,'../assets/js/save-manager.js'),'utf8'),state);if(names.includes('runTavernTurn'))vm.runInContext(source('prepareTavernRequest'),state);for(const name of names)vm.runInContext(source(name),state);
+  require('./helpers/game-services.cjs')(state);vm.runInContext(fs.readFileSync(path.join(__dirname,'../assets/js/save-manager.js'),'utf8'),state);if(names.includes('runTavernTurn'))vm.runInContext(source('prepareTavernRequest'),state);for(const name of names)vm.runInContext(source(name),state);
   return {state,records,notices,storage,el};
 }
 
@@ -129,6 +129,39 @@ test('JSON and PNG tEXt character cards preserve Unicode; invalid cards fail cle
   await assert.rejects(core.importCard({name:'bad.json',size:2,text:async()=>'{}'}),/名称和描述/);
 });
 const turnFunctions=['runTavernTurn','setTavernSendingUI','stopTavernStream','regenerateLastTavern','parseUpstore','extractVariables','mergeVariables'];
+test('fixed turn trace keeps separate input and reply commits, with no new input on replay',async()=>{
+  const events=[],requests=[];
+  let sequence=0;
+  const {state:s,notices,records}=context(turnFunctions,{
+    Date:class extends Date {static now(){return 12345;}},
+    crypto:{randomUUID:()=> 'fixed-'+(++sequence)},
+    createChatMessage:(role,content)=>({id:role+'-fixed',role,content}),
+    assembleTavernPrompt:({userInput,history,generationType})=>{
+      requests.push([generationType,userInput,history.length]);
+      return {messages:[{role:'user',content:userInput}],estimatedTokens:2,removedMessages:0};
+    },
+    callLLMStream:async messages=>{
+      events.push('model:'+messages[0].content);
+      return '记录'+requests.length+'<upstore>addSmallSum:gold:2</upstore>';
+    }
+  });
+  const transaction=s.db.transaction;
+  s.db.transaction=async(...args)=>{
+    await transaction(...args);
+    events.push('stored:'+records.get('chats:chat-a').messages.map(m=>m.role).join('/'));
+  };
+  await s.runTavernTurn('出发',false);
+  await s.regenerateLastTavern();
+  assert.deepEqual(requests,[['normal','出发',0],['regenerate','出发',0]]);
+  assert.deepEqual(events,['stored:user','model:出发','stored:user/assistant','model:出发','stored:user/assistant']);
+  const chat=records.get('chats:chat-a');
+  assert.deepEqual(chat.messages.map(m=>m.content),['出发','记录2']);
+  assert.equal(chat.messages[0].id,'user-fixed');
+  assert.equal(chat.updatedAt,12345);
+  assert.equal(chat.variables.gold,12);
+  assert.equal(s.tavernState.isSending,false);
+  assert.deepEqual(notices,[]);
+});
 
 test('stream completion gates the real turn commit and preserves an incomplete final packet', async () => {
   const partial = '正文。<upstore>addSmallSum:gold:3</upstore>';
@@ -316,7 +349,11 @@ test('request target metadata shares the assistant transaction without changing 
   const {state,records}=context(turnFunctions,{callLLMStream:async(messages,opts)=>{opts.onRequestTarget(target);return '正常正文';}});
   await state.runTavernTurn('观察',false);
   const saved=records.get('chats:chat-a').messages.at(-1);assert.equal(saved.content,'正常正文');assert.equal(saved.modelProbeTarget.apiId,'original-api');assert.equal(saved.modelProbeTarget.model,'resolved-model');assert.doesNotMatch(JSON.stringify(saved),/DO-NOT-SAVE|apiKey/);
-  const failed=context(turnFunctions,{callLLMStream:async(messages,opts)=>{opts.onRequestTarget(target);return '未保存';}});failed.state.db.transaction=async()=>{throw Error('quota');};await failed.state.runTavernTurn('观察',false);assert.ok(!failed.state.getActiveChat().messages.some(m=>m.modelProbeTarget));
+  const failed=context(turnFunctions,{callLLMStream:async(messages,opts)=>{opts.onRequestTarget(target);return '未保存';}});
+  failed.state.db.tavernSettings.put=async()=>{throw Error('quota');};
+  await failed.state.runTavernTurn('观察',false);
+  assert.equal(failed.state.getActiveChat().messages.length,1);
+  assert.ok(!failed.state.getActiveChat().messages.some(m=>m.modelProbeTarget));
 });
 
 test('ordinary turns do not request or persist the retired text-profile analysis',async()=>{
@@ -331,7 +368,7 @@ test('cancelled or failed saves cannot show a route warning for an uncommitted r
   const route=require('../assets/js/model-route-core.js').create('requested');route.observe({model:'returned'});const audit=route.result();
   for(const mode of ['abort','storage','switch']){
     let warned=0;const {state}=context(turnFunctions,{ModelRouteUI:{notify(){warned++;}},callLLMStream:async(messages,opts)=>{opts.onModelAudit(audit);if(mode==='abort')state.stopTavernStream();if(mode==='switch')state.tavernState.activeChatId='other';return '正文';}});
-    if(mode==='storage')state.db.transaction=async()=>{throw Error('quota');};
+    if(mode==='storage')state.db.tavernSettings.put=async()=>{throw Error('quota');};
     await state.runTavernTurn('观察',false);assert.equal(warned,0,mode);assert.equal(state.tavernState.chats[0].messages.filter(m=>m.role==='assistant').length,0,mode);
   }
 });
@@ -444,6 +481,47 @@ test('a new-life request uses its session narrator and selected location without
  state.getActiveChat().characterCard={name:'斗气大陆',description:'独立叙事'};
  await state.runTavernTurn('打听采药队',false);
  assert.equal(assembled.characterCard.name,'斗气大陆');assert.equal(assembled.location,'魔兽山脉外围 · 青山镇药铺外');assert.equal(state.tavernState.characterCard.name,'用户导入角色');
+});
+test('stopping during the input write keeps the draft and leaves no hidden message on disk',async()=>{
+  let calls=0;
+  const {state,records,el,notices}=context(turnFunctions,{callLLMStream:async()=>{calls++;return '成功';}});
+  const composer=el('tavern-input'), put=state.db.chats.put;
+  composer.value='先观察';
+  state.db.chats.put=async chat=>{await put(chat);state.stopTavernStream();};
+  await state.runTavernTurn(composer.value,false,undefined,{composer});
+  assert.equal(calls,0);
+  assert.equal(composer.value,'先观察');
+  assert.doesNotMatch(notices.at(-1).msg,/重演/);
+  assert.equal(state.getActiveChat().messages.length,0);
+  assert.equal(records.has('chats:chat-a'),false);
+  assert.equal(state.GameTransactions.isBusy(),false);
+  state.db.chats.put=put;
+  await state.runTavernTurn(composer.value,false,undefined,{composer});
+  assert.equal(calls,1);
+  assert.equal(composer.value,'');
+  assert.deepEqual(records.get('chats:chat-a').messages.map(m=>m.role),['user','assistant']);
+});
+test('a replacement draft survives the earlier input commit even on the same element',async()=>{
+  const {state,el}=context(turnFunctions,{callLLMStream:async()=>'已收到'});
+  const composer=el('tavern-input'), put=state.db.chats.put;
+  composer.value='首条输入';
+  state.db.chats.put=async chat=>{await put(chat);composer.value='新草稿';};
+  await state.runTavernTurn(composer.value,false,undefined,{composer});
+  assert.equal(composer.value,'新草稿');
+  assert.equal(state.getActiveChat().messages[0].content,'首条输入');
+});
+test('a failed post-commit map prompt does not mark the saved reply for retry',async()=>{
+  const failure = require('../assets/js/tavern-failure-ui.js').create();
+  const {state,records,notices}=context(turnFunctions,{
+    TavernFailureUI:failure,callLLMStream:async()=>'正文已保存',
+    WorldMapBridge:{isMoving:()=>false,ensure(){},offerProposal(){throw Error('map offline');},refresh(){}}
+  });
+  await state.runTavernTurn('观察',false);
+  assert.equal(records.get('chats:chat-a').messages.at(-1).content,'正文已保存');
+  assert.equal(state.getActiveChat().messages.length,2);
+  assert.equal(failure.get('chat-a'),null);
+  assert.equal(state.tavernState.isSending,false);
+  assert.match(notices.at(-1).msg,/已保存.*地图/);
 });
 test('stop never falls back and restores usable UI; pending input can be replayed',async()=>{
   let calls=0,start;const started=new Promise(r=>start=r);

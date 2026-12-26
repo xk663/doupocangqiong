@@ -17,31 +17,34 @@ var WorldMapBridge=(function(){
   if((typeof PersonnelUI!=='undefined'&&PersonnelUI.isBusy())||(typeof BattleBridge!=='undefined'&&BattleBridge.isBusy()))return true;return custom?!!custom.isBusy?.():(typeof SaveManager!=='undefined'&&SaveManager.isBusy())||((typeof SummaryUI!=='undefined'&&SummaryUI.isBusy())||(typeof ResidenceUI!=='undefined'&&ResidenceUI.isBusy()))||(typeof BeautyRoster!=='undefined'&&BeautyRoster.isBusy())||(typeof tavernState!=='undefined'&&(tavernState.isSending||tavernState.isEditingMemory));}
  function isBusy(){return !!movement||generating();}
  function revision(ctx){return JSON.stringify([ctx.player,ctx.economy,ctx.gameTime,ctx.worldState,ctx.questSystem]);}
- function beginMovement(){if(!enabled()||isBusy())return null;movement={id:++movementId,revision:revision(getContext())};changed();return movement.id;}
- function finishMovement(id,action){if(movement?.id!==id)return null;if(!enabled()){cancelMovement();return null;}const valid=movement.revision===revision(getContext());movement=null;if(!valid){notify('行走期间存档发生变化，已保留新进度并取消此次移动','info');changed();return null;}if(!action){changed();return null;}return execute(action);}
+ function beginMovement(){if(!enabled()||isBusy())return null;movement={id:++movementId,revision:revision(getContext(false))};changed();return movement.id;}
+ function finishMovement(id,action,report=notify){
+  if(movement?.id!==id)return null;
+  if(!enabled()){cancelMovement();return null;}
+  const valid=movement.revision===revision(getContext(false));
+  movement=null;
+  if(!valid){report('行走期间存档发生变化，已保留新进度并取消此次移动','info');changed();return null;}
+  if(!action){changed();return null;}
+  return execute(action,report);
+ }
  function cancelMovement(){movement=null;changed();}
  function notify(message,type='info'){if(custom?.toast)custom.toast(message,type);else if(typeof showToast==='function')showToast(message,type);}
  function changed(){for(const cb of listeners){try{cb();}catch(e){console.warn('地图视图未刷新：'+e.message);}}}
  function commit(next,before){
   if(custom){custom.commit(next,before);return;}
-  const previous={player:GameState.player,economy:Economy,time:GameTime,world:WorldState,quests:QuestSystem,settings:WorldCore.clone(GameState.settings),tavernSettings:WorldCore.clone(tavernState.tavernSettings),snapshots:TimeRewind.snapshots.slice()};
-  const active=typeof getActiveChat==='function'?getActiveChat():null;
-  if(active&&!next.cosmetic)takeSnapshot(active.messages,active.variables);
-  try{
-   GameState.player=next.player;Economy=next.economy;GameTime=next.gameTime;WorldState=next.worldState;QuestSystem=next.questSystem;
-   if(!next.cosmetic){GameState.player.history=GameState.player.history||[];
-   GameState.player.history.unshift({time:getTimeString(),text:next.message});GameState.player.history=GameState.player.history.slice(0,100);}
-   if(!saveToLocalStorage())throw Error('浏览器未能保存地图进度，行动已撤回');
-  }catch(e){
-   GameState.player=previous.player;Economy=previous.economy;GameTime=previous.time;WorldState=previous.world;QuestSystem=previous.quests;GameState.settings=previous.settings;tavernState.tavernSettings=previous.tavernSettings;TimeRewind.snapshots=previous.snapshots;throw e;
+  const {player,economy,gameTime,worldState,questSystem}=next;
+  if(!next.cosmetic){
+   player.history=[{time:getTimeString(gameTime),text:next.message},...(player.history||[])].slice(0,100);
   }
+  GameTransactions.local({player,economy,gameTime,worldState,questSystem},
+   {snapshot:!next.cosmetic,failure:'浏览器未能保存地图进度，行动已撤回'});
   if(typeof renderTimeDisplay==='function')renderTimeDisplay();
   if(typeof updateTavernInfo==='function')updateTavernInfo();
  }
- function execute(action){
+ function execute(action,report=notify){
   try{if(!enabled())throw Error('大世界玩法已关闭，可在偏好设置中重新开启');if(isBusy())throw Error(movement?'角色正在行走，请先停步再执行其他行动':'正在推演，请先停止或等待本轮完成，再执行地图行动');
-   const before=getContext(),next=WorldCore.transition(data(),before,action);commit(next,before);proposal=null;changed();notify(next.message,'success');return next;
-  }catch(e){notify(e.message,'error');return null;}
+   const before=getContext(false),next=WorldCore.transition(data(),before,action);commit(next,before);proposal=null;changed();report(next.message,'success');return next;
+  }catch(e){report(e.message,'error');return null;}
  }
  function talkIntent(npcId,escort=false){
   if(!enabled()){notify('大世界玩法已关闭，可在偏好设置中重新开启','info');return;}
@@ -67,6 +70,6 @@ var WorldMapBridge=(function(){
   const ctx=getContext(),action=WorldCore.proposal(data(),ctx,text);if(!action)return false;
   proposal={action,seed:ctx.state.seed,turn:ctx.state.turn,chatId};changed();notify('收到地图行动建议，可在地图中查看并确认','info');return true;
  }
- function getProposal(){if(!enabled()||!proposal)return null;const ctx=getContext();if(ctx.state.seed!==proposal.seed||ctx.state.turn!==proposal.turn||!custom&&tavernState.activeChatId!==proposal.chatId){proposal=null;return null;}return proposal.action;}
+ function getProposal(){if(!enabled()||!proposal)return null;const ctx=getContext(false);if(ctx.state.seed!==proposal.seed||ctx.state.turn!==proposal.turn||!custom&&tavernState.activeChatId!==proposal.chatId){proposal=null;return null;}return proposal.action;}
  return {data,getContext,ensure:getContext,isBusy,isMoving:()=>!!movement,beginMovement,finishMovement,cancelMovement,execute,talkIntent,promptContext,offerProposal,getProposal,clearProposal(){proposal=null;changed();},configure(adapter){custom=adapter;proposal=null;movement=null;},subscribe(cb){listeners.add(cb);return()=>listeners.delete(cb);},refresh:changed};
 })();

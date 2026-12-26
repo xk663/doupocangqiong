@@ -11,7 +11,7 @@ if(require.main===module){
   if(!Number.isInteger(port)||port<1||port>65535)throw Error('PORT must be between 1 and 65535');
   const loopback=['localhost','127.0.0.1'].includes(url.hostname);
   // Keep the Gemini relay local. A public authorization server must not expose its own localhost:8080.
-  const root=process.env.STATIC_ROOT?path.resolve(process.env.STATIC_ROOT):loopback?path.resolve(__dirname,'..'):path.resolve(__dirname,'../dist/vercel');
+  const root=process.env.STATIC_ROOT?path.resolve(process.env.STATIC_ROOT):path.resolve(__dirname,'..');
   if(!fs.existsSync(path.join(root,'index.html')))throw Error('Build the release first or set STATIC_ROOT to a release directory');
   const hasRedis=!!(process.env.UPSTASH_REDIS_REST_URL||process.env.UPSTASH_REDIS_REST_TOKEN);
   const store=hasRedis?createRedisStore({url:process.env.UPSTASH_REDIS_REST_URL,token:process.env.UPSTASH_REDIS_REST_TOKEN,namespace:[config.origin,config.clientId,config.requirements.guildId].join('|')}):undefined;

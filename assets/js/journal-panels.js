@@ -47,16 +47,104 @@ var DoupoPanels = (() => {
  const badge=(a,b)=>`<div class="journal-metric"><strong>${esc(a)}</strong><span>${esc(b)}</span></div>`;
  const empty=(title,text)=>`<div class="journal-empty"><span aria-hidden="true">◇</span><h3>${title}</h3><p>${text}</p></div>`;
  const card=(title,text)=>`<article class="journal-card"><h3>${title}</h3><p>${text}</p></article>`;
- function mount(id,html){let tabs='';if(id==='flames'||id==='beauties'){const beauty=id==='beauties';id='flames';tabs='<nav class="ranking-tabs" aria-label="排行榜分支"><button aria-pressed="'+!beauty+'" onclick="DoupoPanels.rankings(\'flames\')">异火榜</button><button aria-pressed="'+beauty+'" onclick="DoupoPanels.rankings(\'beauties\')">美人榜</button></nav>';}document.getElementById('game-view-'+id).innerHTML='<div class="journal-page">'+tabs+html+'</div>';}
+ function mount(id,html){
+  const beauty=id==='beauties';
+  if(beauty)id='flames';
+  const tabs=id==='flames'?`<nav class="ranking-tabs" aria-label="排行榜分支"><button aria-pressed="${!beauty}" onclick="DoupoPanels.rankings('flames')">异火榜</button><button aria-pressed="${beauty}" onclick="DoupoPanels.rankings('beauties')">美人榜</button></nav>`:'';
+  document.getElementById('game-view-'+id).innerHTML=`<div class="journal-page${beauty?' beauty-atlas':''}">${tabs}${html}</div>`;
+ }
  function flameView(){
   if(typeof FlameUI!=='undefined')return FlameUI.render();
   mount('flames',header('伍','异火榜','二十三种奇火，逐一辨识本源、传承与力量。',badge('23','异火名录'))+`<div class="journal-note">图鉴不代表已获得异火。持有者与形态随剧情变化。</div><div class="journal-grid flame-grid">`+HEAVENLY_FLAMES.map(f=>`<article class="journal-card flame-card" data-supplement="${f.sourceType==='user-supplement'}" style="--fire:${f.color}"><span class="flame-ornament" aria-hidden="true">♨</span><div class="flame-top"><span class="flame-number">${String(f.rank).padStart(2,'0')}</span><span class="journal-tag">异火榜</span></div><h3>${esc(f.name)}</h3><p>${esc(f.summary||flames[f.rank-1]||f.desc)}</p></article>`).join('')+'</div>');
  }
  function filterFlames(button){const root=button.closest('.journal-page'),n=button.dataset.flameFilter;root.querySelectorAll('[data-flame-filter]').forEach(b=>b.classList.toggle('selected',b===button));root.querySelectorAll('[data-supplement]').forEach(c=>c.hidden=n==='1'?c.dataset.supplement==='true':n==='2'?c.dataset.supplement!=='true':false);}
+ function beautyRows(){
+  return typeof BeautyRoster!=='undefined'?BeautyRoster.list(GameState.player.beautyChronicle):people.filter((_,i)=>[2,3,4,5,6,7,8,12,13,14].includes(i)).map(p=>({name:p[0]}));
+ }
+ function portrait(c,i){
+  const p=people.find(p=>p[0]===c.name),identity=c.custom?'玩家原创':p?.[1]||'人物档案';
+  const art=typeof BeautyArt!=='undefined'&&BeautyArt.card(c.name);
+  const chronicle=GameState.player.beautyChronicle;
+  const pending=chronicle?.pending?.some(r=>r.name===c.name);
+  const count=chronicle?.records?.[c.name]?.events?.length||0;
+  return `<article class="journal-card portrait-card" data-index="${i}" data-name="${esc(c.name)}" data-search="${esc(c.name+' '+identity)}">
+   ${art||'<div class="beauty-landscape" aria-hidden="true"></div>'}
+   <span class="beauty-position" aria-label="第 ${i+1} 位">${String(i+1).padStart(2,'0')}</span>
+   ${pending||count?`<span class="beauty-history">${pending?'待核对':count+' 段经历'}</span>`:''}
+   <button type="button" class="beauty-open" aria-label="查看${esc(c.name)}档案" onclick="DoupoPanels.openBeauty(${i})">
+    <span class="beauty-name">${esc(c.name)}</span><span class="beauty-identity">${identity.split(' · ').map(part=>`<span>${esc(part)}</span>`).join(' · ')}</span>
+   </button></article>`;
+ }
  function beauties(){
-  const dynamic=typeof BeautyChronicle!=='undefined';
-  const roster=typeof BeautyRoster!=='undefined',rows=roster?BeautyRoster.list(GameState.player.beautyChronicle):people.filter((_,i)=>[2,3,4,5,6,7,8,12,13,14].includes(i)).map(p=>({name:p[0]}));
-  mount('beauties',header('陆','美人榜','相遇、选择与各自的人生。',badge(rows.length,'展示人物'))+(dynamic?BeautyChronicle.settings()+'<div class="journal-note">正文时间 · '+esc(GameState.player.beautyChronicle?.clock?.label||'尚未明确')+(GameState.player.beautyChronicle?.error?' · '+esc(GameState.player.beautyChronicle.error):'')+'</div>':'')+(roster?BeautyRoster.management():'')+'<div class="journal-note">互动先写入草稿，人物有自己的立场与意愿。当前档案随本次人生保存，原著参考不代表实际关系。</div><div class="journal-grid people-grid">'+rows.map((c,i)=>{const p=people.find(p=>p[0]===c.name);return `<article class="journal-card portrait-card">${typeof BeautyArt!=='undefined'?BeautyArt.card(c.name):''}<h3>${esc(c.name)}</h3><span class="journal-tag">${c.custom?'玩家原创':esc(p?.[1]||'人物档案')}</span>${c.custom?'<p>'+esc(c.bio||'尚未填写背景')+'</p>':''}${dynamic?BeautyChronicle.card(c.name):''}${roster?BeautyRoster.controls(c.name,i):''}${!c.custom&&p?'<details><summary>原著参考</summary><h4>'+esc(p[2])+'</h4><p>'+esc(p[3])+'</p><p>'+esc(p[4])+'</p></details>':''}</article>`;}).join('')+'</div>'+(!rows.length?empty('此页暂未展示人物','可在管理人物中恢复人物，或添加原创人物。'):'') );
+  const dynamic=typeof BeautyChronicle!=='undefined',roster=typeof BeautyRoster!=='undefined';
+  const rows=beautyRows(),s=GameState.player.beautyChronicle;
+  mount('beauties',`<section class="beauty-gallery">
+   <div class="beauty-toolbar">
+    <header class="beauty-heading"><h1>美人榜</h1><span id="beauty-count" role="status">${rows.length} 位入榜</span></header>
+    <label class="beauty-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input id="beauty-search" type="search" aria-label="搜索姓名或身份" placeholder="搜索姓名或身份" maxlength="60" oninput="DoupoPanels.searchBeauty(this.value)"></label>
+    ${roster?BeautyRoster.management():''}${dynamic?BeautyChronicle.settings():''}
+   </div>
+   ${s?.error?`<p class="beauty-error" role="status">${esc(s.error)}</p>`:''}
+   <div class="beauty-list">${rows.map(portrait).join('')}</div>
+   <div id="beauty-no-match" hidden>${empty('未找到相符人物','可按姓名、身份或宗门查找。')}<button class="journal-button" onclick="DoupoPanels.searchBeauty('')">清空搜索</button></div>
+   ${!rows.length?empty('此页暂未展示人物','可在管理人物中恢复人物，或添加原创人物。'):''}
+   <p class="beauty-footnote">${s?.clock?.label?'正文时间 · '+esc(s.clock.label)+'　':''}榜单按你的排列展示，人物档案随本次人生保存。</p>
+  </section><section class="beauty-reader" aria-label="人物档案" hidden></section>`);
+  const page=document.getElementById('game-view-flames').querySelector?.('.beauty-atlas');
+  if(page)page.onkeydown=e=>{
+   if(e.key!=='Escape'||e.isComposing||e.defaultPrevented||e.target.closest('input,textarea,select')||page.querySelector('.beauty-reader').hidden)return;
+   e.preventDefault();closeBeauty();
+  };
+ }
+ function searchBeauty(value){
+  const input=document.getElementById('beauty-search');
+  if(!input)return;
+  if(input.value!==value)input.value=value;
+  const query=value.trim().toLowerCase(),cards=document.querySelectorAll('.beauty-list .portrait-card');
+  let count=0;
+  cards.forEach(card=>{card.hidden=!card.dataset.search.toLowerCase().includes(query);if(!card.hidden)count++;});
+  document.getElementById('beauty-count').textContent=query?`${count} / ${cards.length} 位`:`${count} 位入榜`;
+  document.getElementById('beauty-no-match').hidden=!query||!!count||!cards.length;
+ }
+ function openBeauty(index){
+  const rows=beautyRows(),c=rows[index],gallery=document.querySelector('.beauty-gallery');
+  if(!c||!gallery)return;
+  const page=gallery.parentElement,reader=page.querySelector('.beauty-reader');
+  const visible=Array.from(gallery.querySelectorAll('.portrait-card:not([hidden])'),el=>Number(el.dataset.index));
+  const at=visible.indexOf(index);if(at<0)return;
+  if(!gallery.hidden)gallery.dataset.scroll=page.scrollTop;
+  gallery.hidden=true;reader.hidden=false;reader.dataset.index=index;
+  const p=people.find(p=>p[0]===c.name),art=typeof BeautyArt!=='undefined'&&BeautyArt.card(c.name);
+  const nav=(label,next)=>`<button ${next==null?'disabled':`onclick="DoupoPanels.openBeauty(${next})"`}>${label}</button>`;
+  reader.innerHTML=`<div class="beauty-nav"><button onclick="DoupoPanels.closeBeauty()">‹ 返回榜单</button>${nav('上一位',visible[at-1])}${nav('下一位',visible[at+1])}</div>
+   <div class="beauty-profile"><aside class="beauty-cover">${art||'<div class="beauty-landscape" aria-hidden="true"></div>'}
+    <div class="beauty-caption"><span class="beauty-identity">${c.custom?'玩家原创':esc(p?.[1]||'人物档案')}</span></div></aside>
+    <article class="journal-card beauty-dossier"><header><h2 tabindex="-1">${esc(c.name)}</h2><span>榜单第 ${index+1} 位</span></header>
+     ${c.custom?'<p>'+esc(c.bio||'尚未填写背景')+'</p>':''}
+     ${typeof BeautyChronicle!=='undefined'?BeautyChronicle.card(c.name):''}
+     ${typeof BeautyRoster!=='undefined'?BeautyRoster.controls(c.name,index):''}
+     ${!c.custom&&p?`<details class="beauty-canon"><summary>原著参考</summary><h4>${esc(p[2])}</h4><p>${esc(p[3])}</p><p>${esc(p[4])}</p><p>原著经历不代表当前故事中的关系。</p></details>`:''}
+    </article></div>`;
+  const order=reader.querySelectorAll('.beauty-order button');
+  if(order.length){order[0].disabled=index===0;order[1].disabled=index===rows.length-1;}
+  page.scrollTop=0;reader.querySelector('h2').focus({preventScroll:true});
+ }
+ function closeBeauty(){
+  const gallery=document.querySelector('.beauty-gallery'),reader=document.querySelector('.beauty-reader');
+  if(!gallery||!reader)return;
+  gallery.hidden=false;reader.hidden=true;reader.replaceChildren();
+  gallery.parentElement.scrollTop=Number(gallery.dataset.scroll)||0;
+  gallery.querySelectorAll('.beauty-open')[Number(reader.dataset.index)]?.focus({preventScroll:true});
+ }
+ function refreshBeauty(action){
+  const gallery=document.querySelector('.beauty-gallery');if(!gallery)return;
+  const scroll=gallery.hidden?gallery.dataset.scroll:gallery.parentElement.scrollTop;
+  const query=document.getElementById('beauty-search').value;
+  beauties();
+  const page=document.querySelector('.beauty-atlas');
+  if(action.type!=='add'&&action.type!=='restore')searchBeauty(query);
+  page.scrollTop=Number(scroll)||0;
+  if(action.type==='move'||action.type==='correct')openBeauty(beautyRows().findIndex(c=>c.name===action.name));
  }
  function personnel(){if(typeof PersonnelUI!=='undefined')return PersonnelUI.render();const p=GameState.player,rels=p.relationships||[];mount('personnel',header('贰','此间相识','只记录当前人生中真正建立的关系。',badge(rels.length,'已记录关系'))+`<div class="journal-grid"><article class="journal-card self-card"><span class="journal-tag">你的人生</span><h2>${esc(p.name||'修炼者')}</h2><p>${esc(p.realm||'境界未记录')} · 灵魂 ${esc(p.soulRealm||'未记录')}</p><p>${esc((p.skills||[]).map(s=>s.name).join('、')||'尚未记录功法斗技')}</p></article>`+rels.map((r,i)=>`<article class="journal-card"><span class="journal-tag">${esc(r.relation||r.type||'相识')}</span><h3>${esc(r.name)}</h3><p>${esc(r.realm||'境界未知')}</p><p>${esc(r.desc||r.description||'尚无更多经历记录')}</p><dl><dt>关系值</dt><dd>${esc(r.affinity??'未记录')}</dd></dl><button class="journal-button" onclick="DoupoPanels.person(${i})">查看档案 ↗</button></article>`).join('')+'</div>'+(!rels.length?empty('缘分尚未落笔','在大世界靠近人物交谈，或在故事中结识他人后，此处会留下记录。'):'')+'<details class="journal-guide"><summary>原著人物索引 · 全书线索</summary><div class="journal-grid">'+people.map(p=>card(p[0]+' · '+p[1],p[3]+' '+p[4])).join('')+'</div></details>');}
  function person(i){if(typeof PersonnelUI!=='undefined'){const r=GameState.player.relationships?.[i];if(r)PersonnelUI.editor(r.name);return;}const r=(GameState.player.relationships||[])[i];if(!r)return;showModal(`<h2>${esc(r.name)}</h2><p>${esc(r.desc||r.description||'当前关系档案')}</p><div class="journal-card"><dl>${[['境界',r.realm],['灵魂',r.soul],['功法',r.skill],['异火',r.fire],['关系值',r.affinity]].map(([k,v])=>`<dt>${k}</dt><dd>${esc(v??'尚未记录')}</dd>`).join('')}</dl></div>`);}
@@ -99,6 +187,6 @@ var DoupoPanels = (() => {
  function rankings(tab){if(tab)DoupoPanels.rankTab=tab;return DoupoPanels.rankTab==='beauties'?beauties():flameView();}
  function summaryBasic(body){if(typeof SummaryUI!=='undefined')return SummaryUI.render(body);const p=GameState.player,r=RACES.find(x=>x.id===p.race),id=IDENTITIES.find(x=>x.id===p.identity);body.innerHTML=header('叁','此身修行录','斗气、灵魂与所经历的一切，各有自己的刻度。')+'<div class="journal-grid">'+card(esc(p.name||'修炼者'),`${esc(r?.name||'种族未记录')} · ${esc(id?.name||'身份未记录')}<br>${esc(p.age)}岁 · ${esc({male:'男',female:'女',futa:'自定义'}[p.gender]||'未记录')}`)+card('斗气境界',esc(p.realm||'未记录'))+card('灵魂境界',esc(p.soulRealm||'未记录'))+card('此刻所在',esc(WorldState.location)+' · '+esc(WorldState.specificSpot))+card('行囊与盘缠',`${esc(Economy.gold)} 金币 · ${(p.inventory||[]).length} 类物品`)+card('当前记录',`${(p.skills||[]).length} 门功法斗技 · ${(p.relationships||[]).length} 段关系` )+'</div><details class="journal-guide"><summary>境界与修行体系 · 阅读参考</summary><p>斗之气 → 斗者 → 斗师 → 大斗师 → 斗灵 → 斗王 → 斗皇 → 斗宗 → 斗尊 → 巅峰九转 → 半圣 → 斗圣 → 斗帝。</p><p>斗王化翼、斗宗踏空、斗尊空间掌控各有层次；特殊斗技可形成例外，能力仍需条件与消耗。斗帝突破涉及源气，不是经验满即成帝。</p><p>灵魂主轴：凡境 → 灵境 → 天境 → 帝境。帝境灵魂不等于斗帝。炼药品阶独立，功法斗技分天地玄黄四阶。</p></details>';}
  function init(){document.querySelectorAll('#game-sidebar [data-view]').forEach(b=>{b.setAttribute('aria-label',b.title);});const nav=document.getElementById('game-sidebar');nav.setAttribute('aria-label','修行导航');}
- return {rankings,rankTab:"flames",flameView,filterFlames,beauties,personnel,person,studio,draft,quests,summaryBasic,init,people,flames};
+ return {rankings,rankTab:"flames",flameView,filterFlames,beauties,searchBeauty,openBeauty,closeBeauty,refreshBeauty,personnel,person,studio,draft,quests,summaryBasic,init,people,flames};
 })();
 document.addEventListener('DOMContentLoaded',DoupoPanels.init);

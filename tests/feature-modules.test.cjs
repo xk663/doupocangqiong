@@ -166,3 +166,44 @@ test('invalid settings are atomic and a started catalog cannot be replaced', asy
   assert.doesNotThrow(() => h.api.configure(catalog));
   assert.throws(() => h.api.configure([{ id: 'different' }]), /不能.*替换目录/);
 });
+
+test('context and view requests share running rules, but the context never waits for the panel', async () => {
+  const h=harness([{id:'map',defaultEnabled:true,contextScripts:['assets/js/data.js','assets/js/core.js'],
+    scripts:['assets/js/map.js']}]);
+  const view=h.api.ensure('map'), context=h.api.ensure('map','context');
+  assert.equal(h.api.ensure('map','context'),context);
+  assert.notEqual(view,context);
+  await h.finish('assets/js/data.js');await h.finish('assets/js/core.js');
+  assert.equal(await context,'map');
+  assert.equal(h.api.loaded('map','context'),true);
+  assert.equal(h.api.loaded('map'),false);
+  await h.finish('assets/js/map.js');await view;
+  assert.deepEqual(h.paths(),['assets/js/data.js','assets/js/core.js','assets/js/map.js']);
+  assert.equal(h.api.loaded('map'),true);
+});
+
+test('turn rules and shared views use the same validation and reject unregistered requests', async () => {
+  const h=harness([{id:'safe'}]);
+  assert.throws(()=>h.api.configure([{id:'a',contextScripts:['https://example.invalid/a.js']}]), /本地/);
+  assert.throws(()=>h.api.configure([],{scenes:{scripts:['assets/../a.js']}}), /本地/);
+  await assert.rejects(h.api.ensureShared('unknown'), /未知共享资源/);
+  await assert.rejects(h.api.ensure('safe','unknown'), /加载范围/);
+  assert.deepEqual(h.paths(),[]);
+});
+
+test('close cancels both consumers and retrying a failed context reuses completed scripts', async () => {
+  const h=harness([{id:'a',defaultEnabled:true,contextScripts:['assets/js/data.js','assets/js/core.js'],
+    scripts:['assets/js/view.js']}]);
+  const gone=Promise.all(['context','view'].map(scope=>assert.rejects(h.api.ensure('a',scope),/已关闭/)));
+  await h.flush();h.api.setEnabled('a',false);await gone;
+  await h.finish('assets/js/data.js');
+  assert.deepEqual(h.paths(),['assets/js/data.js']);
+  h.api.setEnabled('a',true);
+  const failure=assert.rejects(h.api.ensure('a','context'), /加载失败/);
+  await h.finish('assets/js/core.js',true);await failure;
+  assert.equal(h.api.loaded('a','context'),false);
+  const turn=h.api.ensure('a','context');
+  await h.finish('assets/js/core.js');await turn;
+  assert.deepEqual(h.paths(),['assets/js/data.js','assets/js/core.js','assets/js/core.js']);
+  assert.equal(h.api.loaded('a'),false);
+});

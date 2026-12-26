@@ -42,7 +42,7 @@ test('paragraph conversion is text-only, preserves ordinary comparison signs and
 test('the real message renderer displays the recovered prose and leaves saved content unchanged',()=>{
  const html=appSource(),state={TavernCore:core,tavernState:{tavernSettings:{}},applyRegexScripts:text=>text,parseBranchOptions:()=>[],
   document:{createDocumentFragment:()=>({children:[],appendChild(node){this.children.push(node);}}),createElement:tag=>({tagName:tag,textContent:'',className:'',appendChild(){}})}};
- vm.createContext(state);
+ require('./helpers/game-services.cjs')(state);
  for(const name of ['getOutputTags','parseGameModeOutput','buildAssistantMessageDOM'])vm.runInContext(html.match(new RegExp('function '+name+'\\([^]*?\\n\\}'))[0],state);
  const message={role:'assistant',content:raw},before=JSON.stringify(message),fragment=state.buildAssistantMessageDOM(message);
  assert.equal(fragment.children.find(node=>node.className==='msg-maintext').textContent,core.proseText(body));assert.equal(JSON.stringify(message),before);

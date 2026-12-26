@@ -1,21 +1,32 @@
 /* Saved, optional gameplay switches. Loading is deferred until a view is opened. */
 var FeatureRuntime = (function () {
   'use strict';
+  const scenes = ['world-regions','place-scenes','place-interactions'];
+  const scriptPath = name => 'assets/js/' + name + '.js';
+  const stylePath = name => 'assets/css/' + name + '.css';
+  const shared = {
+    scenes:{scripts:scenes.map(scriptPath)},
+    summary:{scripts:[scriptPath('summary-ui')], styles:[stylePath('summary-dashboard')]},
+    personnel:{scripts:['beauty-art','personnel-ui'].map(scriptPath), styles:[stylePath('personnel')]}
+  };
   const definitions = [
     {id:'world', name:'大世界地图', description:'开启地图探索、地点互动与旅行；关闭后暂停地图联动。',
-      scripts:['world-data','world-flight-frames','world-navigation','world-core','world-bridge','world-regions','place-scenes','place-interactions','world-ui'],
+      contextScripts:['world-data','world-flight-frames','world-navigation','world-core','world-bridge'],
+      scripts:[...scenes,'world-ui'],
       styles:['world-map','world-regions','place-scenes']},
     {id:'residence', name:'驻地与场景', description:'开启驻地画景、设施记录和场景互动，已有住所与设施记录会保留。',
-      scripts:['residence-art','residence-ui','journey-notes','world-regions','place-scenes','place-interactions'],
+      contextScripts:['practice-core'],
+      scripts:['residence-art','residence-ui','journey-notes',...scenes],
       styles:['residence','world-regions','place-scenes']},
     {id:'atlas', name:'异火与美人名录', description:'开启异火名录、美人榜与自动档案记录；关闭后保留已有档案、人物记录和原画。',
-      scripts:['journey-notes','flame-ui'], styles:['flame-atlas']},
+      scripts:['beauty-art','journey-notes','flame-ui'], styles:['flame-atlas','beauty-art']},
     {id:'progression', name:'委托与规则修炼', description:'开启本地委托和规则修炼。关闭后保留修炼与委托进度，仍可查看玩家概要和目标。',
       scripts:['cultivation-ui','wutan-journey-ui','progression-runtime'], styles:['cultivation','wutan-journey']}
   ];
   const catalog = definitions.map(item => ({id:item.id, defaultEnabled:false, legacyEnabled:true,
-    scripts:item.scripts.map(name => 'assets/js/' + name + '.js'),
-    styles:item.styles.map(name => 'assets/css/' + name + '.css')}));
+    contextScripts:item.contextScripts?.map(scriptPath),
+    scripts:item.scripts.map(scriptPath), styles:item.styles.map(stylePath)}));
+  const conversation = catalog.filter(item => item.contextScripts?.length).map(item => item.id);
   const viewModules = {worldmap:'world', studio:'residence', flames:'atlas', beauties:'atlas'};
   let configured = false, initialized = false, saving = false;
   const copy = value => value === undefined ? undefined : JSON.parse(JSON.stringify(value));
@@ -25,7 +36,7 @@ var FeatureRuntime = (function () {
     return FeatureModules;
   }
   function configure() {
-    if (!configured) { loader().configure(catalog); configured = true; }
+    if (!configured) { loader().configure(catalog, shared); configured = true; }
   }
   function normalize(settings = {}, {legacy = false} = {}) {
     const raw = settings?.featureModules;
@@ -62,22 +73,33 @@ var FeatureRuntime = (function () {
     if (viewId === 'summary' || viewId === 'quests') return enabled('progression') ? 'progression' : null;
     return Object.hasOwn(viewModules, viewId) ? viewModules[viewId] : null;
   }
-  async function ensureModule(id) {
+  async function ensureModule(id, scope = 'view') {
     if (!enabled(id)) throw Error(definition(id).name + '已关闭，可在设置 → 扩展玩法中开启');
-    try { return await loader().ensure(id); }
+    try { return await loader().ensure(id, scope); }
     catch (error) {
       if (!enabled(id)) throw Error(definition(id).name + '已关闭，原有进度仍已保留');
       throw Error(definition(id).name + '加载失败：' + (error?.message || '资源暂时不可用') + '。请重新打开此页面重试。');
     }
   }
-  function ensureView(viewId) {
+  async function ensureView(viewId) {
     const id = forView(viewId);
-    return id ? ensureModule(id) : Promise.resolve(null);
+    if (viewId === 'summary' || viewId === 'personnel') {
+      configure();
+      await loader().ensureShared(viewId);
+    }
+    return id ? ensureModule(id) : null;
+  }
+  function ensureScenes() {
+    configure();
+    return loader().ensureShared('scenes');
+  }
+  function conversationReady() {
+    return conversation.every(id => !enabled(id) || loader().loaded(id, 'context'));
   }
   function ensureConversation({signal} = {}) {
     const aborted = () => { const error = Error('已取消等待玩法资源'); error.name = 'AbortError'; return error; };
     if (signal?.aborted) return Promise.reject(aborted());
-    const loading = Promise.all(['world','residence'].filter(enabled).map(ensureModule));
+    const loading = Promise.all(conversation.filter(enabled).map(id => ensureModule(id, 'context')));
     if (!signal) return loading;
     // Cancelling one turn releases its UI immediately; shared downloads can still serve another view.
     return new Promise((resolve, reject) => {
@@ -203,5 +225,6 @@ var FeatureRuntime = (function () {
     afterToggle(id, value);
     return loader().config();
   }
-  return {init, normalize, sync, enabled, forView, ensureView, ensureConversation, renderSettings, toggle, refreshNavigation, isBusy:() => saving};
+  return {init, normalize, sync, enabled, forView, ensureView, ensureScenes, conversationReady,
+    ensureConversation, renderSettings, toggle, refreshNavigation, isBusy:() => saving};
 })();

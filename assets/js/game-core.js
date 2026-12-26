@@ -22,13 +22,7 @@ var REGION_DATA = DoupoContent.REGION_DATA;
 
 const ROOM_DATA = DoupoContent.ROOM_DATA;
 
-var StudioState = {
-  activeRoom: null,
-  cultivating: false,
-  cultivatingStart: 0,
-  cultivatingDuration: 0,
-  logs: []
-};
+var {StudioState, QuestSystem, TimeRewind, GameTime, WorldState, Economy, tavernState} = GameStore.createSession();
 
 // ==============================
 // HEAVENLY FLAMES (异火榜)
@@ -43,11 +37,6 @@ var BEAUTY_RANKINGS = [];
 // ==============================
 // QUEST SYSTEM (任务系统)
 // ==============================
-var QuestSystem = {
-  quests: [],
-  completed: [],
-  failed: []
-};
 function addQuest(name, desc, reward, penalty, difficulty) {
   difficulty = difficulty || '普通';
   var q = { id:'q'+Date.now(), name:name, desc:desc, reward:reward, penalty:penalty || '无惩罚', difficulty:difficulty, createdAt:new Date().toLocaleString() };
@@ -77,17 +66,8 @@ function failQuest(qid) {
 // ==============================
 // TIME REWIND (时空回溯)
 // ==============================
-var TimeRewind = {
-  snapshots: [],
-  maxSnapshots: 20
-};
 function takeSnapshot(chatMessages, variables, battleOverride) {
-  TimeRewind.snapshots.push({id:crypto.randomUUID(), chatId:tavernState.activeChatId, time:new Date().toLocaleString(),
-    messages:TavernCore.clone(chatMessages || []), variables:TavernCore.clone(variables || {}), battle:arguments.length>2?TavernCore.clone(battleOverride):getActiveChat()?.battle?TavernCore.clone(getActiveChat().battle):null,
-    player:TavernCore.clone(GameState.player), gameTime:TavernCore.clone(GameTime), worldState:TavernCore.clone(WorldState),
-    memoryTable:TavernCore.clone(getActiveChat()?.memoryTable||{}), loreEffects:TavernCore.clone(getActiveChat()?.loreEffects||[]), pendingBattleSkills:TavernCore.clone(getActiveChat()?.pendingBattleSkills||[]), openWorldState:TavernCore.clone(GameState.openWorldState||{}),
-    economy:typeof Economy !== 'undefined' ? TavernCore.clone(Economy) : null, studioState:typeof StudioState !== 'undefined' ? TavernCore.clone(StudioState) : null, questSystem:typeof QuestSystem !== 'undefined' ? TavernCore.clone(QuestSystem) : null});
-  if (TimeRewind.snapshots.length > TimeRewind.maxSnapshots) TimeRewind.snapshots.shift();
+  return GameStore.snapshot(...arguments);
 }
 async function rewindToSnapshot(sid) {
   if(tavernState.isEditingLore)return;
@@ -103,22 +83,25 @@ async function rewindToSnapshot(sid) {
     restored.playerState=TavernCore.clone(snap.player);if(!restored.playerState.lifeId&&GameState.player.lifeId)restored.playerState.lifeId=GameState.player.lifeId;
     restored.memoryTable=TavernCore.clone(snap.memoryTable||{});restored.loreEffects=TavernCore.clone(snap.loreEffects||[]);restored.pendingBattleSkills=TavernCore.clone(snap.pendingBattleSkills||[]);
     restored.openWorldState=TavernCore.clone(snap.openWorldState||{});
-    await db.transaction('rw',[db.chats,db.tavernSettings],async function() {
+    const points = TimeRewind.snapshots.slice(0,TimeRewind.snapshots.indexOf(snap) + 1);
+    const owner = GameState.player;
+    const main = GameStorage.progressRecord({...snap, player:restored.playerState}, tavernState.tavernSettings, restored.id);
+    await GameTransactions.write([db.chats,db.tavernSettings],async function() {
       await db.chats.put(restored);
-      if(restored.playerState?.lifeId && typeof SaveManager!=='undefined')
-        await db.tavernSettings.put(SaveManager.rewindRecord(restored.playerState.lifeId,TimeRewind.snapshots.slice(0,TimeRewind.snapshots.indexOf(snap)+1)));
-      await db.tavernSettings.put(Object.assign({},tavernState.tavernSettings || {},{id:'main',activeChatId:restored.id,playerState:restored.playerState,playerStateAt:Date.now(),openWorldState:snap.openWorldState||{},runtimeState:{gameTime:snap.gameTime,worldState:snap.worldState,economy:snap.economy,studioState:snap.studioState,questSystem:snap.questSystem,openWorldState:snap.openWorldState||{}},runtimeStateAt:Date.now()}));
-    });
-    tavernState.chats = tavernState.chats.map(function(c) { return c.id === restored.id ? restored : c; });
-    GameState.player = TavernCore.clone(restored.playerState);GameState.openWorldState=TavernCore.clone(snap.openWorldState||{});
-    if (snap.gameTime) Object.assign(GameTime,TavernCore.clone(snap.gameTime));
-    if (snap.economy && typeof Economy !== 'undefined') Object.assign(Economy,TavernCore.clone(snap.economy));
-    if (snap.studioState && typeof StudioState !== 'undefined') Object.assign(StudioState,TavernCore.clone(snap.studioState));
-    if (snap.questSystem && typeof QuestSystem !== 'undefined') Object.assign(QuestSystem,TavernCore.clone(snap.questSystem));
-    if (snap.worldState) Object.assign(WorldState,TavernCore.clone(snap.worldState));
-    TimeRewind.snapshots = TimeRewind.snapshots.slice(0,TimeRewind.snapshots.indexOf(snap) + 1);
+      if (restored.playerState?.lifeId && typeof SaveManager !== 'undefined')
+        await db.tavernSettings.put(SaveManager.rewindRecord(restored.playerState.lifeId,points));
+      await db.tavernSettings.put(main);
+    }, {check() {
+      if (GameState.player !== owner || getActiveChat() !== active || tavernState.isSending)
+        throw Error('当前角色或会话已变化，已取消回溯');
+    }});
+    GameStore.replaceChat(restored);
+    tavernState.tavernSettings = main;
+    GameStore.apply({player:TavernCore.clone(restored.playerState)});
+    GameStore.restoreWorld(snap);
+    TimeRewind.snapshots = points;
     if(typeof WorldMapBridge!=='undefined')WorldMapBridge.clearProposal();
-    var localSaved=saveToLocalStorage(); renderTavernMessages();if(typeof BattleBridge!=='undefined')BattleBridge.refresh(); showToast(localSaved?'时空回溯完成：'+snap.time:'回溯已存入数据库，本地备份失败',localSaved?'success':'info');
+    var localSaved=GameTransactions.mirror(); renderTavernMessages();if(typeof BattleBridge!=='undefined')BattleBridge.refresh(); showToast(localSaved?'时空回溯完成：'+snap.time:'回溯已存入数据库，本地备份失败',localSaved?'success':'info');
   } catch(e) { showToast('回溯失败：' + e.message,'error'); }
 }
 
@@ -140,39 +123,22 @@ const TIME_MONTH_NAMES = ['一月','二月','三月','四月','五月','六月',
 const TIME_HOUR_NAMES = ['子时','丑时','寅时','卯时','辰时','巳时','午时','未时','申时','酉时','戌时','亥时'];
 const TIME_SEASONS = ['春','夏','秋','冬'];
 
-var GameTime = {
-  era: '开局纪年（游戏）',
-  year: 1,
-  month: 9,   // 1-12
-  day: 15,    // 1-30
-  hour: 0,    // 0-23 (小时)
-  minute: 0,  // 0-59
-  totalHours: 0 // 累计时辰
-};
 
-function getSeason() {
-  var m = GameTime.month;
+function getSeason(clock = GameTime) {
+  var m = clock.month;
   if (m >= 1 && m <= 3) return '春';
   if (m >= 4 && m <= 6) return '夏';
   if (m >= 7 && m <= 9) return '秋';
   return '冬';
 }
 
-function getTimeString() {
-  return GameTime.era + ' · ' + GameTime.year + '年 ' + TIME_MONTH_NAMES[GameTime.month - 1] + ' ' + GameTime.day + '日 ' + (padNum(GameTime.hour,2)+':'+padNum(GameTime.minute||0,2)) + ' · ' + getSeason();
+function getTimeString(clock = GameTime) {
+  return clock.era + ' · ' + clock.year + '年 ' + TIME_MONTH_NAMES[clock.month - 1] + ' ' + clock.day + '日 ' + (padNum(clock.hour,2)+':'+padNum(clock.minute||0,2)) + ' · ' + getSeason(clock);
 }
 
 // ==============================
 // WORLD STATE — Location & Weather
 // ==============================
-var WorldState = {
-  location: '加玛帝国 · 乌坦城',
-  specificSpot: '萧家后院',
-  weather: '晴 · 微风',
-  environment: '庭院幽静，远处偶闻坊市喧声与魔兽低吼',
-  spaceLayer: '地表 · 斗气大陆',
-  timeline: '当前独立时间线'
-};
 
 function getTimeFormatRule() {
   return '时间格式：YYYY年MM月DD日 HH:mm（24小时制），禁用子时/辰时等传统时辰';
@@ -206,12 +172,6 @@ function advanceTime(hours) {
 // ECONOMY SYSTEM
 // ==============================
 
-var Economy = {
-  gold: 0,       // 金币
-  silver: 0,     // 银币
-  copper: 0,     // 铜币
-  spiritStones: 0 // 灵石
-};
 
 // 1 金币 = 100 银币 = 10000 铜币, 1 灵石 ≈ 100 金币
 function normalizeCurrency() {
@@ -298,59 +258,7 @@ function getIdentityStartingFunds(identityId) {
 // GAME STATE
 // ==============================
 
-const GameState = {
-  phase: 'title', // 'title' | 'creation' | 'game'
-  // Open-world runtime: structured memory with flexible, non-linear events.
-  openWorldState: {version:1,mode:'character',facts:[],events:[],knowledge:[],changes:[],focus:[]},
-  player: {
-    name: '', gender: '', age: 18,
-    difficulty: '', points: 0, pointsSpent: 0,
-    race: '', identity: '',
-    baseStats: { strength: 0, agility: 0, endurance: 0, douqi: 0, soul: 0, speed: 0 },
-    performanceStats: {},
-    talents: [],
-    freeTalents: [],
-    douqiAttributes: [],
-    // 装备
-    equipment: { weapon: null, armor: null, accessory: null, ring: null },
-    // 储物袋
-    inventory: [],
-    // 技能功法
-    skills: [],
-    // 关系
-    relationships: [],
-    // 经历日志
-    history: [],
-    // 隐秘 - 身体秘辛
-    bodySecrets: {
-      mouth:    { count:0, lastPartner:'', currentState:'', reaction:'low', normalState:'唇色淡粉，齿若编贝，吐气如兰' },
-      breasts:  { count:0, lastPartner:'', currentState:'', reaction:'low', normalState:'盈盈一握，柔软挺翘，两点嫣红' },
-      hands:    { count:0, lastPartner:'', currentState:'', reaction:'low', normalState:'十指纤纤，肤若凝脂，柔若无骨' },
-      pussy:    { count:0, lastPartner:'', currentState:'', reaction:'low', normalState:'粉嫩含苞，未经人事，紧致如初', isVirgin:true },
-      anus:     { count:0, lastPartner:'', currentState:'', reaction:'low', normalState:'紧致无痕，浅粉娇嫩，未经开拓' },
-      feet:     { count:0, lastPartner:'', currentState:'', reaction:'low', normalState:'玉足纤纤，足弓微弯，踝骨玲珑' }
-    },
-    // 隐秘 - 敏感部位
-    sensitiveZones: [],
-    // 隐秘 - 欲念波动
-    desireLust: 0,     // 情欲值 0-100
-    desirePleasure: 0, // 快感值 0-100
-    // 隐秘 - 性器状态
-    sexOrgan: { appearance:'', depth:'', width:'', isVirgin:true },
-    // 隐秘 - 性情观念
-    sexMindset: { philosophy:'', surfaceKinks:[], deepKinks:[] }
-  },
-  settings: {
-    apis: [],
-    activeApi: null,
-    systemRules: '',
-    useCustomRules: false,
-    discordWebhook: '',
-    discordConnected: false,
-    discordClientId: '',
-    discordAuthCode: ''
-  }
-};
+const GameState = GameStore.createGame();
 
 // ==============================
 // VIEW CONTROLLER
@@ -360,6 +268,8 @@ function showView(viewId) {
   document.querySelectorAll('.view').forEach(function(v) { v.classList.remove('active'); });
   var target = document.getElementById(viewId);
   if (target) target.classList.add('active');
+  var skip = document.getElementById('skip-link');
+  if (skip && target) skip.setAttribute('href', '#' + viewId);
 }
 
 var gameViewRevision = 0;
@@ -375,7 +285,7 @@ async function switchGameView(viewId, btn) {
       return false;
     }
     // Keep ordinary chat navigation synchronous; older draft actions rely on it.
-    if(feature || ((viewId==='summary'||viewId==='quests') && FeatureRuntime.enabled('progression'))){
+    if(feature || viewId==='summary' || viewId==='personnel'){
       try { await FeatureRuntime.ensureView(viewId); }
       catch(error){if(revision===gameViewRevision)showToast(error.message+'；再次点击可重试','error');return false;}
       if(revision!==gameViewRevision || (feature&&!FeatureRuntime.enabled(feature)))return false;
@@ -387,9 +297,7 @@ async function switchGameView(viewId, btn) {
   document.querySelectorAll('#game-sidebar [data-view]').forEach(function(b){if(b===btn)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
   // Refresh time/economy on view switch
   if (viewId === 'summary') {
-    renderEconomyBar();
-    renderTimeDisplay();
-    renderSummaryTab(summaryActiveTab);
+    buildPlayerSummary();
   } else if (viewId === 'worldmap') {
     renderTimeDisplay();
     buildWorldMap();
@@ -458,36 +366,7 @@ function startNewGame() {
   if(tavernState.isEditingLore)return;
   if(tavernState.isEditingMemory){showToast('记忆正在保存，请稍后操作','info');return;}
   if((typeof SummaryUI!=='undefined'&&SummaryUI.isBusy())||(typeof ResidenceUI!=='undefined'&&ResidenceUI.isBusy())){showToast('人生档案正在保存，请稍后开启新人生','info');return;}
-  GameState.phase = 'creation';
-  GameState.player = {
-    name: '', gender: '', age: 18, difficulty: '', points: 0, pointsSpent: 0,
-    race: '', identity: '',
-    baseStats: { strength: 5, agility: 5, endurance: 5, douqi: 5, soul: 5, speed: 5 },
-    performanceStats: {},
-    talents: [],
-    freeTalents: [],
-    douqiAttributes: [],
-    equipment: { weapon: null, armor: null, accessory: null, ring: null },
-    inventory: [],
-    skills: [],
-    relationships: [],
-    history: [],
-    bodySecrets: {
-      mouth:    { count:0, lastPartner:'', currentState:'', reaction:'low', normalState:'唇色淡粉，齿若编贝，吐气如兰' },
-      breasts:  { count:0, lastPartner:'', currentState:'', reaction:'low', normalState:'盈盈一握，柔软挺翘，两点嫣红' },
-      hands:    { count:0, lastPartner:'', currentState:'', reaction:'low', normalState:'十指纤纤，肤若凝脂，柔若无骨' },
-      pussy:    { count:0, lastPartner:'', currentState:'', reaction:'low', normalState:'粉嫩含苞，未经人事，紧致如初', isVirgin:true },
-      anus:     { count:0, lastPartner:'', currentState:'', reaction:'low', normalState:'紧致无痕，浅粉娇嫩，未经开拓' },
-      feet:     { count:0, lastPartner:'', currentState:'', reaction:'low', normalState:'玉足纤纤，足弓微弯，踝骨玲珑' }
-    },
-    sensitiveZones: [],
-    desireLust: 0,
-    desirePleasure: 0,
-    isInHeat: false,
-    sexOrgan: { appearance:'', depth:'', width:'', isVirgin:true },
-    sexMindset: { philosophy:'', surfaceKinks:[], deepKinks:[] }
-  };
-  Object.assign(GameState.player, {gender:'male',difficulty:'normal',points:100,race:'human',identity:'wanderer',worldMode:'canon',startLocation:'wutan',starterKit:'traveller',woodAffinity:false,creationStep:0});
+  GameStore.startCreation();
   showView('view-creation');
   recalculatePoints();
   updatePerformanceStats();
@@ -655,23 +534,22 @@ async function generateOpeningScene() {
     lorebookIds:defaultLore?[defaultLore.id]:[],pausedLorebookIds:[]
   }));
   chat.messages.push(createChatMessage('system',intro));
-  await db.chats.put(chat);
-  if(GameState.player!==openingPlayer||GameState.phase!=='game')return;
-  tavernState.chats.unshift(chat); tavernState.activeChatId = chat.id;
-  if(!tavernState.tavernSettings)tavernState.tavernSettings=createDefaultTavernSettings();
-  tavernState.tavernSettings.activeChatId=chat.id;
-  await db.tavernSettings.put(tavernState.tavernSettings);
-  if(GameState.player!==openingPlayer||GameState.phase!=='game')return;
-  saveToLocalStorage();
-  renderTavernSessionList(); renderTavernMessages();
-  if (!getTavernApi('primary')) {
+  const offline = !getTavernApi('primary');
+  if (offline) {
     var origin=CreationRules.places.find(function(x){return x.id===GameState.player.startLocation;})||CreationRules.places[0];
     var mockOpening=origin.opening+'\n\n你是'+GameState.player.name+'，一名刚开始修习的'+getIdentityName()+'。行囊中装着'+GameState.player.inventory.map(function(i){return i.name+'×'+i.qty;}).join('、')+'。眼前的选择不止一条，先从你愿意迈出的那一步开始。';
     chat.messages.push(createChatMessage('assistant','## maintext\n'+mockOpening+'\n\n## option\n'+origin.options.map(function(o){return '- '+o;}).join('\n')));
-    await db.chats.put(chat);
-    if(GameState.player!==openingPlayer||GameState.phase!=='game')return;
-    renderTavernMessages(); showToast('开场已生成（离线模式）','info'); return;
   }
+  const sameLife = () => GameState.player === openingPlayer && GameState.phase === 'game';
+  try {
+    await GameTransactions.startChat(chat, tavernState.tavernSettings || createDefaultTavernSettings(), sameLife);
+  } catch (error) {
+    if (!sameLife()) return;
+    throw error;
+  }
+  if (!GameTransactions.mirror()) showToast('开场已保存到数据库，本地备份写入失败','info');
+  renderTavernSessionList(); renderTavernMessages();
+  if (offline) { showToast('开场已生成（离线模式）','info'); return; }
   await runTavernTurn('请依据角色档案与实际出发地点，以第二人称撰写200—300字开场，并给出三个符合身份与境界的行动选项。不要默认萧家居所、师徒或亲密关系，不赠送异火；未发生的事只作为线索。',false);
 }
 
@@ -767,8 +645,8 @@ function buildQuestsView() {
 }
 
 function initGameWorld() {
-  // Other panels build when the player first visits them.
-  buildPlayerSummary();
+  // Do not render a hidden dashboard or retain another life's summary.
+  document.getElementById('game-view-summary')?.replaceChildren();
   // Select tavern (游戏) by default
   var btn = document.querySelector('[data-view="tavern"]');
   switchGameView('tavern', btn);
@@ -783,22 +661,24 @@ function buildWorldMap() {
   var container=document.getElementById('game-view-worldmap');
   if(!container||GameState.phase!=='game')return;
   if(typeof WorldMapUI==='undefined'||(typeof FeatureRuntime!=='undefined'&&!FeatureRuntime.enabled('world')))return;
+  // MapView marks the container itself. Replacing its children would detach the cached renderer.
+  if(!container.classList.contains('world-map-root'))container.innerHTML='<div class="empty-state map-skeleton" role="status"><span class="empty-state-glyph" aria-hidden="true">图</span><p class="empty-state-title">山河尚未展开</p><p class="empty-state-text">正在载入舆图…</p></div>';
   return WorldMapUI.mount(container).catch(function(e){showToast('地图未能展开：'+e.message,'error');});
 }
 
 function openRegionDetail(regionId) {
   var r = REGION_DATA[regionId];
   if (!r) return;
-  var dangerColor = r.danger === '致命' ? '#6B0A0A' : r.danger === '高' ? '#8B3A0A' : r.danger === '中' ? '#8B6B0A' : '#3D6B3D';
+  var dangerColor = ['致命','极高','高'].includes(r.danger) ? 'var(--danger-ink)' : r.danger === '中' ? 'var(--warn-ink)' : 'var(--ok)';
   showModal(
     '<div style="font-family:var(--font-serif);">' +
-      '<h3 style="color:#6B2A2A;font-family:var(--font-serif);font-size:1.6em;margin-bottom:2px;border-bottom:2px solid #D3B89E;padding-bottom:6px;">' + r.name + '</h3>' +
-      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;font-size:13px;margin-top:10px;color:#3D2B1F;">' +
-        '<div><span style="color:#8B7355;">危险等级</span></div><div><span style="color:' + dangerColor + ';font-weight:700;">' + r.danger + '</span></div>' +
-        '<div><span style="color:#8B7355;">能量浓度</span></div><div>' + r.energy + '</div>' +
-        '<div><span style="color:#8B7355;">推荐境界</span></div><div>' + (r.danger === '致命' ? '斗尊以上' : r.danger === '极高' ? '斗宗以上' : r.danger === '高' ? '斗皇以上' : r.danger === '中' ? '斗灵以上' : '斗者以上') + '</div>' +
-        '<div><span style="color:#8B7355;">势力分布</span></div><div>' + r.factions + '</div>' +
-        '<div style="grid-column:1/-1;margin-top:6px;padding-top:6px;border-top:1px solid #D3B89E;line-height:1.7;">' + r.desc + '</div>' +
+      '<h3 style="font-size:1.6em;margin-bottom:2px;border-bottom:2px solid var(--line);padding-bottom:6px;">' + r.name + '</h3>' +
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;font-size:13px;margin-top:10px;">' +
+        '<div class="text-muted">危险等级</div><div><span style="color:' + dangerColor + ';font-weight:700;">' + r.danger + '</span></div>' +
+        '<div class="text-muted">能量浓度</div><div>' + r.energy + '</div>' +
+        '<div class="text-muted">推荐境界</div><div>' + (r.danger === '致命' ? '斗尊以上' : r.danger === '极高' ? '斗宗以上' : r.danger === '高' ? '斗皇以上' : r.danger === '中' ? '斗灵以上' : '斗者以上') + '</div>' +
+        '<div class="text-muted">势力分布</div><div>' + r.factions + '</div>' +
+        '<div style="grid-column:1/-1;margin-top:6px;padding-top:6px;border-top:1px solid var(--line);line-height:1.7;">' + r.desc + '</div>' +
       '</div>' +
     '</div>'
   );
@@ -812,9 +692,9 @@ function openSubLocationDetail(regionId, index) {
   var regionName = r ? r.name : regionId;
   showModal(
     '<div style="font-family:var(--font-serif);">' +
-      '<h3 style="color:#6B2A2A;font-family:var(--font-serif);font-size:1.4em;margin-bottom:2px;border-bottom:2px solid #D3B89E;padding-bottom:6px;">' + s.name + '</h3>' +
-      '<div style="font-size:11px;color:#8B7355;margin-top:4px;">' + regionName + ' · ' + (s.type || '地点') + '</div>' +
-      '<p style="margin-top:10px;line-height:1.7;color:#3D2B1F;">' + (s.desc || '暂无详细信息') + '</p>' +
+      '<h3 style="font-size:1.4em;margin-bottom:2px;border-bottom:2px solid var(--line);padding-bottom:6px;">' + s.name + '</h3>' +
+      '<div class="text-muted" style="font-size:12px;margin-top:4px;">' + regionName + ' · ' + (s.type || '地点') + '</div>' +
+      '<p style="margin-top:10px;line-height:1.7;">' + (s.desc || '暂无详细信息') + '</p>' +
     '</div>'
   );
 }
@@ -829,23 +709,14 @@ function exploreWorld() {
 // STUDIO
 // ==============================
 
-let sceneAssets;
 function loadGameScenes(){
-  if(!sceneAssets)sceneAssets=(async()=>{
-    for(const [symbol,file] of [['WorldRegions','assets/js/world-regions.js'],['PlaceScenes','assets/js/place-scenes.js'],['PlaceInteractions','assets/js/place-interactions.js']]){
-      if(window[symbol])continue;
-      await new Promise((resolve,reject)=>{
-        const tag=document.createElement('script');tag.src=file;
-        tag.onload=()=>window[symbol]?resolve():reject(Error('地点目录无法读取'));
-        tag.onerror=()=>{tag.remove();reject(Error('地点资料载入失败，请重新打开页面'));};document.head.append(tag);
-      });
-    }
-  })().catch(e=>{sceneAssets=null;throw e;});
-  return sceneAssets;
+  return FeatureRuntime.ensureScenes();
 }
 function buildStudio() {
   if(typeof FeatureRuntime!=='undefined'&&!FeatureRuntime.enabled('residence'))return;
-  if(typeof PlaceInteractions==='undefined')return loadGameScenes().then(()=>DoupoPanels.studio()).catch(e=>showToast(e.message,'error'));
+  if(typeof PlaceInteractions==='undefined')return loadGameScenes().then(()=>{
+    if(FeatureRuntime.enabled('residence'))return DoupoPanels.studio();
+  }).catch(e=>showToast(e.message,'error'));
   return DoupoPanels.studio();
 }
 
@@ -1271,10 +1142,13 @@ function buildProtocolSystemPrompt() {
 }
 
 function renderSettingsCore(body) {
-  body.innerHTML='<div class="core-settings-grid"><section><div class="settings-section-title">连接与备份</div><p class="wiring-help">按步骤配置，填写后自动保存；模型查询只验证列表接口，不消耗聊天额度。</p><div id="api-cards-container"></div><div class="api-actions"><button class="settings-action-btn" onclick="addNewApi()">添加接口</button><button class="text-btn" onclick="forceSaveAllSettings()">保存全部配置</button></div><div id="discord-settings-container"></div></section><section><div class="settings-section-title">正文规则</div>'+buildProtocolCards()+'</section></div>';
+  body.innerHTML='<div class="core-settings-grid"><section><div class="settings-section-title">外观主题</div><div class="settings-card" style="margin-bottom:16px;"><p class="wiring-help" style="margin-top:0;">阅读区配色；标题页与侧栏保持固定的玄墨仪式色。</p><div class="theme-choice" role="radiogroup" aria-label="阅读区主题"><button type="button" data-theme-choice="auto" onclick="setThemeChoice(this.dataset.themeChoice)">跟随系统</button><button type="button" data-theme-choice="light" onclick="setThemeChoice(this.dataset.themeChoice)">暖纸白</button><button type="button" data-theme-choice="night" onclick="setThemeChoice(this.dataset.themeChoice)">玄墨夜</button></div></div><div class="settings-section-title">连接与备份</div><p class="wiring-help">按步骤配置，填写后自动保存；模型查询只验证列表接口，不消耗聊天额度。</p><div id="api-cards-container"></div><div class="api-actions"><button class="settings-action-btn" onclick="addNewApi()">添加接口</button><button class="text-btn" onclick="forceSaveAllSettings()">保存全部配置</button></div><div id="discord-settings-container"></div></section><section><div class="settings-section-title">正文规则</div>'+buildProtocolCards()+'</section></div>';
   renderApiCards();renderSettingsDiscord(document.getElementById('discord-settings-container'));
+  syncThemeChoice();
   if(typeof ProgressionRuntime!=='undefined')ProgressionRuntime.mountSettings(body);
 }
+function setThemeChoice(mode){ if(typeof Theme!=='undefined')Theme.set(mode); syncThemeChoice(); }
+function syncThemeChoice(){ if(typeof Theme==='undefined')return; var cur=Theme.current(); document.querySelectorAll('[data-theme-choice]').forEach(function(b){ b.setAttribute('aria-pressed',String(b.dataset.themeChoice===cur)); }); }
 
 function renderSettingsApi(body) {
   body.innerHTML =
@@ -1318,7 +1192,7 @@ function renderSettingsRules(body) {
       '<span style="font-size:10px;color:var(--text-muted);">关闭时使用当前版本内置默认</span>' +
     '</div>' +
     '<textarea id="system-rules-input" class="settings-form-input settings-textarea" placeholder="输入正文规则..." ' +
-      'style="min-height:160px;' + (GameState.settings.useCustomRules ? '' : 'opacity:0.4;') + '"' +
+      'style="min-height:160px;"' +
       (GameState.settings.useCustomRules ? '' : ' disabled') + ' oninput="GameState.settings.systemRules=this.value;saveToLocalStorage()">' + (GameState.settings.systemRules || '') + '</textarea>';
 }
 
@@ -1342,7 +1216,7 @@ async function applyActivePreset(id) {
   stopTavernStream();
   var settings = Object.assign({},tavernState.tavernSettings,{activePresetId:id});
   var chat = getActiveChat(), next = chat ? Object.assign({},chat,{presetId:id}) : null;
-  await db.transaction('rw',[db.chats,db.tavernSettings],async function() {
+  await GameTransactions.write([db.chats,db.tavernSettings],async function() {
     if (next) await db.chats.put(next);
     var storedSettings = await db.tavernSettings.get(settings.id || 'main');
     await db.tavernSettings.put(Object.assign({},storedSettings || settings,{id:settings.id || 'main',activePresetId:id}));
@@ -1462,7 +1336,7 @@ function renderSettingsDiscord(body) {
 function toggleCustomRules(enabled) {
   GameState.settings.useCustomRules = enabled;
   var ta = document.getElementById('system-rules-input');
-  if (ta) { ta.disabled = !enabled; ta.style.opacity = enabled ? '1' : '0.5'; }
+  if (ta) ta.disabled = !enabled;
   if (!enabled) {
     GameState.settings.systemRules = '';
     if (ta) ta.value = '';
@@ -1589,7 +1463,7 @@ function updateDiscordStatus() {
     if (dot) { dot.style.background = '#57F287'; dot.style.boxShadow = '0 0 6px #57F28788'; }
     if (text) text.textContent = '已连接 Discord';
     if (syncBtns) { syncBtns.style.display = 'flex'; }
-    if (connectBtn) { connectBtn.textContent = '已连接 Discord'; connectBtn.style.borderColor = '#57F287'; connectBtn.style.color = '#57F287'; }
+    if (connectBtn) { connectBtn.textContent = '已连接 Discord'; connectBtn.style.borderColor = 'var(--ok)'; connectBtn.style.color = 'var(--ok)'; }
   } else {
     if (dot) { dot.style.background = '#666'; dot.style.boxShadow = 'none'; }
     if (text) text.textContent = '未连接';
@@ -1718,35 +1592,8 @@ function closeAllModals() {
 // ==============================
 
 function saveToLocalStorage() {
-  if (typeof GameTabs !== 'undefined' && !GameTabs.canWrite()) return false;
-  try {
-    var stamp = Date.now(), ts = tavernState && tavernState.tavernSettings;
-    var nextSettings=TavernCore.clone(GameState.settings),nextTavern=ts?TavernCore.clone(ts):null;
-    if(typeof regexScripts!=='undefined')nextSettings.regexScripts=TavernCore.clone(regexScripts);
-    nextSettings.playerSavedAt = stamp;
-    if (ts) {
-      nextTavern.playerState = TavernCore.clone(GameState.player); nextTavern.playerStateAt = stamp;nextTavern.openWorldState=TavernCore.clone(GameState.openWorldState||{});
-      nextSettings.pureTextMode = !!ts.pureTextMode;
-      nextSettings.customTags = ts.customTags || ['maintext','option','sum','vars','thinking','think'];
-      nextSettings.activeSecondaryApi = ts.activeSecondaryApi || '';
-      nextSettings.tavernUserName = ts.userName || '玩家';
-      nextSettings.tavernActivePresetId = ts.activePresetId || '';
-      nextSettings.tavernActiveLorebookIds = ts.activeLorebookIds || [];
-    }
-    // One atomic localStorage write prevents mixed player/settings/world revisions.
-    var runtime = {version:2,settings:nextSettings,player:GameState.player,phase:GameState.phase,
-      gameTime:GameTime,worldState:WorldState,openWorldState:GameState.openWorldState||{},economy:Economy,studioState:StudioState,questSystem:QuestSystem};
-    localStorage.setItem('doupo_runtime',JSON.stringify(runtime));
-    Object.assign(GameState.settings,nextSettings);if(ts)Object.assign(ts,nextTavern);
-    if(typeof SaveManager!=='undefined' && typeof TimeRewind!=='undefined')SaveManager.persistRewind();
-    // Best-effort compatibility copies for older entry pages; v2 reads the envelope first.
-    try {
-      localStorage.setItem('doupo_settings',JSON.stringify(GameState.settings));
-      localStorage.setItem('doupo_player',JSON.stringify(GameState.player));
-      localStorage.setItem('doupo_phase',GameState.phase);
-    } catch(e) {}
-    return true;
-  } catch(e) { return false; }
+  // A legacy settings save would stamp the old player while a new one is in flight.
+  return !GameTransactions.isDatabasePending() && GameStorage.saveRuntime();
 }
 
 function featureModulesTimestamp(value) {
@@ -1754,48 +1601,13 @@ function featureModulesTimestamp(value) {
 }
 
 function loadFromLocalStorage() {
-  // Capture evidence before database initialization creates a life ID or autosave.
-  loadFromLocalStorage.featureLegacy = false;
-  try {
-    var envelope = localStorage.getItem('doupo_runtime'), runtime = envelope ? TavernCore.parseJSON(envelope) : null;
-    var settings = runtime ? runtime.settings : TavernCore.parseJSON(localStorage.getItem('doupo_settings') || 'null');
-    var player = runtime ? runtime.player : TavernCore.parseJSON(localStorage.getItem('doupo_player') || 'null');
-    loadFromLocalStorage.featureLegacy = !!(runtime || settings || player);
-    if(typeof regexScripts!=='undefined' && Array.isArray(settings?.regexScripts))regexScripts=TavernCore.clone(settings.regexScripts);
-    if (settings) GameState.settings = Object.assign({},GameState.settings,settings);
-    if ((GameState.settings.discordWebhook || '').includes('/webhooks/1515659474730225695/')) GameState.settings.discordWebhook = '';
-    GameState.settings.discordConnected = false; delete GameState.settings.discordAuthCode;
-    if (!Array.isArray(GameState.settings.apis)) GameState.settings.apis = [];
-    GameState.settings.apis.forEach(function(api) { if (api.key && !api.apiKey) api.apiKey = api.key; if (!api.key && api.apiKey) api.key = api.apiKey; });
-    if (!GameState.settings.customTags) GameState.settings.customTags = ['maintext','option','sum','vars','thinking','think'];
-    if (GameState.settings.activeSecondaryApi === undefined) GameState.settings.activeSecondaryApi = '';
-    if (player) GameState.player = player;
-    if (runtime) {
-      GameState.openWorldState=TavernCore.clone(runtime.openWorldState||{});
-      if (runtime.gameTime) Object.assign(GameTime,runtime.gameTime);
-      if (runtime.worldState) Object.assign(WorldState,runtime.worldState);
-      if (runtime.economy) Object.assign(Economy,runtime.economy);
-      if (runtime.studioState) Object.assign(StudioState,runtime.studioState);
-      if (runtime.questSystem) Object.assign(QuestSystem,runtime.questSystem);
-    }
-    var phase = runtime ? runtime.phase : localStorage.getItem('doupo_phase'); if (phase) GameState.phase = phase;
-    return !!(player || settings);
-  } catch(e) { return false; }
+  // Remember legacy evidence before the first database write creates a life.
+  loadFromLocalStorage.featureLegacy = GameStorage.loadRuntime();
+  return loadFromLocalStorage.featureLegacy;
 }
 
-// Restore tavern settings from GameState.settings (loaded from localStorage) to tavernState
 function syncTavernSettingsFromLocal() {
-  if (!tavernState || !tavernState.tavernSettings) return;
-  var s = GameState.settings;
-  if (s.pureTextMode !== undefined) tavernState.tavernSettings.pureTextMode = !!s.pureTextMode;
-  if (s.customTags) tavernState.tavernSettings.customTags = s.customTags;
-  if (s.activeSecondaryApi) tavernState.tavernSettings.activeSecondaryApi = s.activeSecondaryApi;
-  if (s.tavernUserName) tavernState.tavernSettings.userName = s.tavernUserName;
-  if (s.tavernActivePresetId) tavernState.tavernSettings.activePresetId = s.tavernActivePresetId;
-  if (!Object.hasOwn(tavernState.tavernSettings,'activeLorebookIds') && Array.isArray(s.tavernActiveLorebookIds)) {
-    tavernState.activeLorebookIds = s.tavernActiveLorebookIds;
-    tavernState.tavernSettings.activeLorebookIds = s.tavernActiveLorebookIds;
-  }
+  GameStorage.syncSettings();
 }
 
 // ==============================
@@ -2083,55 +1895,39 @@ async function restoreGameSnapshot(input, restoreOptions) {
     settings.beautyApi=Object.assign({},savedBeauty,{apiKey:savedBeauty.url===localBeauty.url&&savedBeauty.backend===localBeauty.backend?(localBeauty.apiKey||''):''});
   }
   var snapshot = data.tavern;
+  if (snapshot && typeof LorebookCore!=='undefined') {
+    var assignments=LorebookCore.cardAssignments(snapshot.characterCard,snapshot.chats,snapshot.lorebooks,()=>crypto.randomUUID());
+    snapshot.characterCard=assignments.card;
+    snapshot.lorebooks.push(...assignments.books);
+  }
+  const main = GameStorage.progressRecord(data, snapshot ? snapshot.settings : tavernState.tavernSettings,
+    snapshot ? snapshot.activeChatId : tavernState.activeChatId);
+  if (snapshot) main.activeLorebookIds = snapshot.activeLorebookIds || [];
+  if (typeof FeatureRuntime !== 'undefined') Object.assign(main, {
+    featureModules:TavernCore.clone(settings.featureModules), featureModulesUpdatedAt:settings.featureModulesUpdatedAt
+  });
+  await GameTransactions.restore(main, restoredPoints, snapshot, ensureRestoreCurrent);
   if (snapshot) {
-    if (typeof LorebookCore!=='undefined') {
-      var assignments=LorebookCore.cardAssignments(snapshot.characterCard,snapshot.chats,snapshot.lorebooks,()=>crypto.randomUUID());
-      snapshot.characterCard=assignments.card;
-      snapshot.lorebooks.push(...assignments.books);
-    }
-    var tables = [db.chats,db.lorebooks,db.presets,db.characterCard,db.tavernSettings];
-    await db.transaction('rw', tables, async function() {
-      ensureRestoreCurrent();
-      // Upsert restored records; keep newer unrelated sessions in the local library.
-      await db.tavernSettings.put(SaveManager.rewindRecord(data.player.lifeId,restoredPoints));
-      await db.chats.bulkPut(snapshot.chats); await db.lorebooks.bulkPut(snapshot.lorebooks); await db.presets.bulkPut(snapshot.presets);
-      if (snapshot.characterCard) await db.characterCard.put(Object.assign({},snapshot.characterCard,{id:'active'}));
-      var main=Object.assign({},snapshot.settings || {},{id:'main',activeLorebookIds:snapshot.activeLorebookIds||[],activeChatId:snapshot.activeChatId,playerState:data.player,playerStateAt:Date.now(),openWorldState:data.openWorldState||{},runtimeState:{gameTime:data.gameTime,worldState:data.worldState,economy:data.economy,studioState:data.studioState,questSystem:data.questSystem,openWorldState:data.openWorldState||{}},runtimeStateAt:Date.now()});
-      if(typeof FeatureRuntime!=='undefined')Object.assign(main,{featureModules:TavernCore.clone(settings.featureModules),featureModulesUpdatedAt:settings.featureModulesUpdatedAt});
-      await db.tavernSettings.put(main);
-      ensureRestoreCurrent();
-    });
     function combine(saved, current) { var ids = new Set(saved.map(function(v) { return v.id; })); return saved.concat(current.filter(function(v) { return !ids.has(v.id); })); }
     tavernState.chats = combine(snapshot.chats,tavernState.chats);
     tavernState.lorebooks = combine(snapshot.lorebooks,tavernState.lorebooks);
     tavernState.presets = combine(snapshot.presets,tavernState.presets);
     tavernState.characterCard = snapshot.characterCard || tavernState.characterCard;
-    tavernState.tavernSettings = Object.assign(createDefaultTavernSettings(),snapshot.settings || {},{activeLorebookIds:snapshot.activeLorebookIds||[]});
+    tavernState.tavernSettings = Object.assign(createDefaultTavernSettings(), main);
     tavernState.activeLorebookIds = snapshot.activeLorebookIds || [];
     tavernState.activeChatId = snapshot.activeChatId || null;
-  } else if(typeof FeatureRuntime!=='undefined') {
-    // Legacy player-only saves still need a durable module preference if the local mirror fails.
-    await db.transaction('rw',[db.tavernSettings],async function(){
-      ensureRestoreCurrent();
-      await db.tavernSettings.put(Object.assign({},tavernState.tavernSettings,{id:'main',
-        featureModules:TavernCore.clone(settings.featureModules),featureModulesUpdatedAt:settings.featureModulesUpdatedAt}));
-      ensureRestoreCurrent();
-    });
+  } else {
+    tavernState.tavernSettings = main;
   }
-  GameState.player = TavernCore.clone(data.player); GameState.settings = settings;
+  GameStore.apply({player:TavernCore.clone(data.player), settings});
   if(typeof FeatureRuntime!=='undefined'){
-    Object.assign(tavernState.tavernSettings,{featureModules:TavernCore.clone(settings.featureModules),featureModulesUpdatedAt:settings.featureModulesUpdatedAt});
     FeatureRuntime.sync(GameState.settings,{legacy:true});
   }
   if(typeof regexScripts!=='undefined' && Array.isArray(settings.regexScripts))regexScripts=TavernCore.clone(settings.regexScripts);
-  if (data.gameTime) Object.assign(GameTime,TavernCore.clone(data.gameTime));
-  if (data.worldState) Object.assign(WorldState,TavernCore.clone(data.worldState));
-  if (typeof OpenWorldRuntime!=='undefined') GameState.openWorldState=OpenWorldRuntime.normalize(data.openWorldState||{});
-  if (data.economy && typeof Economy !== 'undefined') Object.assign(Economy,TavernCore.clone(data.economy));
-  if (data.studioState && typeof StudioState !== 'undefined') Object.assign(StudioState,TavernCore.clone(data.studioState));
-  if (data.questSystem && typeof QuestSystem !== 'undefined') Object.assign(QuestSystem,TavernCore.clone(data.questSystem));
+  GameStore.restoreWorld(data);
+  if(typeof OpenWorldRuntime!=='undefined') GameState.openWorldState=OpenWorldRuntime.normalize(data.openWorldState||{});
   TimeRewind.snapshots = restoredPoints;
-  var persisted = saveToLocalStorage();
+  var persisted = GameTransactions.mirror();
   if (GameState.phase === 'game') initGameWorld();
   renderTavernMessages(); renderTavernSessionList(); updateTavernInfo();
   return {persisted:persisted};
@@ -2213,9 +2009,8 @@ function buildPlayerSummary() {
       // Header
       '<div class="summary-header">' +
         '<span style="font-family:var(--font-serif);color:var(--text-primary);font-size:15px;">玩家概要</span>' +
-        '<div style="display:flex;gap:12px;align-items:center;">' +
-          '<div id="economy-display" class="currency-row" style="padding:0;"></div>' +
-          '<span style="color:var(--text-dim);font-size:20px;">|</span>' +
+        '<div class="summary-resources">' +
+          '<div id="economy-display" class="currency-row"></div>' +
           '<span id="time-display" class="time-display"></span>' +
         '</div>' +
       '</div>' +
@@ -2416,7 +2211,7 @@ function renderSummarySecret(body) {
     html += '<span style="color:var(--text-dim);font-size:11px;">暂无</span>';
   } else {
     p.sexMindset.deepKinks.forEach(function(k) {
-      html += '<span style="display:inline-block;padding:4px 14px;background:rgba(200,80,120,0.1);border:1px solid rgba(200,80,120,0.3);border-radius:16px;font-size:11px;color:#cc6688;">' + escapeHtml(k) + '</span>';
+      html += '<span style="display:inline-block;padding:4px 14px;background:var(--seal-soft);border:1px solid var(--line);border-radius:16px;font-size:12px;color:var(--danger-ink);">' + escapeHtml(k) + '</span>';
     });
   }
   html += '</div></div>';
@@ -2475,13 +2270,12 @@ function renderDesireOrb(label, value, color1, color2, cssClass) {
         '<circle cx="64" cy="64" r="52" fill="none" stroke="' + color1 + '" stroke-width="1.5" opacity="0.6"/>' +
       '</svg>' +
       // Center text
-      '<div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;">' +
-        '<span style="font-family:var(--font-serif);font-size:26px;font-weight:900;color:' + color2 + ';text-shadow:0 0 12px ' + color1 + ';">' + pct + '</span>' +
-        '<span style="display:block;font-size:10px;color:' + color1 + ';">/ 100</span>' +
+      '<div class="summary-orb-value">' +
+        '<strong>' + pct + '</strong><span>/ 100</span>' +
       '</div>' +
     '</div>' +
     // Label below
-    '<span style="font-family:var(--font-serif);font-size:12px;color:' + color1 + ';letter-spacing:2px;">' + label + '</span>' +
+    '<span style="font-family:var(--font-serif);font-size:13px;color:var(--ink);letter-spacing:2px;">' + label + '</span>' +
   '</div>';
 }
 
@@ -2509,7 +2303,7 @@ function renderSummaryStats(body) {
     html += '<div class="summary-section"><h4>斗气属性</h4>';
     var tags = p.douqiAttributes.map(function(aid) {
       var a = DOUQI_ATTRS.find(function(x) { return x.id === aid; });
-      return a ? '<span class="attr-record-tag" style="color:' + a.color + ';border-color:' + a.color + '44;background:' + a.color + '11;">' + a.name + '</span>' : '';
+      return a ? '<span class="attr-record-tag" style="color:var(--ink);border-left:4px solid ' + a.color + ';background:' + a.color + '11;">' + a.name + '</span>' : '';
     }).join(' ');
     html += '<div>' + tags + '</div></div>';
   }
@@ -2551,7 +2345,7 @@ function commitInventoryUse(id, action, change) {
       transactions.some(api=>api&&typeof api.isBusy==='function'&&api.isBusy())){
     showToast('请先结束推演、行动或档案保存，再使用道具','info');return false;
   }
-  const previous=GameState.player, next=TavernCore.clone(previous);
+  const next=TavernCore.clone(GameState.player);
   const index=next.inventory.findIndex(i=>i.id===id && i.usable && i.action===action);
   if(index<0){showToast('道具已变化，请重新打开储物袋','info');return false;}
   const quantity=Number(next.inventory[index].qty??1);
@@ -2559,9 +2353,8 @@ function commitInventoryUse(id, action, change) {
   if(quantity===1)next.inventory.splice(index,1);else next.inventory[index].qty=quantity-1;
   const entry=change(next);
   next.history=[{time:getTimeString(),text:entry},...(next.history||[])].slice(0,100);
-  GameState.player=next;
-  if(saveToLocalStorage())return true;
-  GameState.player=previous;showToast('道具未使用：浏览器拒绝保存，本次消耗已撤回','error');return false;
+  try { return GameTransactions.local({player:next}, {failure:'道具未使用：浏览器拒绝保存，本次消耗已撤回'}); }
+  catch (error) { showToast(error.message, 'error'); return false; }
 }
 
 function openFireGift(idx) {
@@ -2573,11 +2366,11 @@ function openFireGift(idx) {
   }))return;
   showModal(
     '<div style="text-align:center;">' +
-      '<p style="font-family:var(--font-serif);font-size:20px;color:#ff6b35;margin-bottom:12px;">🔥 异火降临 🔥</p>' +
+      '<p style="font-family:var(--font-serif);font-size:20px;color:var(--danger-ink);margin-bottom:12px;">🔥 异火降临 🔥</p>' +
       '<div style="width:80px;height:80px;border-radius:50%;margin:0 auto 16px;background:radial-gradient(circle,' + flame.color + '44,' + flame.color + '11,transparent);border:2px solid ' + flame.color + ';display:flex;align-items:center;justify-content:center;">' +
-        '<span style="font-family:var(--font-serif);font-size:36px;color:' + flame.color + ';">' + flame.name[0] + '</span>' +
+        '<span style="font-family:var(--font-serif);font-size:36px;color:var(--ink-strong);">' + flame.name[0] + '</span>' +
       '</div>' +
-      '<p style="font-family:var(--font-serif);font-size:22px;color:' + flame.color + ';margin-bottom:4px;">' + flame.name + '</p>' +
+      '<p style="font-family:var(--font-serif);font-size:22px;color:var(--ink-strong);margin-bottom:4px;">' + flame.name + '</p>' +
       '<p style="color:var(--text-muted);font-size:12px;margin-bottom:8px;">异火榜 · 第 ' + flame.rank + ' 位</p>' +
       '<p style="color:var(--text-body);font-size:13px;line-height:1.8;">' + flame.desc + '</p>' +
       '<p style="color:var(--accent-green);font-size:12px;margin-top:8px;">已自动认主，可在「技能」标签查看</p>' +
@@ -2600,13 +2393,13 @@ function useGenderCapsule(idx) {
     if(!changeCapsuleGender(id,newGender))return;
     showModal(
       '<div style="text-align:center;">' +
-        '<p style="font-family:var(--font-serif);font-size:20px;color:#ee88ff;margin-bottom:12px;">💊 性别转换 💊</p>' +
+        '<p style="font-family:var(--font-serif);font-size:20px;color:var(--coin-spirit);margin-bottom:12px;">💊 性别转换 💊</p>' +
         '<div style="background:rgba(200,120,220,0.05);border:1px solid rgba(200,120,220,0.3);border-radius:8px;padding:20px;margin-bottom:16px;">' +
           '<p style="color:var(--text-body);font-size:14px;">胶囊入喉，身体微热...</p>' +
           '<p style="font-family:var(--font-serif);font-size:18px;color:var(--text-primary);margin-top:8px;">' +
             '<span style="color:var(--text-dim);">' + escapeHtml(labels[old] || old) + '</span>' +
             '<span style="margin:0 12px;">→</span>' +
-            '<span style="color:#ee88ff;">' + (labels[newGender] || newGender) + '</span>' +
+            '<span style="color:var(--coin-spirit);">' + (labels[newGender] || newGender) + '</span>' +
           '</p>' +
         '</div>' +
         '<button class="summary-action-btn" onclick="closeAllModals()">确认</button>' +
@@ -2621,7 +2414,7 @@ function useGenderCapsule(idx) {
     // 扶她 → 选择变男还是变女
     showModal(
       '<div style="text-align:center;">' +
-        '<p style="font-family:var(--font-serif);font-size:18px;color:#ee88ff;margin-bottom:16px;">💊 性转胶囊 💊</p>' +
+        '<p style="font-family:var(--font-serif);font-size:18px;color:var(--coin-spirit);margin-bottom:16px;">💊 性转胶囊 💊</p>' +
         '<p style="color:var(--text-body);font-size:13px;margin-bottom:20px;">你当前为扶她之身，请选择转换方向：</p>' +
         '<div style="display:flex;gap:12px;justify-content:center;">' +
           '<button class="summary-action-btn" style="flex:1;max-width:140px;" onclick="closeAllModals();applyGenderFromCapsule(' + TavernCore.handlerArg(id) + ',\'male\')">♂ 变为男性</button>' +
@@ -2721,7 +2514,7 @@ function renderSummarySkills(body) {
       html += '<div class="skill-card">' +
         '<div class="skill-header">' +
           '<span class="skill-name">' + escapeHtml(s.name) + '</span>' +
-          '<span class="skill-grade" style="color:' + gc + ';border:1px solid ' + gc + '44;background:' + gc + '11;">' + escapeHtml(s.grade) + '阶' + escapeHtml(s.type || '') + '</span>' +
+          '<span class="skill-grade" style="color:var(--ink);border:1px solid ' + gc + '88;background:' + gc + '11;">' + escapeHtml(s.grade) + '阶' + escapeHtml(s.type || '') + '</span>' +
         '</div>' +
         '<div class="skill-desc">' + escapeHtml(s.desc || '') + '</div>' +
         '<div style="display:flex;justify-content:space-between;font-size:10px;color:var(--text-muted);margin-bottom:2px;">' +
@@ -2745,7 +2538,7 @@ function renderSummaryRelationships(body) {
   } else {
     rels.forEach(function(r) {
       var affinity = summaryNumber(r.affinity);
-      var affColor = affinity >= 80 ? 'var(--accent-green)' : affinity >= 50 ? '#ffaa00' : affinity >= 20 ? 'var(--accent-fire)' : '#cc4444';
+      var affColor = affinity >= 80 ? 'var(--ok)' : affinity >= 50 ? 'var(--gold-ink)' : affinity >= 20 ? 'var(--coin-copper)' : 'var(--danger-ink)';
       html += '<div class="rel-card">' +
         '<div class="rel-avatar">' + escapeHtml(r.name ? r.name[0] : '?') + '</div>' +
         '<div class="rel-info">' +
@@ -2778,7 +2571,7 @@ function renderSummaryTalents(body) {
         }
       });
       if (hasTier) {
-        html += '<div style="margin-bottom:10px;"><span style="font-size:11px;color:' + tier.color + ';font-weight:500;">' + tier.label + ' · ' + tier.cost + '点</span><div style="margin-top:4px;">' + tierHtml + '</div></div>';
+        html += '<div style="margin-bottom:10px;"><span style="font-size:12px;color:var(--ink);border-left:4px solid ' + tier.color + ';padding-left:6px;font-weight:500;">' + tier.label + ' · ' + tier.cost + '点</span><div style="margin-top:4px;">' + tierHtml + '</div></div>';
       }
     });
   }
@@ -2837,13 +2630,7 @@ function confirmReturnToTitle() {
   document.querySelectorAll('.sidebar-btn').forEach(function(b) { b.classList.remove('active'); });
   var worldmapBtn = document.querySelector('[data-view="worldmap"]');
   if (worldmapBtn) worldmapBtn.classList.add('active');
-  // Refresh continue button
-  var continueBtn = document.getElementById('btn-continue');
-  if (continueBtn) {
-    continueBtn.classList.add('primary');
-    continueBtn.style.opacity = '1';
-    continueBtn.style.pointerEvents = 'auto';
-  }
+  if (typeof TitleMenu !== 'undefined') TitleMenu.render();
 }
 
 // ==============================
@@ -2853,15 +2640,7 @@ function confirmReturnToTitle() {
 // -- Database (guarded: Dexie loads via defer, may not be ready at script parse time) --
 var db;
 try {
-  db = new Dexie('DoupocangqiongTavern');
-  if (typeof GameTabs !== 'undefined') GameTabs.guardDatabase(db);
-  db.version(1).stores({
-    lorebooks: 'id,name,createdAt',
-    presets: 'id,name,createdAt',
-    characterCard: 'id',
-    tavernSettings: 'id',
-    chats: 'id,name,characterName,createdAt,updatedAt'
-  });
+  db = GameStorage.openDatabase();
 } catch(e) {
   // Dexie not available yet — db operations will retry on DOMContentLoaded
   db = null;
@@ -2943,19 +2722,6 @@ function createChatMessage(role, content) {
 }
 
 // -- Tavern State --
-var tavernState = {
-  lorebooks: [],
-  presets: [],
-  characterCard: null,
-  tavernSettings: null,
-  activeLorebookIds: [],
-  chats: [],
-  activeChatId: null,
-  isSending: false,
-  isLoading: true,
-  streamBuffer: '',
-  currentStreamData: null
-};
 
 function getActiveChat() {
   return tavernState.chats.find(function(c) { return c.id === tavernState.activeChatId; }) || null;
@@ -3003,7 +2769,7 @@ function parseGameModeOutput(rawText) {
 
 // -- Prompt Assembler --
 function prepareTavernRequest(chat, content, history, preview, questPlayer, generationType, presetOverride, scene, transformed, isolatedLore, scanResult) {
-  if(typeof FeatureRuntime!=='undefined'&&typeof FeatureModules!=='undefined'&&['world','residence'].some(id=>FeatureRuntime.enabled(id)&&!FeatureModules.loaded(id))){
+  if(typeof FeatureRuntime!=='undefined' && FeatureRuntime.conversationReady && !FeatureRuntime.conversationReady()){
     var args=Array.from(arguments);
     return FeatureRuntime.ensureConversation().then(()=>prepareTavernRequest(...args));
   }
@@ -3021,7 +2787,9 @@ function prepareTavernRequest(chat, content, history, preview, questPlayer, gene
     input:content,history:history,regexes:transformed?.scripts??(typeof regexScripts!=='undefined'?regexScripts:[])});
   if(selection.then)return selection.then(resolved=>prepareTavernRequest(chat,content,history,preview,questPlayer,generationType,presetOverride,scene,transformed,isolatedLore,resolved));
   var result=assembleTavernPrompt({preset:selection.preset,characterCard:card,userInput:selection.input,hasTurnInput:!!content,authorNote:selection.note,
-    generationType:generationType||'normal',history:selection.history,variables:chat.variables||{},lorebookMatches:selection.matches,location:location,userName:selection.userName,preview:!!preview,openWorldState:openWorldState,memoryTable:chat.memoryTable||{},pendingBattleSkills:chat.pendingBattleSkills||[],questState:(questPlayer||GameState.player).storyQuests,beautyState:(questPlayer||GameState.player).beautyChronicle,summaryPlayer:(questPlayer||GameState.player),flameState:(questPlayer||GameState.player).flameChronicle,scene:scene,residenceState:(questPlayer||GameState.player).residence});
+    generationType:generationType||'normal',history:selection.history,variables:chat.variables||{},lorebookMatches:selection.matches,
+    location:location,userName:selection.userName,preview:!!preview,openWorldState:openWorldState,memoryTable:chat.memoryTable||{},
+    pendingBattleSkills:chat.pendingBattleSkills||[],summaryPlayer:questPlayer||GameState.player,scene:scene});
   var included=new Set(result.includedLore||[]);
   selection.trace.forEach(function(row){
     if(row.status!=='matched')return;
@@ -3048,30 +2816,8 @@ function assembleTavernPrompt(opts) {
 
   var plan = TavernCore.promptPlan({preset:preset, characterCard:charCard, userName:userName,
     location:location, lorebookMatches:lorebookMatches,authorNote:opts.authorNote,generationType:opts.generationType||'normal'});
-  var systemParts = [];
-  var battleContext=typeof BattleCore!=='undefined'?BattleCore.context(opts.summaryPlayer||GameState.player,GameState.settings.battle):'';
-  if(typeof SummaryCore!=='undefined'){systemParts.push(SummaryCore.context(Object.hasOwn(opts,'summaryPlayer')?opts.summaryPlayer:GameState.player));systemParts.push(SummaryCore.protocol);}
-  if(typeof CultivationCore!=='undefined'&&(typeof FeatureRuntime==='undefined'||FeatureRuntime.enabled('progression'))){systemParts.push(CultivationCore.context(opts.summaryPlayer||GameState.player));systemParts.push(CultivationCore.protocol);}
-  if(typeof WutanJourneyCore!=='undefined'&&(typeof FeatureRuntime==='undefined'||FeatureRuntime.enabled('progression')))systemParts.push(WutanJourneyCore.context(opts.summaryPlayer||GameState.player));
-  if(typeof MemoryCore!=='undefined'){var memoryText=MemoryCore.context(opts.memoryTable||{});if(memoryText)systemParts.push(memoryText);}
-  if(opts.pendingBattleSkills?.length)systemParts.push('【技能待核对】以下仅为历史习得原句，缺少品阶或战斗效果，不是可用战斗技能；勿为补齐格式编造设定：'+JSON.stringify(opts.pendingBattleSkills));
-  if(typeof FlameCore!=='undefined'&&(typeof FeatureRuntime==='undefined'||FeatureRuntime.enabled('atlas'))){systemParts.push(FlameCore.protocol);systemParts.push(FlameCore.context(Object.hasOwn(opts,'flameState')?opts.flameState:GameState.player.flameChronicle,typeof HEAVENLY_FLAMES==='undefined'?[]:HEAVENLY_FLAMES));}
-  if(typeof ResidenceCore!=='undefined'&&(typeof FeatureRuntime==='undefined'||FeatureRuntime.enabled('residence'))){systemParts.push(ResidenceCore.protocol);systemParts.push(ResidenceCore.context(Object.hasOwn(opts,'residenceState')?opts.residenceState:GameState.player.residence,opts.scene?.world||WorldState,opts.scene?.time??(typeof ResidenceUI!=='undefined'?ResidenceUI.clock():'')));}
-  if(typeof BeautyRoster!=='undefined')systemParts.push(BeautyRoster.context(Object.hasOwn(opts,'beautyState')?opts.beautyState:GameState.player.beautyChronicle));
-  if(typeof StoryQuests!=='undefined'){systemParts.push(StoryQuests.protocol);var questFacts=StoryQuests.context(Object.hasOwn(opts,'questState')?opts.questState:GameState.player.storyQuests);if(questFacts)systemParts.push(questFacts);}
-  if(typeof WorldMapBridge!=='undefined'&&(typeof FeatureRuntime==='undefined'||FeatureRuntime.enabled('world'))){
-    var mapFacts=opts.scene?.mapFacts??WorldMapBridge.promptContext();
-    if(mapFacts)systemParts.push(mapFacts);
-    if(!tavernState.tavernSettings?.pureTextMode)systemParts.push('地图行动可选协议：需要建议玩家行动时，可在正文外添加一个 <world_action>{"type":"travel","targetId":"已知地点ID","mode":"walk"}</world_action>，或 type 为 explore/rest/talk（talk 使用 npcId）。只使用地图已确认事实中的ID；不得自动结算、赠送物资或越过入口条件。建议由玩家在地图中确认。');
-  }
-  if(typeof OpenWorldRuntime!=='undefined'){
-    var profile=charCard.openWorldProfile||{};
-    systemParts.push('【角色卡运行档案】\n身份：'+(profile.identity||charCard.name||'角色')+'\n核心动机：'+(profile.motives||[]).join('、')+'\n行为底线：'+(profile.boundaries||[]).join('、')+'\n可变部分：'+(profile.mutable||[]).join('、')+'\n当前意图：'+(profile.currentIntent||'根据场景与对话决定'));
-    var ow=OpenWorldRuntime.context(opts.openWorldState||{}, {mode:(opts.openWorldState||{}).mode, subject:userName});
-    if(ow)systemParts.push(ow);
-    var events=OpenWorldRuntime.openEvents(opts.openWorldState||{});
-    if(events.length)systemParts.push('【开放事件机会】\n'+events.map(function(e){return '- '+e.title+'：'+e.pressure+(e.opportunities.length?'\n  可行方向：'+e.opportunities.join('、'):'');}).join('\n'));
-  }
+  var gameplay = TurnRuntime.promptContext(opts, charCard, userName);
+  var systemParts = gameplay.parts;
 
   // Style guide, dice pool, NPC rules, title rules, protocol — guarded
   try {
@@ -3118,8 +2864,7 @@ function assembleTavernPrompt(opts) {
     systemParts.push('【输出格式要求】\n正文沿用当前启用预设指定的容器：<game>、<content> 或 ## maintext 均可；预设没有指定时使用 ## maintext。正文直接输出自然、连贯的中文叙事，不要将整段中文转写成 Unicode 转义，也不要用同音字或生造词替换正常汉字；不要给普通词语附加原词重复、同义解释或纠错式括注（如目光（目光）、收藏（收藏））；直接描写笑声、动作与语气，避免无意义的拟声词加（笑）等编辑标记；人物、物品与地名保持既有写法。整轮只写一份完整正文，不要为兼容前端再输出一份缩写的 ## maintext，也不要把正文改成摘要。预设中的字数要求统计可见正文，不包括思考、总结、选项和后台元数据。\n\n行动选项仅使用一个 <branches></branches> 块输出，不再另写 Markdown 选项段落或重复列出同一组选项。在正文后必须生成以下选项分支:\n<branches>\n[快速推进的行动]\n[最合理的行动]\n[最中立的行动]\n[最善良的行动]\n[NSFW的行动]\n</branches>\n\n同时必须紧跟<upstore></upstore>变量更新块:\n<upstore>\naddSmallSum:变量名:增量\nset:变量名:值\n</upstore>\n\n## sum\n(一句话总结，不替代正文)\n\n如有内心独白请放入 ## thinking 标题对应的段落中。');
   }
 
-  if(tavernState.tavernSettings?.pureTextMode&&typeof StoryQuests!=='undefined')systemParts.push('纯文本模式的后台元数据例外：仅允许 <quest_updates>、<residence_updates>、<flame_updates>、<summary_updates> 与已启用战斗模式的 <battle_updates> 及其对应闭合标签作为后台元数据块。这些块均为可选，须遵守各自更新协议；需要时在全部纯文本内容之后单独附加，不放入 Markdown 代码块，由前端提取，不作为可见正文。此例外不允许其他标签，可见正文仍按上述纯文本规则输出。');
-  if(battleContext)systemParts.push(battleContext);
+  systemParts.push(...gameplay.afterFormat);
 
   // Attach preferences only to the outgoing request, after regex and lorebook scanning.
   var extraGameplay = GameState.settings.gameplayExtras || {};
@@ -3136,13 +2881,13 @@ function assembleTavernPrompt(opts) {
   var settings = preset && preset.settings || {};
   var promptOptions={plan:plan,system:systemMsg,history:history,userInput:userInput,
     maxContext:settings.openai_max_context || 32768,maxOutput:settings.openai_max_tokens || 1024};
-  var sceneText=opts.scene?SceneDialogue.context(opts.summaryPlayer?.sceneAgenda,opts.scene,history):'';
+  var sceneText=gameplay.scene?.(false) || '';
   var composed;
   if(sceneText){
     try { composed=TavernCore.composePrompt({...promptOptions,system:systemMsg+'\n\n'+sceneText});systemMsg+='\n\n'+sceneText; }
     catch(error){
       if(!error.message.includes('超出上下文预算'))throw error;
-      var shortScene=SceneDialogue.context(opts.summaryPlayer?.sceneAgenda,opts.scene,history,true);
+      var shortScene=gameplay.scene(true);
       composed=TavernCore.composePrompt({...promptOptions,system:systemMsg+'\n\n'+shortScene});systemMsg+='\n\n'+shortScene;
     }
   }
@@ -3222,26 +2967,14 @@ async function initTavernDB() {
     // If Dexie wasn't ready at parse time, retry now (defer script should have loaded by DOMContentLoaded)
     if (!db) {
       try {
-        db = new Dexie('DoupocangqiongTavern');
-        if (typeof GameTabs !== 'undefined') GameTabs.guardDatabase(db);
-        db.version(1).stores({
-          lorebooks: 'id,name,createdAt',
-          presets: 'id,name,createdAt',
-          characterCard: 'id',
-          tavernSettings: 'id',
-          chats: 'id,name,characterName,createdAt,updatedAt'
-        });
+        db = GameStorage.openDatabase();
       } catch(e) {
         console.error('Dexie still unavailable:', e);
         tavernState.isLoading = false;
         return;
       }
     }
-    var l = await db.lorebooks.toArray();
-    var p = await db.presets.toArray();
-    var card = await db.characterCard.get('active');
-    var s = await db.tavernSettings.get('main');
-    var c = await db.chats.orderBy('updatedAt').reverse().toArray();
+    var {books:l, presets:p, card, settings:s, chats:c} = await GameStorage.readLibrary(db);
 
     if(typeof FeatureRuntime!=='undefined'){
       var legacy=!!(loadFromLocalStorage.featureLegacy||initializeGamePage.featureLegacy||s?.playerState||c.length);
@@ -3271,13 +3004,7 @@ async function initTavernDB() {
     tavernState.tavernSettings = s || createDefaultTavernSettings();
     if(typeof FeatureRuntime!=='undefined')Object.assign(tavernState.tavernSettings,{
       featureModules:TavernCore.clone(GameState.settings.featureModules),featureModulesUpdatedAt:GameState.settings.featureModulesUpdatedAt});
-    if(s?.runtimeState && s.runtimeStateAt>(GameState.settings.playerSavedAt||0)){
-      var runtime=s.runtimeState;
-      if(runtime.gameTime)Object.assign(GameTime,runtime.gameTime);if(runtime.worldState)Object.assign(WorldState,runtime.worldState);
-      if(runtime.economy)Object.assign(Economy,runtime.economy);if(runtime.studioState)Object.assign(StudioState,runtime.studioState);if(runtime.questSystem)Object.assign(QuestSystem,runtime.questSystem);
-      GameState.openWorldState=TavernCore.clone(runtime.openWorldState||{});
-    }
-    if (s && s.playerState && (s.playerStateAt || 0) > (GameState.settings.playerSavedAt || 0)){GameState.player = TavernCore.clone(s.playerState);if(s.openWorldState)GameState.openWorldState=TavernCore.clone(s.openWorldState);}
+    GameStorage.recover(s);
     // 迁移旧配置——补充缺少的字段
     if (tavernState.tavernSettings.pureTextMode === undefined) tavernState.tavernSettings.pureTextMode = false;
     if(!GameState.player.lifeId)GameState.player.lifeId=c.find(chat=>chat.id===s?.activeChatId)?.lifeId||crypto.randomUUID();
@@ -3297,7 +3024,7 @@ async function initTavernDB() {
     if (typeof LorebookCore!=='undefined') {
       var assignments=LorebookCore.cardAssignments(tavernState.characterCard,c,l,()=>crypto.randomUUID());
       var changedCard=assignments.card!==tavernState.characterCard;
-      if(changedCard||assignments.chats.length||assignments.books.length)await db.transaction('rw',[db.characterCard,db.chats,db.lorebooks],async function(){
+      if(changedCard||assignments.chats.length||assignments.books.length)await GameTransactions.write([db.characterCard,db.chats,db.lorebooks],async function(){
         if(changedCard)await db.characterCard.put(assignments.card);
         if(assignments.chats.length)await db.chats.bulkPut(assignments.chats);
         if(assignments.books.length)await db.lorebooks.bulkPut(assignments.books);
@@ -3325,7 +3052,7 @@ async function upgradeLoreCatalogBooks(books) {
     try{
       var upgraded=await LoreCatalog.upgrade(book);
       if(!upgraded){output.push(book);continue;}
-      await db.transaction('rw',[db.lorebooks],async function(){
+      await GameTransactions.write([db.lorebooks],async function(){
         if(!await db.lorebooks.get(upgraded.archive.id))await db.lorebooks.put(upgraded.archive);
         await db.lorebooks.put(upgraded.book);
       });
@@ -3337,6 +3064,7 @@ async function upgradeLoreCatalogBooks(books) {
 }
 
 function createDefaultLorebook() {
+  if(typeof ContentPackCore!=='undefined'&&ContentPackCore.get('doupo'))return ContentPackCore.createLorebook('doupo',createLorebook,createLorebookEntry);
   return LoreCatalog.create(createLorebook,createLorebookEntry);
 }
 
@@ -3375,7 +3103,6 @@ function buildTavern() {
             '<textarea class="tavern-input" id="tavern-input" rows="2" aria-label="书写你的行动" placeholder="此刻，你想做些什么？" oninput="SceneDialogue.edited(this)" onkeydown="handleTavernKeydown(event)"></textarea>' +
             '<button class="tavern-send-btn" id="tavern-send-btn" onclick="sendTavernMessage()">推演</button>' +
           '</div>' +
-          '<p class="composer-caption">Enter 落笔 · Shift + Enter 换行　/　故事由你决定</p>' +
         '</div>' +
       '</div>' +
     '</div>';
@@ -3505,11 +3232,7 @@ function buildCharacterProfileDOM(content) {
 // Helper: build a single assistant message as a DOM fragment
 function buildAssistantMessageDOM(msg, transformed, rules, depth=0, params) {
   var frag = document.createDocumentFragment();
-  var displayContent=typeof StoryQuests!=='undefined'?StoryQuests.extract(msg.content).cleaned:msg.content;
-  if(typeof ResidenceCore!=='undefined')displayContent=ResidenceCore.visible(displayContent);
-  if(typeof FlameCore!=='undefined')displayContent=FlameCore.visible(displayContent);
-  if(typeof SummaryCore!=='undefined')displayContent=SummaryCore.visible(displayContent);
-  if(typeof BattleCore!=='undefined')displayContent=BattleCore.visible(displayContent);
+  var displayContent=TurnRuntime.visible(msg.content);
   if(transformed===undefined && rules && TavernWiring.isolated(rules,0)){
     const holder=document.createElement('div');holder.style.display='contents';
     holder.appendChild(buildAssistantMessageDOM(msg,displayContent));
@@ -3618,15 +3341,7 @@ async function createNewTavernChat(useSelectedCard) {
   if (activeCard.firstMessage) {
     chat.messages.push(createChatMessage('assistant', activeCard.firstMessage));
   }
-  var owner=GameState.player,sourceChat=tavernState.activeChatId,nextSettings=Object.assign({},settings,{activeChatId:chat.id});
-  async function persist(){
-    if(GameState.player!==owner||tavernState.activeChatId!==sourceChat)throw Error('当前人生或会话已变化，请重新创建对话');
-    await db.chats.put(chat);await db.tavernSettings.put(nextSettings);
-    if(GameState.player!==owner||tavernState.activeChatId!==sourceChat)throw Error('当前人生或会话已变化，请重新创建对话');
-  }
-  await db.transaction('rw',[db.chats,db.tavernSettings],persist);
-  tavernState.chats.unshift(chat);
-  tavernState.activeChatId = chat.id;tavernState.tavernSettings=nextSettings;
+  await GameTransactions.startChat(chat, settings);
   renderTavernSessionList();
   renderTavernMessages();
   updateTavernInfo();
@@ -3643,7 +3358,11 @@ function switchTavernChat(id) {
   if(selectedChat.lifeId&&GameState.player.lifeId&&selectedChat.lifeId!==GameState.player.lifeId){showToast('此会话属于另一个人生，请先读取对应存档','info');return;}
   // Chats are narrative records within the current life; their player snapshots are historical.
   tavernState.activeChatId = id;
-  if (tavernState.tavernSettings) { tavernState.tavernSettings.activeChatId = id; db.tavernSettings.put(tavernState.tavernSettings).catch(function() {}); }
+  if (tavernState.tavernSettings) {
+    tavernState.tavernSettings.activeChatId = id;
+    // Selecting a conversation must never write an old player snapshot.
+    db.tavernSettings.update('main',{activeChatId:id}).catch(() => showToast('当前会话选择未保存','info'));
+  }
   renderTavernSessionList();
   renderTavernMessages();
   updateTavernInfo();
@@ -3654,11 +3373,8 @@ async function deleteTavernChat(id) {
   if(tavernState.isEditingMemory){showToast('记忆正在保存，请稍后操作','info');return;}
   if(typeof BattleBridge!=='undefined'&&BattleBridge.guard())return;
   if (id === tavernState.activeChatId) stopTavernStream();
-  await db.chats.delete(id);
-  tavernState.chats = tavernState.chats.filter(function(c) { return c.id !== id; });
-  if (tavernState.activeChatId === id) {
-    tavernState.activeChatId = tavernState.chats.find(c=>!c.lifeId||c.lifeId===GameState.player.lifeId)?.id||null;
-  }
+  try { await GameTransactions.deleteChat(id); }
+  catch (error) { showToast('删除失败：' + error.message,'error'); return; }
   renderTavernSessionList();
   renderTavernMessages();
   updateTavernInfo();
@@ -3726,235 +3442,16 @@ async function runTavernTurn(content, regenerate, generationType, turnMeta) {
   if(typeof ModelProbeUI!=='undefined')ModelProbeUI.cancel();
   if(original.lifeId&&GameState.player.lifeId&&original.lifeId!==GameState.player.lifeId){showToast('请先读取此会话所属的人生存档','info');return;}
   if(typeof WorldMapBridge!=='undefined')WorldMapBridge.ensure();
-  var working = TavernCore.clone(original), before, controller = new AbortController();
-  var playerAtDispatch = JSON.stringify(GameState.player);
-  var request = {id:crypto.randomUUID(), chatId:original.id, controller:controller, phase:'prepare'};
-  tavernState.activeRequest = request;
-  tavernState.streamAbortController = controller;
-  tavernState.isSending = true;
-  setTavernSendingUI(true);
-  function ensureCurrent(checkState=true) {
-    TavernCore.checkAbort(controller.signal);
-    if(checkState&&request.stateStamp&&getTavernReplayStamp()!==request.stateStamp)throw new Error('生成期间人生进度已变化，本轮未覆盖新进度');
-    if (tavernState.activeRequest !== request || tavernState.activeChatId !== request.chatId || !tavernState.chats.some(function(c) { return c.id === request.chatId; })) throw TavernCore.abortError();
-  }
-  try {
-    if(typeof FeatureRuntime!=='undefined'){
-      await FeatureRuntime.ensureConversation({signal:controller.signal});ensureCurrent();
-      // Initialize a newly loaded map before recording this turn's baseline.
-      if(!regenerate&&typeof WorldMapBridge!=='undefined')WorldMapBridge.ensure();
-      playerAtDispatch=JSON.stringify(GameState.player);
-    }
-    if (regenerate) {
-      if(typeof ReplayGuard!=='undefined')ReplayGuard.assertCurrent(original.replayStamp,getTavernReplayStamp());
-      var replay = TavernCore.regeneration(original);
-      content = replay.content; working.messages = replay.messages; before = replay.before;
-      working.variables = TavernCore.clone(before.variables);
-      working.battle=before.battle?TavernCore.clone(before.battle):null;
-      working.memoryTable=TavernCore.clone(before.memoryTable||{});working.loreEffects=TavernCore.clone(before.loreEffects||[]);working.pendingBattleSkills=TavernCore.clone(before.pendingBattleSkills||[]);
-      working.turnWorldOverride=TavernCore.clone(before.openWorldState||{});
-      if(working.battle&&working.messages.at(-1)?.battleReportId===working.battle.id)working.battle.reportUserId=working.messages.at(-1).id;
-    } else {
-      before = {loreEffects:TavernCore.clone(working.loreEffects||[]),variables:TavernCore.clone(working.variables || {}), player:TavernCore.clone(GameState.player),battle:working.battle?TavernCore.clone(working.battle):null,memoryTable:TavernCore.clone(working.memoryTable||{}),pendingBattleSkills:TavernCore.clone(working.pendingBattleSkills||[]),openWorldState:TavernCore.clone(GameState.openWorldState||{})};
-      if(typeof SceneDialogue!=='undefined' && SceneDialogue.enabled()){
-        var sceneTarget=turnMeta?.sceneTarget;
-        if(sceneTarget){
-          var editor=document.getElementById('tavern-input');
-          if(!editor?.sceneDraft || editor.value.trim()!==content)throw Error('场景草稿已变化，请重新发送');
-          if(!editor.sceneDraft.chatId)editor.sceneDraft.chatId=original.id;
-          sceneTarget=SceneDialogue.intent(content);
-        }
-        before.scene=SceneDialogue.capture(sceneTarget||null);
-      }
-      if(typeof TavernWiring!=='undefined'&&typeof regexScripts!=='undefined'){
-        var regexCard=working.characterCard||tavernState.characterCard;
-        var regexPreset=TavernWiring.presetFor(working,tavernState.presets,tavernState.tavernSettings);
-        content=await TavernWiring.stored(content,'user',TavernWiring.scriptsFor(regexScripts,regexCard,regexPreset),
-          TavernWiring.parameters(GameState.player,regexCard,WorldState.location+' · '+(WorldState.specificSpot||'')));
-        ensureCurrent();
-        if(!content.trim())throw Error('正则处理后的用户输入为空');
-      }
-      var user = createChatMessage('user', content);
-      user.turnBefore = before; if(typeof BattleBridge!=='undefined')BattleBridge.attachReport(working,user,turnMeta); working.messages.push(user);
-      working.updatedAt = Date.now();
-      // Persist the user turn first so a failed request is recoverable without re-appending input.
-      if(typeof ReplayGuard!=='undefined')working.replayStamp=getTavernReplayStamp(GameState.player,working);
-      await db.chats.put(working); ensureCurrent();
-      tavernState.chats = tavernState.chats.map(function(c) { return c.id === working.id ? TavernCore.clone(working) : c; });
-      var sentInput=document.getElementById('tavern-input');
-      if(turnMeta?.composer && sentInput && (sentInput===turnMeta.composer || (sentInput.draftOwner===turnMeta.composer.draftOwner && sentInput.value===turnMeta.composer.value))){
-        sentInput.value='';delete sentInput.sceneDraft;
-        if(typeof SceneDialogue!=='undefined')SceneDialogue.showBinding();
-      }
-      takeSnapshot(original.messages, before.variables, original.battle||null);
-      if(typeof TimeRewind!=='undefined' && typeof SaveManager!=='undefined')SaveManager.persistRewind();
-      renderTavernMessages();
-    }
-    ensureCurrent();
-    if(typeof ReplayGuard!=='undefined')request.stateStamp=getTavernReplayStamp();
-    var prepareArgs=[working,content,working.messages.slice(0,-1),false,before.player,generationType||(regenerate?'regenerate':'normal'),undefined,typeof SceneDialogue!=='undefined'&&SceneDialogue.enabled()?before.scene:undefined];
-    working.loreSeed=working.messages.at(-1)?.id||request.id;
-    var prepared=typeof TavernWiring==='undefined'?prepareTavernRequest(...prepareArgs):
-      await TavernWiring.prepared(prepareTavernRequest,prepareArgs,typeof regexScripts!=='undefined'?regexScripts:[]);
-    delete working.loreSeed;
-    ensureCurrent();
-    var preset = prepared.selection.preset, result = prepared.result;
-    tavernState.lastRequestInspection = prepared;
-    // Summary metrics are persisted separately; request inspection remains memory-only.
-    tavernState.lastPromptStats = {estimatedTokens:result.estimatedTokens, removedMessages:result.removedMessages, estimateOnly:true};
-    var msgs = document.getElementById('tavern-messages');
-    if (msgs) { var typing = document.createElement('div'); typing.id = 'tavern-typing'; typing.className = 'msg-maintext typing'; typing.textContent = '正在等待模型响应…'; msgs.appendChild(typing); }
-    var parser = StreamParser();
-    parser.onTag(function(tag, text) { if (tag !== 'maintext') return; ensureCurrent(false); var el = document.getElementById('tavern-typing'); if (el) {var list=el.parentElement;var followBottom=list&&list.scrollHeight-list.clientHeight-list.scrollTop<=48;var visible=typeof StoryQuests!=='undefined'?StoryQuests.visible(text):text;if(typeof ResidenceCore!=='undefined')visible=ResidenceCore.visible(visible);if(typeof FlameCore!=='undefined')visible=FlameCore.visible(visible);if(typeof BattleCore!=='undefined')visible=BattleCore.visible(visible);el.textContent=TavernCore.proseText(TavernCore.visibleBranches(TavernCore.visibleUpstore(typeof SummaryCore!=='undefined'?SummaryCore.visible(visible):visible,true),true),true);if(followBottom){var behavior=list.style.scrollBehavior;list.style.scrollBehavior='auto';list.scrollTop=list.scrollHeight;list.style.scrollBehavior=behavior;}} });
-    let pendingText='', nextPaint=0;
-    var sampling = preset.settings || {};
-    var opts = Object.assign({},prepared.requestOptions,{purpose:'primary',monitorIdle:true,onConnected:function(){var el=document.getElementById('tavern-typing');if(el)el.textContent='已连接，等待正文…';},signal:controller.signal,onResponseText:function(text){if(typeof TavernFailureUI!=='undefined')TavernFailureUI.capture(request,text);},onRequestTarget:function(target){ensureCurrent();request.modelProbeTarget=target;},onModelAudit:function(audit){ensureCurrent();request.modelAudit=TavernCore.clone(audit);prepared.modelAudit=TavernCore.clone(audit);}});
-    var full;
-    request.phase='response';
-    if (sampling.stream_openai === false) {
-      var data = await callLLM(result.messages, opts); full = data.choices[0].message.content;
-    } else full = await callLLMStream(result.messages, opts, function(chunk) { ensureCurrent(false); pendingText+=chunk; if(Date.now()>=nextPaint){parser.feed(pendingText);pendingText='';nextPaint=Date.now()+48;} });
-    if(typeof TavernFailureUI!=='undefined')TavernFailureUI.complete(request,full);
-    request.phase='process';
-    ensureCurrent();
-    if (!full || !full.trim()) throw new Error('模型返回空回复，未更新本轮状态');
-    if(pendingText)parser.feed(pendingText);
-    parser.flushBuffer();
-    var upstore = parseUpstore(full);
-    var variables = TavernCore.applyOperations(before.variables, upstore.operations);
-    var legacy = extractVariables(upstore.cleaned);
-    variables = mergeVariables(variables, legacy.updates);
-    var player = TavernCore.clone(before.player);if(!player.lifeId&&GameState.player.lifeId)player.lifeId=GameState.player.lifeId;var processed = legacy.cleanedText.replace(/<world_action>[\s\S]*?<\/world_action>/gi,'').trim();
-    if(typeof StoryQuests!=='undefined'){
-      var questOutput=StoryQuests.extract(processed);processed=questOutput.cleaned;
-      var questResult=StoryQuests.apply(player.storyQuests,questOutput.updates,working.id,TavernCore.proseText(TavernCore.parseOutput(processed.replace(/<(thinking|think|sum|vars|option|ui_sys|[a-z_]+_updates)\b[^>]*>[\s\S]*?(?:<\/\1>|$)/gi,'')).maintext));
-      if(questResult.changes.length || questResult.ledger.pending?.length)player.storyQuests=questResult.ledger;
-      if(questOutput.errors.length)showToast('任务块未能解析，本轮正文已保留','info');
-    }
-    if(typeof ResidenceCore!=='undefined'&&(typeof FeatureRuntime==='undefined'||FeatureRuntime.enabled('residence'))){
-      var residenceOutput=ResidenceCore.extract(processed);processed=residenceOutput.cleaned;
-      var updates=residenceOutput.updates;
-      if(result.sceneIncluded){
-        var turnId=working.messages.at(-1).id;
-        var agenda=SceneDialogue.apply(player.sceneAgenda,updates,processed,before.scene,turnId,ResidenceCore.state(before.player.residence).places);
-        if(agenda!==player.sceneAgenda)player.sceneAgenda=agenda;
-        updates=SceneDialogue.residenceUpdates(updates,agenda,processed,turnId);
-      }
-      var residenceResult=ResidenceCore.apply(player.residence,updates,{body:processed,world:before.scene?.world||WorldState,time:before.scene?.time??(typeof ResidenceUI!=='undefined'?ResidenceUI.clock():'故事日期未明确'),source:working.id+'|'+(working.messages[working.messages.length-1]?.id||content)});
-      if(residenceResult.changes.length)player.residence=residenceResult.state;
-      if(residenceOutput.errors.length||residenceResult.errors.length)showToast('部分驻地记录未通过证据检查，正文已保留','info');
-    }
-    else if(typeof ResidenceCore!=='undefined')processed=ResidenceCore.extract(processed).cleaned;
-    if(typeof FlameCore!=='undefined'&&(typeof FeatureRuntime==='undefined'||FeatureRuntime.enabled('atlas'))){
-      var fireOutput=FlameCore.extract(processed);processed=fireOutput.cleaned;
-      var fireResult=FlameCore.apply(player.flameChronicle,fireOutput.updates,{body:processed,catalog:typeof HEAVENLY_FLAMES==='undefined'?[]:HEAVENLY_FLAMES,nodes:typeof DoupoWorldData==='undefined'?[]:DoupoWorldData.nodes,known:player.exploration?.discovered||[],time:typeof BeautyChronicle!=='undefined'?BeautyChronicle.clock(processed,before.player.beautyChronicle?.clock)?.label:(typeof ResidenceUI==='undefined'?'':ResidenceUI.clock()),turn:working.id+'|'+(working.messages[working.messages.length-1]?.id||content),playerName:player.name});
-      if(fireResult.changes.length)player.flameChronicle=fireResult.state;
-      if(fireOutput.errors.length||fireResult.errors.length)showToast('部分异火记录未通过证据检查，正文已保留','info');
-    }
-    else if(typeof FlameCore!=='undefined')processed=FlameCore.extract(processed).cleaned;
-    if(typeof SummaryCore!=='undefined'){
-      var summaryOutput=SummaryCore.extract(processed);processed=summaryOutput.cleaned;
-      var summaryResult=SummaryCore.apply(player,summaryOutput.updates,{body:processed,time:typeof BeautyChronicle!=='undefined'?BeautyChronicle.clock(processed,before.player.beautyChronicle?.clock)?.label:''});
-      if(summaryResult.changes.length)player=summaryResult.player;
-      if(summaryOutput.errors.length||summaryResult.errors.length)showToast(typeof CultivationCore!=='undefined'&&CultivationCore.isRules(player)?'规则修炼中，境界由修炼面板结算；不符合规则或缺少依据的状态未写入，正文已保留':'部分概要状态缺少明确依据，正文已保留','info');
-    }
-    var battleOutput=typeof BattleCore!=='undefined'?BattleCore.extract(processed):{cleaned:processed,data:null,errors:[]};processed=battleOutput.cleaned;
-    var battleMessageId=crypto.randomUUID();
-    var battleResult=typeof BattleCore!=='undefined'?BattleCore.apply(player,battleOutput.data,processed,battleMessageId,BattleCore.settings(GameState.settings.battle).enabled):{player:player,errors:[]};
-    player=battleResult.player;
-    if(Array.isArray(working.pendingBattleSkills))working.pendingBattleSkills=working.pendingBattleSkills.filter(x=>!(player.battleSkills||[]).some(s=>s.name===x.name));
-    // A completed battle response must not reopen the same encounter.
-    if(working.battle?.status!=='report-pending'){
-      if(battleResult.offer)working.battle=battleResult.offer;
-      else if(working.battle?.status==='offered')working.battle.status='declined';
-    }
-    if(battleOutput.errors.length||battleResult.errors.length)showToast('部分战斗记录缺少明确正文依据，正文已保留','info');
-    if(typeof JourneyNotes!=='undefined')JourneyNotes.recordPractice(player,working.messages.at(-1),processed);
-    if(regenerate&&GameState.player.exploration){
-      ['exploration','inventory','location','history'].forEach(function(key){if(GameState.player[key]!==undefined)player[key]=TavernCore.clone(GameState.player[key]);});
-    }
-    ['desireLust','desirePleasure'].forEach(function(key) {
-      if (variables[key] !== undefined && Number.isFinite(Number(variables[key]))) player[key] = Math.max(0,Math.min(100,Number(variables[key])));
-    });
-    if (player.desireLust >= 100) player.isInHeat = true;
-    else if (player.desireLust < 30) player.isInHeat = false;
-    if (player.desirePleasure >= 100) {
-      player.desirePleasure = Math.max(0,player.desirePleasure - 40);
-      variables.desirePleasure = player.desirePleasure;
-      if (player.desireLust < 100) { player.desireLust = Math.max(0,(player.desireLust || 0) - 10); variables.desireLust = player.desireLust; }
-    }
-    if(typeof BeautyChronicle!=='undefined'&&(typeof FeatureRuntime==='undefined'||FeatureRuntime.enabled('atlas'))){
-      player.beautyChronicle=await BeautyChronicle.update(before.player.beautyChronicle,processed,TavernCore.clone(GameState.settings.beautyApi),controller.signal,request.id);
-      ensureCurrent();
-      if(player.beautyChronicle.error)showToast(player.beautyChronicle.error,'info');
-    }
-    if (JSON.stringify(GameState.player) !== playerAtDispatch) throw new Error('推演期间角色状态发生变化，请重演本轮以避免覆盖进度');
-    if(prepared.selection.scripts?.length){
-      processed=await TavernWiring.stored(processed,'assistant',prepared.selection.scripts,prepared.selection.regexParams);
-      ensureCurrent();
-    }
-    var assistant = createChatMessage('assistant', processed);assistant.id=battleMessageId;
-    if(typeof CultivationCore!=='undefined')player=CultivationCore.protectPlayer(before.player,player);
-    if(regenerate&&typeof FeatureRuntime!=='undefined'){
-      // Paused modules retain their settled records even when an older turn is rewritten.
-      for(const [feature,keys] of [['atlas',['beautyChronicle','flameChronicle','flameCase']],
-        ['residence',['residence','sceneAgenda','breathPractice']],['world',['exploration']]]){
-        if(FeatureRuntime.enabled(feature))continue;
-        for(const key of keys){
-          if(Object.hasOwn(GameState.player,key))player[key]=TavernCore.clone(GameState.player[key]);
-          else delete player[key];
-        }
-      }
-    }
-    if(request.modelAudit)assistant.modelAudit=TavernCore.clone(request.modelAudit);
-    if(request.modelProbeTarget)assistant.modelProbeTarget=TavernCore.clone(request.modelProbeTarget);
-    if(typeof BattleBridge!=='undefined')BattleBridge.completeReport(working,assistant);
-    assistant.turnBefore = before;
-    working.messages.push(assistant); working.loreEffects=prepared.selection.effects||[]; working.variables = variables; working.playerState = TavernCore.clone(player); working.openWorldState = TavernCore.clone(working.turnWorldOverride||GameState.openWorldState||{}); delete working.turnWorldOverride; working.updatedAt = Date.now();
-    if(typeof ReplayGuard!=='undefined')working.replayStamp=getTavernReplayStamp(player,working,working.openWorldState);
-    // Abort a stale transaction rather than reviving a reset/deleted session.
-    request.phase='save';
-    var abortTransaction;
-    try {
-      await db.transaction('rw', [db.chats, db.tavernSettings], async function(tx) {
-        ensureCurrent();
-        abortTransaction = function() { try { tx.abort(); } catch(e) {} };
-        controller.signal.addEventListener('abort', abortTransaction, {once:true});
-        await db.chats.put(working);
-        await db.tavernSettings.put(Object.assign({},tavernState.tavernSettings || {},{id:'main',activeChatId:working.id,playerState:player,playerStateAt:Date.now(),openWorldState:working.openWorldState}));
-        ensureCurrent();
-      });
-    } finally { if (abortTransaction) controller.signal.removeEventListener('abort', abortTransaction); }
-    ensureCurrent();
-    GameState.player = player;GameState.openWorldState=TavernCore.clone(working.openWorldState||{});
-    if(typeof WorldMapBridge!=='undefined'&&!tavernState.tavernSettings?.pureTextMode)WorldMapBridge.offerProposal(full,request.chatId);
-    tavernState.chats = tavernState.chats.map(function(c) { return c.id === working.id ? working : c; });
-    saveToLocalStorage();
-    request.committed=true;
-    if(typeof TavernFailureUI!=='undefined')TavernFailureUI.clear(request.chatId);
-  } catch(e) {
-    if (e.name === 'AbortError' || controller.signal.aborted) showToast('推演已阻断，可用重演天机重试本轮', 'info');
-    else {
-      var failure;
-      if(typeof TavernFailureUI!=='undefined'&&tavernState.activeRequest===request&&tavernState.activeChatId===request.chatId)failure=TavernFailureUI.record(request,e);
-      showToast('推演失败：' + (failure?failure.message:e.message), 'error');
-    }
-  } finally {
-    if (tavernState.activeRequest === request) {
-      tavernState.activeRequest = null; tavernState.streamAbortController = null; tavernState.isSending = false;
-      // Keep the preview until the renderer captures its scroll position and replaces it.
-      setTavernSendingUI(false); renderTavernMessages(); updateTavernInfo();
-      if(request.committed&&['conflict','mismatch'].includes(request.modelAudit?.status)&&request.chatId===tavernState.activeChatId&&typeof ModelRouteUI!=='undefined')ModelRouteUI.notify(request.modelAudit);
-      if(typeof WorldMapBridge!=='undefined')WorldMapBridge.refresh();
-    }
-  }
+  return TurnRuntime.run({
+    chatId:original.id, content, regenerate, generationType,
+    sceneTarget:turnMeta?.sceneTarget, battleReportId:turnMeta?.battleReportId
+  }, turnMeta?.composer);
 }
 
-// 阻断推演（中止当前流式请求）
 function stopTavernStream() {
-  if (tavernState.activeRequest) tavernState.activeRequest.controller.abort();
+  if (typeof TurnRuntime !== 'undefined' && TurnRuntime.isBusy()) TurnRuntime.stop();
+  else if (tavernState.activeRequest) tavernState.activeRequest.controller.abort();
   else if (tavernState.streamAbortController) tavernState.streamAbortController.abort();
-  // Keep request ownership until finally; a cancelled request must never start a fallback.
 }
 
 // 重演天机 — 删除最后一条AI回复后重新生成
@@ -3983,13 +3480,11 @@ async function resetTavernContext() {
   chat.variables = {};
   chat.loreEffects = [];
   chat.battle=null;chat.memoryTable={};chat.pendingBattleSkills=[];chat.openWorldState={};
-  if(typeof WorldMapBridge!=='undefined')WorldMapBridge.clearProposal();
   chat.updatedAt = Date.now();
-  await db.chats.put(chat);
+  try { await GameTransactions.resetChat(source,chat); }
+  catch (error) { showToast('重置失败：' + error.message,'error'); return; }
+  if(typeof WorldMapBridge!=='undefined')WorldMapBridge.clearProposal();
   if(typeof TavernFailureUI!=='undefined')TavernFailureUI.clear(chat.id);
-  tavernState.chats=tavernState.chats.map(c=>c.id===chat.id?chat:c);
-  TimeRewind.snapshots=TimeRewind.snapshots.filter(x=>x.chatId!==chat.id);
-  if(typeof SaveManager!=='undefined')SaveManager.persistRewind();
   renderTavernMessages();
   showToast('因缘已重置，因果重新开始', 'success');
 }
@@ -4383,15 +3878,6 @@ async function initializeGamePage() {
   initializeGamePage.featureLegacy=!!(loadFromLocalStorage.featureLegacy||hasData);
   await initTavernDB();
   if(typeof FeatureRuntime!=='undefined')FeatureRuntime.sync(GameState.settings,{legacy:initializeGamePage.featureLegacy});
-  hasData=hasData||!!GameState.player.name||!!tavernState.chats.length;
-  var continueBtn = document.getElementById('btn-continue');
-  if (continueBtn && hasData) {
-    continueBtn.classList.add('primary');
-    continueBtn.style.opacity = '1';
-  } else if (continueBtn) {
-    continueBtn.style.opacity = '0.4';
-    continueBtn.style.pointerEvents = 'none';
-  }
   if (typeof TitleMenu !== 'undefined') TitleMenu.render();
   // Auto-detect Discord OAuth code in URL
   var urlParams = new URLSearchParams(window.location.search);

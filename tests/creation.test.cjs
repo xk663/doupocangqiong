@@ -14,7 +14,7 @@ function harness(){
   document:{addEventListener(){},querySelectorAll(){return [];},querySelector(){return null;},getElementById:element},
   localStorage:{getItem(k){return storage.get(k)||null;},setItem(k,v){storage.set(k,v);}},
   setInterval(){return 1;},clearInterval(){},setTimeout(){return 1;},clearTimeout(){},requestAnimationFrame(){},cancelAnimationFrame(){}};
- sandbox.window=sandbox;vm.createContext(sandbox);
+ sandbox.window=sandbox;require('./helpers/game-services.cjs')(sandbox);
  for(const script of appScripts())vm.runInContext(script,sandbox);
  vm.runInContext(fs.readFileSync(path.join(__dirname,'../assets/js/creation-ui.js'),'utf8'),sandbox);
  vm.runInContext('globalThis.objects={GameState,RACES,IDENTITIES,TALENTS,TALENT_TIERS,DOUQI_ATTRS,DIFFICULTY,STAT_CONFIG};',sandbox);
@@ -76,7 +76,7 @@ test('starting a new life clears previous run state and honors chosen inventory 
 });
 test('offline opening persists the chosen place, kit and session narrator without network calls',async()=>{
  const {s,p}=harness();p.name='行者';p.startLocation='shimo';p.starterKit='training';s.WorldState=rules.initialState(p).world;p.realm='斗之气·三段';p.soulRealm='凡境';p.inventory=rules.initialState(p).inventory;
- const records=[];s.db={chats:{async put(chat){records.push(core.clone(chat));}},tavernSettings:{async put(){}}};s.tavernState.isLoading=false;s.getTavernApi=()=>null;s.renderTavernSessionList=()=>{};s.renderTavernMessages=()=>{};
+ const records=[];s.db={transaction:(_,__,run)=>run(),chats:{async put(chat){records.push(core.clone(chat));}},tavernSettings:{async put(){}}};s.tavernState.isLoading=false;s.getTavernApi=()=>null;s.renderTavernSessionList=()=>{};s.renderTavernMessages=()=>{};
  s.objects.GameState.phase='game';s.fetch=()=>{throw Error('Network calls must not occur');};await s.generateOpeningScene();const chat=records.at(-1);
  assert.equal(chat.characterCard.name,'斗破苍穹');assert.ok(chat.messages.some(m=>m.content.includes('石漠城')));assert.ok(chat.messages[0].content.includes('训练护腕×1'));assert.ok(chat.messages.at(-1).content.includes('风沙沿城墙掠过'));assert.equal(chat.messages.at(-1).content.includes('萧家后院'),false);assert.equal(s.parseGameModeOutput(chat.messages.at(-1).content).option.length,3);
 });
@@ -85,7 +85,7 @@ test('unfinished creation resumes at its saved step instead of starting an incom
 });
 test('a delayed opening cannot activate a chat after starting a different creation',async()=>{
  const {s,p}=harness();p.name='旧人生';p.realm='斗之气·三段';p.soulRealm='凡境';p.inventory=[];s.objects.GameState.phase='game';s.tavernState.isLoading=false;
- let release;s.db={chats:{put(){return new Promise(r=>release=r);}}};const pending=s.generateOpeningScene();s.startNewGame();release();await pending;
+ let release;s.db={transaction:(_,__,run)=>run(),chats:{put(){return new Promise(r=>release=r);}},tavernSettings:{put(){assert.fail('stale opening');}}};const pending=s.generateOpeningScene();s.startNewGame();release();await pending;
  assert.equal(s.tavernState.chats.length,0);assert.equal(s.tavernState.activeChatId,null);assert.equal(s.objects.GameState.phase,'creation');
 });
 test('continue keeps the current life and world together instead of loading an old named player',async()=>{
@@ -108,7 +108,7 @@ test('novel corrections preserve custom edits, IDs and disabled flags',()=>{
 test('new life honors selected preset instead of the first imported preset',async()=>{
  const {s,p}=harness();p.name='预设验证';p.realm='斗之气·三段';p.soulRealm='凡境';p.inventory=[];
  s.objects.GameState.phase='game';s.tavernState.isLoading=false;s.tavernState.presets=[{id:'first'},{id:'selected'}];s.tavernState.tavernSettings={activePresetId:'selected'};
- const records=[];s.db={chats:{async put(chat){records.push(core.clone(chat));}},tavernSettings:{async put(){}}};s.getTavernApi=()=>null;s.renderTavernSessionList=()=>{};s.renderTavernMessages=()=>{};
+ const records=[];s.db={transaction:(_,__,run)=>run(),chats:{async put(chat){records.push(core.clone(chat));}},tavernSettings:{async put(){}}};s.getTavernApi=()=>null;s.renderTavernSessionList=()=>{};s.renderTavernMessages=()=>{};
  await s.generateOpeningScene();assert.equal(records.at(-1).presetId,'selected');
  s.tavernState.tavernSettings.activePresetId='deleted';await s.generateOpeningScene();assert.equal(records.at(-1).presetId,'first');
 });

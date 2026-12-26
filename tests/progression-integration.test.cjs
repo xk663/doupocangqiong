@@ -67,7 +67,7 @@ function game(mode='rules'){
   callLLMStream:async(messages,options)=>{requests.push({messages:copy(messages),options});return reply;},
   CultivationUI:{configure(){}}
  };
- vm.createContext(s);
+ require('./helpers/game-services.cjs')(s);
  vm.runInContext(fs.readFileSync(path.join(__dirname,'../assets/js/save-manager.js'),'utf8'),s);
  const names=['assembleTavernPrompt','prepareTavernRequest','getTavernReplayStamp','runTavernTurn',
   'setTavernSendingUI','stopTavernStream','regenerateLastTavern','parseUpstore','extractVariables','mergeVariables',
@@ -177,7 +177,7 @@ test('regeneration after disabling extensions preserves the last settled atlas a
   apply:previous=>({state:{...previous,records:{...previous.records,newFlame:{stage:'rumor'}}},changes:['new'],errors:[]})};
  s.ResidenceCore={protocol:'驻地记录',context:()=>'',visible:body=>body,extract:body=>({cleaned:body,updates:[],errors:[]}),
   apply:previous=>({state:{...previous,places:{...previous.places,newPlace:{name:'本轮确认的新住所'}}},changes:['new'],errors:[]})};
- s.JourneyNotes={recordPractice(player){if(enabled){player.sceneAgenda={version:1,items:[{id:'this-turn',status:'confirmed'}]};player.breathPractice=[{turn:'this-turn',observation:'气息稳定'}];}}};
+ s.PracticeCore={recordPractice(player){assert.ok(enabled);player.sceneAgenda={version:1,items:[{id:'this-turn',status:'confirmed'}]};player.breathPractice=[{turn:'this-turn',observation:'气息稳定'}];}};
  await s.runTavernTurn('记录本轮人物、异火与驻地见闻',false);
  assert.equal(h.notices.some(row=>row.type==='error'),false,JSON.stringify(h.notices));
  const keys=['beautyChronicle','flameChronicle','flameCase','residence','sceneAgenda','breathPractice','exploration'];

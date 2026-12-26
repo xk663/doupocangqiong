@@ -10,7 +10,9 @@ function notebook(){
   const state={GameState:{player:{realm:'斗之气',inventory:[]}},TavernCore:core,
     WorldMapBridge:{isBusy:()=>false},SaveManager:{isBusy:()=>false},tavernState:{},
     saveToLocalStorage:()=>true,FlameUI:{render(){}},showToast(){},ResidenceUI:{draft:s=>s}};
-  vm.runInNewContext(fs.readFileSync('assets/js/journey-notes.js','utf8'),state);
+  require('./helpers/game-services.cjs')(state);
+  state.PracticeCore=require('../assets/js/practice-core.js');
+  vm.runInContext(fs.readFileSync('assets/js/journey-notes.js','utf8'),state);
   return state;
 }
 test('investigation requires all exhibits, allows revising a mistaken inference and rolls back failed saves',()=>{

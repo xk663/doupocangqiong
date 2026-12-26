@@ -1,45 +1,56 @@
 /* Appearance overrides are opt-in; removing the root class restores the original scene. */
 .has-user-background #view-title,
 .has-user-background #game-view-tavern .tavern-container {
-  background-color:#22362e;
+  background-color:#22242c;
   background-image:linear-gradient(rgb(0 0 0 / var(--user-background-dim)),rgb(0 0 0 / var(--user-background-dim))),var(--user-background-image);
   background-position:var(--user-background-position) center;
   background-size:cover;
   background-repeat:no-repeat;
 }
 .has-user-background #view-title .title-motion-scene,
-.has-user-background #view-title .title-cover-layer,
 .has-user-background #view-title .title-motion-toggle {display:none}
-.has-user-background #game-view-tavern .msg-maintext {background:rgba(255,254,249,.94)}
-.has-user-background #game-view-tavern .composer-caption {color:#fff8e8;text-shadow:0 1px 3px #000}
+.has-user-background #game-view-tavern :is(.msg-summary,.msg-vars,.msg.ai,.quick-cmd) {background:var(--paper-2);color:var(--ink)}
+/* Composite jade onto an opaque reading surface, independent of wallpaper brightness. */
+.has-user-background #game-view-tavern .msg.user {
+  background:linear-gradient(var(--jade-soft),var(--jade-soft)),var(--paper-0);
+}
+/* These controls sit directly on the wallpaper outside the story card. */
+.has-user-background #tavern-messages > .text-btn,
+.has-user-background #game-view-tavern .msg-thinking-fold {
+  background:var(--paper-1); color:var(--ink-muted); border:1px solid var(--line);
+  border-radius:var(--radius-control); padding-inline:12px;
+}
+.has-user-background #tavern-messages > .text-btn { margin-bottom:var(--space-3) }
+.has-user-background #tavern-messages > .text-btn:hover { color:var(--ink-strong); background:var(--paper-tint) }
+.has-user-background #game-view-tavern .composer-caption {color:#fff8e8;background:#171923dc;padding-block:6px}
 #settings-panel .settings-tab-sidebar {overflow-y:auto;flex-shrink:0}
 .background-settings {font-size:15px;line-height:1.75;color:var(--text-body)}
 .background-help {margin:0 0 16px;overflow-wrap:anywhere}
-.background-status {padding:12px 16px;background:#e6ecdd;border-radius:8px;margin-bottom:18px;overflow-wrap:anywhere}
+.background-status {padding:12px 16px;background:var(--paper-tint);border-radius:8px;margin-bottom:18px;overflow-wrap:anywhere}
 .background-error {background:#fbe8df;color:#8b3f2b;padding:12px;border-radius:8px;margin-bottom:12px}
 .background-options {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:16px}
-.background-card {border:1px solid #ced8c2;border-radius:12px;overflow:hidden;background:#fffef8;padding:0 0 16px;min-width:0}
-.background-card-media {position:relative;aspect-ratio:16/9;background:#17241e;display:grid;place-items:center}
+.background-card {border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--paper-2);padding:0 0 16px;min-width:0}
+.background-card-media {position:relative;aspect-ratio:16/9;background:#171922;display:grid;place-items:center}
 .background-card-media>img {display:block;width:100%;height:100%;position:absolute;inset:0;object-fit:contain}
 .background-placeholder {width:100%;aspect-ratio:16/9;display:block}
-.background-placeholder {display:grid;place-items:center;background:linear-gradient(140deg,#dce5d5,#f6eedc);color:#60775b}
+.background-placeholder {display:grid;place-items:center;background:linear-gradient(140deg,var(--paper-1),var(--paper-tint));color:var(--ink-muted)}
 .background-card h4,.background-card p {margin:12px 14px;font-size:15px}
 .background-card button {display:block;margin:10px 14px;width:calc(100% - 28px);font-size:14px;padding:8px}
-.background-card .background-enlarge {position:absolute;top:10px;right:10px;z-index:1;display:grid;place-items:center;width:42px;height:42px;min-height:42px;margin:0;padding:0;border:1px solid #ffffff80;border-radius:8px;background:#14251ee6;color:#fff;font-size:25px;box-shadow:0 2px 8px #0004}
-.background-card .background-enlarge:hover {background:#365d48}
-.background-lightbox {position:fixed;inset:0;width:100vw;max-width:none;height:100dvh;max-height:none;margin:0;padding:16px;border:0;background:#0b1410;color:#f8f6ed;overflow:hidden}
+.background-card .background-enlarge {position:absolute;top:10px;right:10px;z-index:1;display:grid;place-items:center;width:var(--tap-touch);height:var(--tap-touch);min-height:var(--tap-touch);margin:0;padding:0;border:1px solid var(--paper-1);border-radius:8px;background:#151721e6;color:#fff;font-size:25px;box-shadow:0 2px 8px #0004}
+.background-card .background-enlarge:hover {background:var(--night-3)}
+.background-lightbox {position:fixed;inset:0;width:100vw;max-width:none;height:100dvh;max-height:none;margin:0;padding:16px;border:0;background:#101116;color:#f8f6ed;overflow:hidden}
 .background-lightbox[open] {display:flex;flex-direction:column;gap:12px}
 .background-lightbox::backdrop {background:#000d}
 .background-lightbox-toolbar {display:flex;align-items:center;justify-content:space-between;gap:16px;flex-shrink:0}
 .background-lightbox-toolbar h3 {font:500 17px/1.6 var(--font-sans,sans-serif);color:inherit;margin:0;overflow-wrap:anywhere}
-.background-lightbox-toolbar button {flex-shrink:0;min-height:44px;padding:8px 18px;border:1px solid #a5b9a780;border-radius:8px;background:#263f31;color:#fff;font:inherit;cursor:pointer}
+.background-lightbox-toolbar button {flex-shrink:0;min-height:44px;padding:8px 18px;border:1px solid #a5b9a780;border-radius:8px;background:var(--night-2);color:#fff;font:inherit;cursor:pointer}
 .background-lightbox>img {display:block;flex:1;min-height:0;width:100%;object-fit:contain}
 .background-lightbox button:focus-visible {outline:2px solid #ecdeb3;outline-offset:3px}
-#settings-panel .background-card button[aria-pressed=true] {border:2px solid #557948;background:#e2ecd8}
-.background-text-button {background:transparent;color:#795647;text-decoration:underline;min-height:40px}
-.background-preview {height:200px;border-radius:10px;background-size:cover;margin:20px 0 16px;border:1px solid #ced8c2}
+#settings-panel .background-card button[aria-pressed=true] {border:2px solid var(--ink-muted);background:var(--paper-1)}
+.background-text-button {background:transparent;color:var(--danger-ink);text-decoration:underline;min-height:40px}
+.background-preview {height:200px;border-radius:10px;background-size:cover;margin:20px 0 16px;border:1px solid var(--line)}
 .background-slider {display:grid;grid-template-columns:1fr auto;gap:8px;margin:18px 0}
-.background-slider input {grid-column:1/-1;width:100%;min-height:32px;accent-color:#4c6b44}
-.background-settings button:focus-visible,.background-settings input:focus-visible {outline:2px solid #537345;outline-offset:3px}
-.background-settings button:disabled {opacity:.6;cursor:wait}
+.background-slider input {grid-column:1/-1;width:100%;min-height:32px;accent-color:var(--action)}
+.background-settings button:focus-visible,.background-settings input:focus-visible {outline:2px solid var(--ink-muted);outline-offset:3px}
+.background-settings button:disabled {opacity:1;border-style:dashed;color:var(--ink-faint);background:var(--paper-1);cursor:wait}
 @media(max-width:600px){.background-options{grid-template-columns:1fr}.background-preview{height:160px}.background-settings{font-size:14px}.background-lightbox{padding:10px}}

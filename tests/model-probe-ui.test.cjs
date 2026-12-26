@@ -18,7 +18,7 @@ function harness(run) {
     setTimeout(fn,ms){timer=fn;delay=ms;},clearTimeout(){timer=null;}};
   vm.createContext(state);
   for (const file of ['model-route-ui','model-probe-ui']) vm.runInContext(fs.readFileSync('assets/js/'+file+'.js','utf8'),state);
-  return {ui:state.ModelProbeUI,message,chat,apis,nodes,timeout(){assert.equal(delay,45000);timer();},
+  return {ui:state.ModelProbeUI,probe:state.ModelProbeCore,message,chat,apis,nodes,timeout(){assert.equal(delay,45000);timer();},
     find:(cls)=>nodes.findLast(node=>node.className===cls)};
 }
 test('settings and reply entry points send nothing until started and use the recorded model', async () => {
@@ -33,6 +33,21 @@ test('settings and reply entry points send nothing until started and use the rec
   assert.match(h.find('model-probe-result').textContent,/通过.*HTTP 200.*52 ms/);
   assert.ok(h.nodes.some(n=>n.textContent.includes('returned')));
   h.ui.cancel();h.ui.openApi('a');assert.equal(calls,1);
+});
+test('stream mode distinguishes JSON fallback and hides server error details',async () => {
+  const h=harness(()=>assert.fail('unexpected non-streaming request'));
+  h.ui.openApi('a');
+  h.find('model-probe-stream').checked=true;
+  h.apis[0]={...api};
+  const start=h.find('model-probe-action');
+  h.probe.runStream=async()=>({http:200,status:'operational',elapsed:9,format:'JSON'});
+  await start.onclick();
+  assert.match(h.find('model-probe-result').textContent,/流式未生效/);
+  h.probe.runStream=async()=>{throw Object.assign(Error('SECRET'),{code:'INCOMPLETE_STREAM'});};
+  await start.onclick();
+  assert.match(h.find('model-probe-result').textContent,/结束标记/);
+  assert.doesNotMatch(h.find('model-probe-result').textContent,/SECRET/);
+  assert.equal(h.find('model-probe-stream').disabled,false);
 });
 test('changed and missing historical targets cannot issue a test',async () => {
   const h=harness(()=>assert.fail());

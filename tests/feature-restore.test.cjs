@@ -51,7 +51,7 @@ function harness({storage=new Map(),records=new Map(),writable=true}={}){
   createDefaultTavernSettings:()=>({id:'main'}),
   renderTavernMessages(){},renderTavernSessionList(){},updateTavernInfo(){},initGameWorld(){}
  };
- vm.createContext(s);
+ require('./helpers/game-services.cjs')(s);
  for(const file of ['feature-modules.js','feature-runtime.js','save-manager.js']){
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../assets/js',file),'utf8'),s);
  }
@@ -163,6 +163,20 @@ test('a restored module configuration survives reload when the local mirror writ
  const reloaded=harness({storage:h.storage,records:h.records});await reloaded.s.initializeGamePage();
  assert.deepEqual(enabled(reloaded.s),modules(true).enabled);
  assert.deepEqual(JSON.parse(h.storage.get('doupo_runtime')).settings.featureModules,modules(true));
+});
+
+test('a player-only restore replaces the rewind record even if the local mirror fails',async()=>{
+ const h=harness();await h.s.initializeGamePage();
+ const player={...copy(h.s.GameState.player),name:'载入旅人'};
+ const point={id:'imported',chatId:'a',messages:[],player};
+ const key='tavernSettings:rewind:'+player.lifeId;
+ h.records.set(key,h.s.SaveManager.rewindRecord(player.lifeId,[{...point,id:'stale'}]));
+ h.setFailLocal(true);
+ const result=await h.s.restoreGameSnapshot({version:2,player,snapshots:[point]});
+ assert.equal(result.persisted,false);
+ const reloaded=harness(h);await reloaded.s.initializeGamePage();
+ assert.equal(reloaded.s.GameState.player.name,player.name);
+ assert.deepEqual(copy(reloaded.s.TimeRewind.snapshots),[point]);
 });
 
 test('a later local switch wins over an older database restore even when the database player is newer',async()=>{

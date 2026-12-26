@@ -31,15 +31,8 @@
   async function run(api, model, signal, fetcher = fetch, now = () => performance.now()) {
     const problem = challenge(), backend = api.backend || 'openai';
     const messages = [{role:'user', content:problem.prompt}];
-    const headers = {'Content-Type':'application/json'}, key = api.apiKey || api.key;
-    let body;
-    if (backend === 'gemini') {
-      if (key) headers['x-goog-api-key'] = key;
-      body = {contents:[{role:'user', parts:[{text:problem.prompt}]}], generationConfig:{maxOutputTokens:50}};
-    } else {
-      if (key && backend === 'openai') headers.Authorization = 'Bearer ' + key;
-      body = transport.requestBody(api, messages, {model, max_tokens:50}, false);
-    }
+    const headers = {'Content-Type':'application/json', ...transport.authHeaders(api)};
+    const body = transport.requestBody(api, messages, {model, max_tokens:50}, false);
     const url = transport.transportURL(api, transport.endpoint(api.url, backend, model, false));
     const start = now();
     const response = await fetcher(url, {method:'POST', headers, body:JSON.stringify(body), signal});
@@ -48,16 +41,37 @@
       return {status:'error', http:response.status, elapsed:Math.floor(now() - start), question:problem.question};
     }
     const data = await response.json();
+    transport.checkToolCalls(data, backend);
     const elapsed = Math.floor(now() - start);
     const reply = backend === 'gemini' ? data?.candidates?.[0]?.content?.parts?.filter(part => !part?.thought && typeof part?.text === 'string').map(part => part.text).join('')
       : backend === 'ollama' ? data?.message?.content : backend === 'kobold' ? data?.results?.[0]?.text : data?.choices?.[0]?.message?.content;
-    const answer = typeof reply === 'string' ? reply : '';
-    const correct = (answer.match(/-?\d+/g) || []).includes(problem.expected);
     const audit = ModelRoute.create(model, backend);
     audit.headers(response.headers);
     audit.observe(data);
-    return {status:data?.error ? 'error' : !correct ? 'failed' : elapsed >= 6000 ? 'degraded' : 'operational',
-      http:response.status, elapsed, question:problem.question, expected:problem.expected, answer:answer.slice(0, 200), audit:audit.result()};
+    return result(problem, reply, elapsed, response.status, audit.result(), data?.error);
   }
-  return {target, resolveTarget, challenge, run};
+  function result(problem, reply, elapsed, http, audit, error) {
+    const answer = typeof reply === 'string' ? reply : '';
+    const correct = (answer.match(/-?\d+/g) || []).includes(problem.expected);
+    return {status:error ? 'error' : !correct ? 'failed' : elapsed >= 6000 ? 'degraded' : 'operational',
+      http, elapsed, question:problem.question, expected:problem.expected, answer:answer.slice(0, 200), audit};
+  }
+
+  // Use the chat parser, including the channel's normal completion and abort rules.
+  async function runStream(api, model, signal, fetcher = fetch, now = () => performance.now()) {
+    if (api.backend === 'kobold') throw Error('当前 KoboldCPP 渠道仅支持非流式测试');
+    const problem = challenge(), start = now();
+    let audit, connection, firstTextMs = null;
+    try {
+      const reply = await transport.request(api, [{role:'user', content:problem.prompt}], {
+        model, signal, max_tokens:50,
+        onConnected:info => { connection = info; }, onModelAudit:value => { audit = value; }
+      }, () => { if (firstTextMs === null) firstTextMs = Math.floor(now() - start); }, fetcher);
+      return {...result(problem, reply, Math.floor(now() - start), connection.http, audit), format:connection.format, firstTextMs};
+    } catch (error) {
+      if (!error.status) throw error;
+      return {status:'error', http:error.status, elapsed:Math.floor(now() - start), question:problem.question};
+    }
+  }
+  return {target, resolveTarget, challenge, run, runStream, httpHint:transport.httpHint};
 });

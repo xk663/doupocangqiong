@@ -14,4 +14,7 @@ function saveToLocalStorage(){return true;}function showToast(text){document.get
 function switchGameView(name){document.getElementById('game-view-studio').style.display=name==='studio'?'flex':'none';document.getElementById('fixture-chat').style.display=name==='studio'?'none':'block';if(name==='studio')ResidenceUI.render();}
 function showModal(html){closeAllModals();const box=document.createElement('div');box.className='fixture-modal';box.innerHTML='<div><button class="fixture-close" aria-label="关闭" onclick="closeAllModals()">×</button>'+html+'</div>';document.body.append(box);}
 function closeAllModals(){document.querySelectorAll('.fixture-modal').forEach(e=>e.remove());}
-</script><script src="assets/js/place-interactions.js"></script><script src="../../assets/js/residence-ui.js"></script><script>ResidenceUI.render();</script></body></html>
+</script><script src="assets/js/place-interactions.js"></script><script src="../../assets/js/game-state.js"></script>
+<script src="../../assets/js/game-storage.js"></script>
+<script src="../../assets/js/game-transactions.js"></script>
+<script src="../../assets/js/residence-ui.js"></script><script>ResidenceUI.render();</script></body></html>

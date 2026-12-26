@@ -37,7 +37,7 @@ function harness(){
   renderTavernMessages(){},renderTavernSessionList(){},updateTavernInfo(){},
   createDefaultTavernSettings:()=>({id:'main'}),saveToLocalStorage:()=>true
  };
- vm.createContext(state);
+ require('./helpers/game-services.cjs')(state);
  vm.runInContext(fs.readFileSync(path.join(__dirname,'../assets/js/save-manager.js'),'utf8'),state);
  for(const name of ['buildGameSnapshot','validateGameSnapshot','restoreGameSnapshot','stopTavernStream']){
   const source=html.match(new RegExp('(?:async )?function '+name+'\\([^]*?\\n\\}'));

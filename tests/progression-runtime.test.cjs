@@ -43,7 +43,7 @@ function harness() {
   for (const name of ['SaveManager', 'WorldMapBridge', 'BattleBridge', 'WutanJourneyUI', 'SummaryUI', 'ResidenceUI', 'BeautyRoster', 'PersonnelUI']) {
     context[name] = { isBusy: () => busy.has(name) };
   }
-  vm.createContext(context);
+  require('./helpers/game-services.cjs')(context);
   for (const file of ['cultivation-ui.js', 'progression-runtime.js']) {
     vm.runInContext(fs.readFileSync(require.resolve('../assets/js/' + file), 'utf8'), context);
   }

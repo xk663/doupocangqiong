@@ -1,0 +1,280 @@
+/* Browser adapters for the turn engine. Optional features are resolved at
+ * call time because they can be loaded or paused between turns. */
+var TurnRuntime = (function () {
+  'use strict';
+  let engine, draft, preview;
+  const element = id => document.getElementById(id);
+  const clone = value => TavernCore.clone(value);
+  const id = () => crypto.randomUUID();
+  const now = () => Date.now();
+  const message = (role, text) => createChatMessage(role, text);
+  const enabled = key => typeof FeatureRuntime === 'undefined' || FeatureRuntime.enabled(key);
+
+  function capture() {
+    return {
+      chat:getActiveChat(), player:clone(GameState.player), openWorldState:clone(GameState.openWorldState || {}),
+      worldState:typeof WorldState === 'undefined' ? undefined : clone(WorldState)
+    };
+  }
+
+  function captureScene({content, chatId, sceneTarget}) {
+    if (typeof SceneDialogue === 'undefined' || !SceneDialogue.enabled()) return;
+    if (sceneTarget) {
+      const editor = element('tavern-input');
+      if (!editor?.sceneDraft || editor.value.trim() !== content) throw Error('场景草稿已变化，请重新发送');
+      if (!editor.sceneDraft.chatId) editor.sceneDraft.chatId = chatId;
+      sceneTarget = SceneDialogue.intent(content);
+    }
+    return SceneDialogue.capture(sceneTarget || null);
+  }
+
+  function storeInput(content, working) {
+    if (typeof TavernWiring === 'undefined' || typeof regexScripts === 'undefined') return content;
+    const card = working.characterCard || tavernState.characterCard;
+    const preset = TavernWiring.presetFor(working, tavernState.presets, tavernState.tavernSettings);
+    return TavernWiring.stored(content, 'user', TavernWiring.scriptsFor(regexScripts, card, preset),
+      TavernWiring.parameters(GameState.player, card, WorldState.location + ' · ' + (WorldState.specificSpot || '')));
+  }
+
+  function prepare({working, content, before, generationType}) {
+    const scene = typeof SceneDialogue !== 'undefined' && SceneDialogue.enabled() ? before.scene : undefined;
+    const args = [working, content, working.messages.slice(0,-1), false, before.player, generationType, undefined, scene];
+    if (typeof TavernWiring === 'undefined') return prepareTavernRequest(...args);
+    return TavernWiring.prepared(prepareTavernRequest, args, typeof regexScripts !== 'undefined' ? regexScripts : []);
+  }
+
+  async function generate(prepared, {signal, onResponse}) {
+    const options = {
+      ...prepared.requestOptions, purpose:'primary', monitorIdle:true, signal,
+      onConnected:() => onResponse('connected'),
+      onResponseText:text => onResponse('received', text),
+      onRequestTarget:target => onResponse('target', target),
+      onModelAudit:audit => onResponse('audit', audit)
+    };
+    if (prepared.selection.preset.settings?.stream_openai === false) {
+      const data = await callLLM(prepared.result.messages, options);
+      return data.choices[0].message.content;
+    }
+    return callLLMStream(prepared.result.messages, options, chunk => onResponse('chunk', chunk));
+  }
+
+  function controls() {
+    return {
+      story:typeof StoryQuests === 'undefined' ? null : StoryQuests,
+      residence:typeof ResidenceCore === 'undefined' ? null : ResidenceCore,
+      flame:typeof FlameCore === 'undefined' ? null : FlameCore,
+      summary:typeof SummaryCore === 'undefined' ? null : SummaryCore,
+      battle:typeof BattleCore === 'undefined' ? null : BattleCore
+    };
+  }
+
+  function gameplay() {
+    return {
+      ...controls(), enabled,
+      residenceClock:typeof SceneDialogue === 'undefined' ? null : () => SceneDialogue.clock(),
+      scene:typeof SceneDialogue === 'undefined' ? null : SceneDialogue,
+      catalog:typeof HEAVENLY_FLAMES === 'undefined' ? [] : HEAVENLY_FLAMES,
+      cultivation:typeof CultivationCore === 'undefined' ? null : CultivationCore
+    };
+  }
+
+  function promptContext(opts, characterCard, userName) {
+    // Standalone previews can override individual ledgers, including an absent
+    // value in an old save. Normal turns pass the full pre-generation player.
+    const player = {...(opts.summaryPlayer || GameState.player)};
+    if (Object.hasOwn(opts, 'questState')) player.storyQuests = opts.questState;
+    if (Object.hasOwn(opts, 'beautyState')) player.beautyChronicle = opts.beautyState;
+    if (Object.hasOwn(opts, 'flameState')) player.flameChronicle = opts.flameState;
+    if (Object.hasOwn(opts, 'residenceState')) player.residence = opts.residenceState;
+    return TurnModules.standard.context({
+      player, characterCard, userName, scene:opts.scene, history:opts.history || [],
+      worldState:typeof WorldState === 'undefined' ? undefined : WorldState,
+      openWorldState:opts.openWorldState || {}, memoryTable:opts.memoryTable || {},
+      pendingBattleSkills:opts.pendingBattleSkills, pureText:!!tavernState.tavernSettings?.pureTextMode
+    }, {
+      ...gameplay(), battleSettings:GameState.settings.battle,
+      journey:typeof WutanJourneyCore === 'undefined' ? null : WutanJourneyCore,
+      memory:typeof MemoryCore === 'undefined' ? null : MemoryCore,
+      roster:typeof BeautyRoster === 'undefined' ? null : BeautyRoster,
+      mapContext:typeof WorldMapBridge === 'undefined' ? null : () => WorldMapBridge.promptContext(),
+      openWorld:typeof OpenWorldRuntime === 'undefined' ? null : OpenWorldRuntime
+    });
+  }
+
+  function applyEffects(input) {
+    return applyTurnEffects(input, {
+      ...gameplay(), core:TavernCore, id, now, message, parseUpstore, extractVariables, mergeVariables,
+      nodes:typeof DoupoWorldData === 'undefined' ? [] : DoupoWorldData.nodes,
+      battleEnabled:typeof BattleCore !== 'undefined' && BattleCore.settings(GameState.settings.battle).enabled,
+      recordPractice:typeof PracticeCore === 'undefined' ? null : (player, user, text) => {
+        if (enabled('residence')) PracticeCore.recordPractice(player, user, text, TavernCore);
+      },
+      completeReport:typeof BattleBridge === 'undefined' ? null : BattleBridge.completeReport,
+      clock:typeof BeautyChronicle === 'undefined' ? null : (text, prior) => BeautyChronicle.clock(text, prior),
+      updateChronicle:typeof BeautyChronicle === 'undefined' ? null : (previous, text, signal, requestId) =>
+        BeautyChronicle.update(previous, text, clone(GameState.settings.beautyApi), signal, requestId),
+      storeReply:(text, scripts, params) => TavernWiring.stored(text, 'assistant', scripts, params)
+    });
+  }
+
+  function visible(text) {
+    return TurnModules.standard.visible(text, controls());
+  }
+
+  function paint(tag, text) {
+    if (tag !== 'maintext') return;
+    const node = element('tavern-typing');
+    if (!node) return;
+    const list = node.parentElement;
+    const follow = list && list.scrollHeight - list.clientHeight - list.scrollTop <= 48;
+    const body = TavernCore.visibleUpstore(visible(text), true);
+    node.textContent = TavernCore.proseText(TavernCore.visibleBranches(body, true), true);
+    if (follow) {
+      const behavior = list.style.scrollBehavior;
+      list.style.scrollBehavior = 'auto';
+      list.scrollTop = list.scrollHeight;
+      list.style.scrollBehavior = behavior;
+    }
+  }
+
+  function startPreview(prepared) {
+    tavernState.lastRequestInspection = prepared;
+    const {estimatedTokens, removedMessages} = prepared.result;
+    tavernState.lastPromptStats = {estimatedTokens, removedMessages, estimateOnly:true};
+    const messages = element('tavern-messages');
+    if (messages) {
+      const typing = document.createElement('div');
+      typing.id = 'tavern-typing';
+      typing.className = 'msg-maintext typing';
+      typing.textContent = '正在等待模型响应…';
+      messages.appendChild(typing);
+    }
+    const parser = StreamParser();
+    parser.onTag(paint);
+    let pending = '', nextPaint = 0;
+    return {
+      feed(chunk) {
+        pending += chunk;
+        if (now() < nextPaint) return;
+        parser.feed(pending);
+        pending = '';
+        nextPaint = now() + 48;
+      },
+      finish() {
+        if (pending) parser.feed(pending);
+        parser.flushBuffer();
+      }
+    };
+  }
+
+  function inputSaved({original, before}) {
+    const input = element('tavern-input');
+    if (draft && input && input.draftOwner === draft.owner && input.value === draft.value) {
+      input.value = '';
+      delete input.sceneDraft;
+      if (typeof SceneDialogue !== 'undefined') SceneDialogue.showBinding();
+    }
+    takeSnapshot(original.messages, before.variables, original.battle || null);
+    if (typeof TimeRewind !== 'undefined' && typeof SaveManager !== 'undefined') SaveManager.persistRewind();
+    renderTavernMessages();
+  }
+
+  function committed(event, request) {
+    if (typeof TavernFailureUI !== 'undefined') TavernFailureUI.clear(request.chatId);
+    for (const notice of event.notices) showToast(notice, 'info');
+    if (!request.mirrored) showToast('本轮已保存到数据库，本地备份写入失败，请导出备份','info');
+    if (typeof WorldMapBridge !== 'undefined' && !tavernState.tavernSettings?.pureTextMode) {
+      try { WorldMapBridge.offerProposal(event.full, request.chatId); }
+      catch (error) { showToast('本轮已保存，地图建议未能显示：'+error.message,'info'); }
+    }
+  }
+
+  function finish(request) {
+    draft = preview = null;
+    tavernState.activeRequest = null;
+    tavernState.streamAbortController = null;
+    tavernState.isSending = false;
+    setTavernSendingUI(false);
+    renderTavernMessages();
+    updateTavernInfo();
+    if (request.committed && ['conflict','mismatch'].includes(request.modelAudit?.status) &&
+        request.chatId === tavernState.activeChatId && typeof ModelRouteUI !== 'undefined') {
+      ModelRouteUI.notify(request.modelAudit);
+    }
+    if (typeof WorldMapBridge !== 'undefined') WorldMapBridge.refresh();
+  }
+
+  function emit(event, request) {
+    if (event.type === 'start') {
+      request.lifeId = GameState.player.lifeId;
+      tavernState.activeRequest = request;
+      tavernState.streamAbortController = request.controller;
+      tavernState.isSending = true;
+      setTavernSendingUI(true);
+      return;
+    }
+    if (tavernState.activeRequest !== request) return;
+    if (event.type === 'finish') return finish(request);
+    if (event.chatId !== tavernState.activeChatId) return;
+    const failures = typeof TavernFailureUI === 'undefined' ? null : TavernFailureUI;
+    switch (event.type) {
+      case 'inputSaved': return inputSaved(event);
+      case 'prepared': preview = startPreview(event.prepared); break;
+      case 'connected': {
+        const node = element('tavern-typing');
+        if (node) node.textContent = '已连接，等待正文…';
+        break;
+      }
+      case 'received': failures?.capture(request, event.value); break;
+      case 'chunk': preview.feed(event.value); break;
+      case 'complete': failures?.complete(request, event.full); preview.finish(); break;
+      case 'committed': return committed(event, request);
+      case 'displayError': showToast('本轮已保存，界面更新失败，请刷新查看','info'); break;
+      case 'cancelled':
+        showToast(request.inputSaved ? '推演已阻断，可用重演天机重试本轮' : '推演已阻断，本次输入尚未保存，可重新发送','info');
+        break;
+      case 'failed': {
+        const failure = failures?.record(request, event.error);
+        showToast('推演失败：' + (failure?.message || event.error.message), 'error');
+        break;
+      }
+    }
+  }
+
+  function create() {
+    const guarded = typeof ReplayGuard !== 'undefined';
+    return createTurnEngine({
+      clone, id, now, message, capture, captureScene, storeInput, prepare, generate, applyEffects, emit,
+      onDisplayError(error, request) {
+        showToast(request.committed ? '本轮已保存，界面更新失败，请刷新查看' : '界面更新失败，请刷新查看','info');
+      },
+      abortError:TavernCore.abortError,
+      isCurrent:request => tavernState.activeRequest === request && request.chatId === tavernState.activeChatId &&
+        request.lifeId === GameState.player.lifeId && !!getActiveChat(),
+      async ensureConversation(command, signal) {
+        if (typeof FeatureRuntime !== 'undefined') await FeatureRuntime.ensureConversation({signal});
+        TavernCore.checkAbort(signal);
+        if (!command.regenerate && typeof WorldMapBridge !== 'undefined' && command.chatId === tavernState.activeChatId) {
+          WorldMapBridge.ensure();
+        }
+      },
+      stamp:guarded ? getTavernReplayStamp : undefined,
+      replay(chat, stamp) {
+        if (guarded) ReplayGuard.assertCurrent(chat.replayStamp, stamp);
+        return TavernCore.regeneration(chat);
+      },
+      attachReport(chat, user, command) {
+        if (typeof BattleBridge !== 'undefined') BattleBridge.attachReport(chat, user, command);
+      },
+      saveInput:(chat, check, signal) => GameTransactions.saveInput(chat, check, signal),
+      commit:proposal => GameTransactions.commit(proposal)
+    });
+  }
+
+  function run(command, composer) {
+    if (!engine) engine = create();
+    if (!engine.isBusy()) draft = composer ? {owner:composer.draftOwner, value:composer.value} : null;
+    return engine.run(command);
+  }
+  return {run, stop:() => engine?.stop(), isBusy:() => !!engine?.isBusy(), promptContext, visible, paint};
+})();

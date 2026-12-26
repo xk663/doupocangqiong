@@ -44,7 +44,7 @@ test('actual activation preserves stored player progress while changing the sess
   const html=appSource(),{db,read}=database();
   read().settings.playerState={name:'数据库中的玩家'};read().settings.playerStateAt=456;
   const state={db,tavernState:{presets:structuredClone(presets),chats:structuredClone(chats),tavernSettings:structuredClone(settings)},stopTavernStream(){},saveToLocalStorage(){}};
-  state.getActiveChat=()=>state.tavernState.chats[0];vm.createContext(state);
+  state.getActiveChat=()=>state.tavernState.chats[0];require('./helpers/game-services.cjs')(state);
   vm.runInContext(html.match(/async function applyActivePreset\([^]*?\n\}/)[0],state);
   await state.applyActivePreset('b');assert.equal(read().settings.activePresetId,'b');assert.equal(read().chats[0].presetId,'b');
   assert.deepEqual(read().settings.playerState,{name:'数据库中的玩家'});assert.equal(read().settings.playerStateAt,456);

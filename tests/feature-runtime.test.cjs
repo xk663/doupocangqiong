@@ -106,7 +106,7 @@ test('init runs once, sync can configure first and neither persists or loads ass
 
 test('core summary and quests remain available when progression is disabled', async () => {
   const h = harness();h.api.init(h.state.settings);
-  for(const view of ['summary','quests','tavern','personnel']) {assert.equal(h.api.forView(view),null);assert.equal(await h.api.ensureView(view),null);}
+  for(const view of ['quests','tavern']) {assert.equal(h.api.forView(view),null);assert.equal(await h.api.ensureView(view),null);}
   assert.equal(h.api.forView('worldmap'),'world');assert.equal(h.api.forView('studio'),'residence');
   assert.equal(h.api.forView('beauties'),'atlas');assert.equal(h.api.forView('flames'),'atlas');
   await assert.rejects(h.api.ensureView('worldmap'),/已关闭/);assert.equal(h.inserted.length,0);
@@ -114,6 +114,19 @@ test('core summary and quests remain available when progression is disabled', as
   assert.equal(h.inserted.length,0,'saving an enabled switch does not download code');
   const opening=h.api.ensureView('summary');await h.drain();assert.equal(await opening,'progression');
   assert.ok(h.paths().includes('assets/js/progression-runtime.js'));
+});
+
+test('shared panels work without optional features and do not add settings', async () => {
+  const h=harness();h.api.init(h.state.settings);
+  for (const view of ['summary','personnel']) {
+    assert.equal(h.api.forView(view),null);
+    const opening=h.api.ensureView(view);
+    await h.drain();assert.equal(await opening,null);
+  }
+  assert.deepEqual(h.paths(),['assets/css/summary-dashboard.css','assets/js/summary-ui.js',
+    'assets/css/personnel.css','assets/js/beauty-art.js','assets/js/personnel-ui.js']);
+  assert.deepEqual(copy(h.loader.config()),switches(false));
+  assert.equal(h.saveCount(),0);
 });
 
 test('toggle mirrors monotonic timestamps, retains player data and never eagerly downloads', async () => {
@@ -172,10 +185,12 @@ test('progression closes local controls while keeping the active core page, and 
 test('failed view resource loading preserves settings/player and a second open retries', async () => {
   const h=harness();h.api.init(h.state.settings);await h.api.toggle('atlas',true);const player=copy(h.state.player),before=copy(h.state.settings);
   const opening=h.api.ensureView('flames'),rejected=assert.rejects(opening,/加载失败.*重试/);
-  await h.finish('assets/css/flame-atlas.css');await h.finish('assets/js/journey-notes.js');await h.finish('assets/js/flame-ui.js',true);await rejected;
+  await h.finish('assets/css/flame-atlas.css');await h.finish('assets/css/beauty-art.css');await h.finish('assets/js/beauty-art.js');
+  await h.finish('assets/js/journey-notes.js');await h.finish('assets/js/flame-ui.js',true);await rejected;
   assert.deepEqual(copy(h.state.settings),before);assert.deepEqual(h.state.player,player);assert.equal(h.api.enabled('atlas'),true);
   const retry=h.api.ensureView('beauties');await h.finish('assets/js/flame-ui.js');assert.equal(await retry,'atlas');
-  assert.deepEqual(h.paths(),['assets/css/flame-atlas.css','assets/js/journey-notes.js','assets/js/flame-ui.js','assets/js/flame-ui.js']);
+  assert.deepEqual(h.paths(),['assets/css/flame-atlas.css','assets/css/beauty-art.css','assets/js/beauty-art.js',
+    'assets/js/journey-notes.js','assets/js/flame-ui.js','assets/js/flame-ui.js']);
   assert.equal(h.saveCount(),1);
 });
 
@@ -186,10 +201,20 @@ test('closing while a page loads cancels the consumer without clearing data or f
   assert.deepEqual(h.paths(),['assets/css/flame-atlas.css']);assert.equal(h.api.enabled('atlas'),false);assert.equal(h.state.player.realm,'斗之气三段');
 });
 
-test('conversation preparation loads only enabled world/residence once, shares scenes and keeps artwork untouched', async () => {
+test('conversation loads only rules, then map, studio and legacy scene entry share the same files', async () => {
   const h=harness();h.api.init(h.state.settings);assert.deepEqual(copy(await h.api.ensureConversation()),[]);
+  assert.equal(h.api.conversationReady(),true);
   await h.api.toggle('world',true);await h.api.toggle('residence',true);
+  assert.equal(h.api.conversationReady(),false);
   const ready=h.api.ensureConversation();await h.drain();assert.deepEqual(copy(await ready),['world','residence']);
+  assert.deepEqual(h.paths().filter(path=>!path.endsWith('practice-core.js')),['world-data','world-flight-frames',
+    'world-navigation','world-core','world-bridge'].map(name=>'assets/js/'+name+'.js'));
+  assert.ok(h.paths().includes('assets/js/practice-core.js'));
+  assert.equal(h.api.conversationReady(),true);
+  for (const id of ['world','residence']) assert.equal(h.loader.loaded(id),false);
+  const opening=Promise.all([h.api.ensureView('worldmap'),h.api.ensureView('studio'),h.api.ensureScenes()]);
+  await h.drain();await opening;
+  assert.equal(new Set(h.paths()).size,h.paths().length);
   for(const path of ['assets/js/world-regions.js','assets/js/place-scenes.js','assets/js/place-interactions.js','assets/css/place-scenes.css']) {
     assert.equal(h.paths().filter(item=>item===path).length,1,path+' must be shared');
   }
@@ -199,6 +224,18 @@ test('conversation preparation loads only enabled world/residence once, shares s
   const count=h.inserted.length;await h.api.ensureConversation();assert.equal(h.inserted.length,count);
   await h.api.toggle('atlas',true);const atlas=h.api.ensureView('flames');await h.drain();await atlas;
   assert.equal(h.paths().filter(path=>path==='assets/js/journey-notes.js').length,1,'atlas reuses residence notebook code');
+});
+
+test('a failed studio stylesheet does not block practice, and a retry reuses the rules', async () => {
+  const h=harness();h.api.init(h.state.settings);await h.api.toggle('residence',true);
+  const opening=assert.rejects(h.api.ensureView('studio'), /加载失败/);
+  const turn=h.api.ensureConversation();
+  await h.finish('assets/css/residence.css',true);await opening;
+  await h.finish('assets/js/practice-core.js');await turn;
+  assert.equal(h.loader.loaded('residence'),false);assert.equal(h.api.conversationReady(),true);
+  const retry=h.api.ensureView('studio');await h.drain();await retry;
+  assert.equal(h.paths().filter(x=>x.endsWith('practice-core.js')).length,1);
+  assert.equal(h.loader.loaded('residence'),true);
 });
 
 test('aborting conversation preparation releases only that consumer and keeps shared view downloads reusable', async () => {

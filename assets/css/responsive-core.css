@@ -1,99 +1,21 @@
-/* ====== 响应式核心布局改进 ====== */
-/* 专注解决手机横屏适配问题 */
-
-/* ===== 手机横屏 - 超紧凑模式 (height ≤ 500px) ===== */
+/* 矮屏优先把空间留给滚动的消息区与创角内容区。 */
 @media (max-height: 500px) and (orientation: landscape) {
-  /* 主内容区: 占满剩余空间 */
-  #game-main {
-    flex: 1;
-    min-height: 0;
-  }
-  
-  /* 子视图: 紧凑布局 */
-  .game-subview {
-    font-size: 13px;
-  }
-  
-  /* 聊天消息: 紧凑显示 */
-  .msg {
-    font-size: 12px !important;
-    padding: 4px 8px !important;
-    margin-bottom: 3px !important;
-  }
-  
-  /* 输入区域: 压缩高度 */
-  .tavern-input {
-    height: 28px !important;
-    font-size: 13px !important;
-    padding: 4px 8px !important;
-  }
+  #game-main {flex:1;min-height:0}
+  .game-subview {font-size:var(--fs-small)}
+  #view-creation .creation-masthead {padding:6px 16px}
+  #view-creation .creation-masthead h1 {font-size:18px}
+  .creation-masthead-title > span {display:none}
+  #view-creation #creation-points-bar {padding:4px 10px}
+  #view-creation #creation-points-value {font-size:18px}
+  #view-creation #creation-steps {padding:2px 10px}
+  #view-creation #creation-steps .step-indicator {padding:3px; flex-direction:row; min-height:var(--tap-touch)}
+  #view-creation #creation-nav {padding:4px 16px}
+  #view-creation #creation-content {padding:14px 16px}
 }
 
-/* ===== 手机横屏 - 紧凑模式 (500px < height ≤ 650px) ===== */
-@media (min-height: 501px) and (max-height: 650px) and (orientation: landscape) {
-  .msg {
-    font-size: 13px !important;
-    padding: 5px 10px !important;
-  }
-}
-
-/* ===== 创角界面响应式 ===== */
-@media (max-height: 500px) and (orientation: landscape) {
-  /* 创角内容: 改为上下布局 */
-  #creation-content {
-    display: flex !important;
-    flex-direction: column !important;
-    gap: 8px !important;
-  }
-  
-  .step-indicator {
-    padding: 3px 6px !important;
-    gap: 2px !important;
-    font-size: 10px !important;
-  }
-  
-  .creation-masthead {
-    padding: 8px 16px !important;
-  }
-  
-  .creation-masthead h1 {
-    font-size: 18px !important;
-  }
-}
-
-/* ===== 世界地图响应式 ===== */
-@media (max-height: 550px) and (orientation: landscape) {
-  .world-heading {
-    padding: 8px 12px !important;
-    gap: 6px !important;
-  }
-  
-  .world-heading h2 {
-    font-size: 16px !important;
-    letter-spacing: 2px !important;
-  }
-}
-
-/* ===== 设置面板响应式 ===== */
-@media (max-height: 600px) {
-  .settings-panel {
-    height: 100vh !important;
-  }
-  
-  .settings-tab-sidebar {
-    width: 60px !important;
-    min-width: 60px !important;
-    padding: 12px 0 !important;
-  }
-  
-  .settings-tab-btn {
-    width: 50px !important;
-    height: 50px !important;
-    font-size: 10px !important;
-  }
-  
-  .settings-content-body {
-    padding: 16px 20px !important;
-    font-size: 13px !important;
-  }
+/* 紧凑工具区。地图本身仍由按需载入的 world-regions.css 管理。 */
+@media (max-height:600px) {
+  #settings-panel .settings-tab-sidebar {width:60px;min-width:60px;padding:12px 0}
+  #settings-panel .settings-tab-btn {width:50px;height:50px}
+  #settings-panel .settings-content-body {padding:16px 20px;font-size:var(--fs-small)}
 }

@@ -13,7 +13,7 @@ function setup(){
   const state={TavernCore:core,GameState:{player:{name:'旅人'},settings:{}},tavernState:{tavernSettings:{}},
     document:{createDocumentFragment:()=>node('fragment'),createElement:node,getElementById:id=>id==='tavern-input'?input:typing},
     applyRegexScripts:text=>text,sendTavernMessage:()=>sent.push(input.value),ensureCurrent(){}};
-  vm.createContext(state);
+  require('./helpers/game-services.cjs')(state);
   for(const name of ['getOutputTags','parseGameModeOutput','parseBranchOptions','buildAssistantMessageDOM','selectTavernOption','assembleTavernPrompt']){
     const match=html.match(new RegExp('function '+name+'\\([^]*?\\n\\}'));
     assert.ok(match,name);vm.runInContext(match[0],state);
@@ -61,8 +61,7 @@ test('display filter preserves ordinary text, trailing narrative and summary; hi
 test('actual streaming display callback hides branches across every character boundary and preserves raw reply',()=>{
   const {state,typing}=setup();
   state.parser=core.streamParser();
-  const callback=html.match(/parser\.onTag\(function\(tag, text\)[^\n]+/);
-  assert.ok(callback);vm.runInContext(callback[0],state);
+  state.parser.onTag(state.TurnRuntime.paint);
   const raw='## maintext\n你走到城门。\n<branches>\n[去坊市问问]\n[先休息]\n</branches>';
   for(const ch of raw){
     state.parser.feed(ch);
@@ -72,4 +71,29 @@ test('actual streaming display callback hides branches across every character bo
   }
   assert.equal(typing.textContent.trim(),'你走到城门。');
   assert.equal(state.parser.flushBuffer(),raw);
+});
+
+test('paused gameplay metadata stays hidden in streams and old messages without editing history',()=>{
+  const {state,typing}=setup();
+  Object.assign(state,{
+    FeatureRuntime:{enabled:()=>false},
+    StoryQuests:require('../assets/js/story-quests.js'), ResidenceCore:require('../assets/js/residence-core.js'),
+    FlameCore:require('../assets/js/flame-core.js'), SummaryCore:require('../assets/js/summary-core.js'),
+    BattleCore:require('../assets/js/battle-core.js')
+  });
+  const tags=['world_action','quest_updates','residence_updates','flame_updates','summary_updates','battle_updates'];
+  for(const tag of tags){
+    const raw='前文<'+tag+'>私有记录</'+tag+'>后文';
+    const parser=core.streamParser();
+    parser.onTag(state.TurnRuntime.paint);
+    for(const ch of raw){
+      parser.feed(ch);
+      assert.doesNotMatch(typing.textContent,/[私有记录]/,tag);
+    }
+    assert.equal(parser.flushBuffer(),raw);
+    assert.equal(typing.textContent,'前文后文');
+    const msg=Object.freeze({content:raw});
+    const nodes=flatten(state.buildAssistantMessageDOM(msg));
+    assert.equal(nodes.find(n=>n.className==='msg-maintext').textContent,'前文后文');
+  }
 });

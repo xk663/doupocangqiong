@@ -13,7 +13,10 @@ function getActiveChat(){return tavernState.chats.find(c=>c.id===tavernState.act
 function showToast(text){document.getElementById('notice').textContent=text;}
 function saveToLocalStorage(){return true;}
 function renderMemoryTable(){var c=getActiveChat(),m=MemoryCore.normalize(c?.memoryTable);document.getElementById('summary-body').textContent='已收录技能：'+((GameState.player.battleSkills||[]).map(x=>x.name+'（来源 '+x.messageId+'）').join('、')||'无')+'\n待核对技能：'+((c?.pendingBattleSkills||[]).map(x=>x.name+'：'+x.reason).join('、')||'无')+'\n正文摘录：'+m.small.length+' 组\n确认事实：'+m.facts.map(x=>x.text).join('、');document.getElementById('records').textContent=(c?.messages||[]).map(x=>x.id+' · '+x.content).join('\n');}
-</script><script src="../../assets/js/memory-ui.js"></script><script src="../../assets/js/battle-bridge.js"></script>
+</script><script src="../../assets/js/game-state.js"></script>
+<script src="../../assets/js/game-storage.js"></script>
+<script src="../../assets/js/game-transactions.js"></script>
+<script src="../../assets/js/memory-ui.js"></script><script src="../../assets/js/battle-bridge.js"></script>
 <script>
 (async function(){let c=await db.chats.get('sample');if(!c){c={id:'sample',lifeId:'isolated',messages:[{id:'正文1',role:'assistant',content:'你已掌握黄阶斗技《震山掌》，命中可以打断对手蓄力。'},{id:'正文2',role:'assistant',content:'你已学会《游云步》，脚下灵动。'}],variables:{}};await db.chats.put(c);}const settings=await db.tavernSettings.get('main');if(settings?.playerState)GameState.player=settings.playerState;tavernState.tavernSettings=settings||{};tavernState.chats=[c];tavernState.isLoading=false;renderMemoryTable();})();
 document.getElementById('rebuild').onclick=()=>MemoryUI.rebuild();document.getElementById('skills').onclick=()=>BattleBridge.auditSkills();

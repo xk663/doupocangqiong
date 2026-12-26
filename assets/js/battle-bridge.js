@@ -6,7 +6,56 @@ function isBusy(){return saving||unresolved();}
 function guard(){if(isBusy()){showToast('请先完成当前战斗并发送战报，或回到战斗界面继续','info');return true;}return false;}
 function idle(){if(tavernState.isEditingMemory)throw Error('记忆正在保存，请稍后操作');if(saving||tavernState.isSending||tavernState.isLoading||!db||typeof SaveManager!=='undefined'&&SaveManager.isBusy()||typeof WorldMapBridge!=='undefined'&&WorldMapBridge.isMoving())throw Error('请先等待当前保存、推演或移动完成');}
 function close(){if(saving)return;overlay?.remove();overlay=null;frame=null;token='';openChat='';}
-async function commit(b,p){idle();const source=chat();if(!source)throw Error('当前没有会话');const id=source.id,oldBattle=source.battle?copy(source.battle):null,old=JSON.stringify(source.battle),owner=GameState.player,fingerprint=JSON.stringify(owner);saving=true;try{BattleCore.validate(b);const next=copy(source);next.battle=b;next.updatedAt=Date.now();if(p)next.playerState=copy(p);if(b?.status==='report-pending'&&oldBattle?.status!=='report-pending'){const record=BattleCore.resultRecord(b);if(typeof MemoryCore!=='undefined')next.memoryTable=MemoryCore.addFact(next.memoryTable,'战斗记录：'+record.participants.join(' 与 ')+'，结果为'+record.result+'；玩家气血比例 '+Math.round(record.playerState.hpRatio*100)+'%，斗气比例 '+Math.round(record.playerState.qiRatio*100)+'%。');if(typeof OpenWorldRuntime!=='undefined')next.openWorldState=OpenWorldRuntime.record(GameState.openWorldState||next.openWorldState,{id:'battle-'+b.id,reason:'战斗结算',fact:{id:'battle-fact-'+b.id,statement:'战斗发生于'+(record.locationId||'当前场景')+'，结果：'+record.result,visibility:'public'}});}const ensure=()=>{if(chat()?.id!==id||JSON.stringify(chat().battle)!==old||GameState.player!==owner||JSON.stringify(owner)!==fingerprint||tavernState.isSending)throw Error('会话或角色已变化，请重新打开战斗');};await db.transaction('rw',[db.chats,db.tavernSettings],async()=>{ensure();if(db.chats.get){const stored=await db.chats.get(id);if(!stored||JSON.stringify(stored.battle)!==old)throw Error('其他页面已更新战斗，请刷新后继续');}await db.chats.put(next);if(p)await db.tavernSettings.put(Object.assign({},tavernState.tavernSettings,{id:'main',playerState:p,playerStateAt:Date.now(),openWorldState:next.openWorldState||GameState.openWorldState||{}}));ensure();});tavernState.chats=tavernState.chats.map(c=>c.id===id?next:c);if(next.openWorldState&&typeof OpenWorldRuntime!=='undefined')GameState.openWorldState=OpenWorldRuntime.normalize(next.openWorldState);if(p){GameState.player=p;saveToLocalStorage();}return next;}finally{saving=false;refresh();}}
+async function commit(battle, player) {
+  idle();
+  const source = chat();
+  if (!source) throw Error('当前没有会话');
+  const previous = JSON.stringify(source.battle), owner = GameState.player;
+  const fingerprint = JSON.stringify(owner);
+  saving = true;
+  try {
+    BattleCore.validate(battle);
+    const next = copy(source);
+    next.battle = battle;
+    next.updatedAt = Date.now();
+    if (player) next.playerState = copy(player);
+
+    // Starting or continuing a battle only edits the chat. Its historical
+    // world snapshot must never replace progress made in another conversation.
+    let openWorldState;
+    if (battle?.status === 'report-pending' && source.battle?.status !== 'report-pending') {
+      const record = BattleCore.resultRecord(battle);
+      if (typeof MemoryCore !== 'undefined') {
+        next.memoryTable = MemoryCore.addFact(next.memoryTable,
+          '战斗记录：'+record.participants.join(' 与 ')+'，结果为'+record.result+
+          '；玩家气血比例 '+Math.round(record.playerState.hpRatio*100)+'%，斗气比例 '+Math.round(record.playerState.qiRatio*100)+'%。');
+      }
+      if (typeof OpenWorldRuntime !== 'undefined') {
+        next.openWorldState = OpenWorldRuntime.record(GameState.openWorldState || next.openWorldState, {
+          id:'battle-'+battle.id, reason:'战斗结算',
+          fact:{id:'battle-fact-'+battle.id,statement:'战斗发生于'+(record.locationId||'当前场景')+'，结果：'+record.result,visibility:'public'}
+        });
+        openWorldState = OpenWorldRuntime.normalize(next.openWorldState);
+      }
+    }
+    const result = await GameTransactions.commit({
+      chat:next, player, openWorldState,
+      check() {
+        if (chat()?.id !== source.id || JSON.stringify(chat().battle) !== previous ||
+            GameState.player !== owner || JSON.stringify(owner) !== fingerprint || tavernState.isSending)
+          throw Error('会话或角色已变化，请重新打开战斗');
+      },
+      checkStored(stored) {
+        if (!stored || JSON.stringify(stored.battle) !== previous) throw Error('其他页面已更新战斗，请刷新后继续');
+      }
+    });
+    if (result.mirrored === false) showToast('战斗已保存到数据库，本地备份失败','info');
+    return next;
+  } finally {
+    saving = false;
+    refresh();
+  }
+}
 function send(type,extra={}){frame?.contentWindow?.postMessage({channel:'doupo-battle',token,type,...extra},location.origin);}
 function open(){try{idle();const b=current();if(!b||!['active','report-pending','reported'].includes(b.status))return;BattleCore.validate(b);close();openChat=chat().id;token=crypto.randomUUID();overlay=document.createElement('div');overlay.className='battle-overlay';overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-label','斗气战斗');const bar=document.createElement('div');bar.className='battle-modal-bar';const title=document.createElement('strong');title.textContent=b.state.player.name+' · '+b.enemyName;const exit=document.createElement('button');exit.textContent='收起 · 进度已保存';exit.onclick=close;bar.append(title,exit);frame=document.createElement('iframe');frame.title='本地回合制战斗';frame.src='assets/battle/index.html';frame.addEventListener('load',()=>send('init',{battle:copy(current()),settings:cfg(),report:current()?.state?.phase==='ended'?BattleCore.report(current()):''}));overlay.append(bar,frame);document.body.appendChild(overlay);exit.focus();}catch(e){showToast(e.message,'error');}}
 async function accept(){try{idle();if(!cfg().enabled)throw Error('请先在偏好设置中启用战斗模式');const b=current();if(!chat().messages.some(m=>m.id===b?.sourceMessageId))throw Error('遭遇来源已失效');const next=BattleCore.begin(b,GameState.player);await commit(next,next.status==='report-pending'?BattleCore.settle(GameState.player,next):null);open();if(next.status==='report-pending'&&cfg().autoReport)await sendReport();}catch(e){showToast(e.message,'error');}}

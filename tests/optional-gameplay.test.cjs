@@ -22,7 +22,7 @@ function fixture(disabled = []) {
     document:{getElementById:id=>id==='tavern-input'?input:null,querySelector:()=>null},
     showToast:message=>notices.push(message),switchGameView:view=>requests.push(view),
     saveToLocalStorage:()=>true,db:{},console};
-  vm.createContext(c);
+  require('./helpers/game-services.cjs')(c);
   function load(...names) {for(const name of names)vm.runInContext(fs.readFileSync(require.resolve('../assets/js/'+name+'.js'),'utf8'),c);}
   return {c,off,notices,input,requests,load};
 }
@@ -80,7 +80,7 @@ test('residence entry points reject disabled actions before reading UI fields an
 });
 
 test('reading notebook actions survive an absent map and become read-only when their module is disabled',()=>{
-  const h=fixture();h.load('scene-dialogue','journey-notes');const n=h.c.JourneyNotes;
+  const h=fixture();h.load('scene-dialogue','practice-core','journey-notes');const n=h.c.JourneyNotes;
   n.clue(0);assert.deepEqual(clone(h.c.GameState.player.flameCase.seen),[0]);
   h.off.add('atlas');const before=JSON.stringify(h.c.GameState.player);n.clue(1);n.conclude(2);
   assert.equal(JSON.stringify(h.c.GameState.player),before);assert.equal(n.cluePanel(),'');

@@ -3,8 +3,7 @@
  function modelsURL(api){if(api.backend==='gemini')return core.endpoint(String(api.url||'').trim(),'gemini')+'/models';const u=new URL(core.endpoint(String(api.url||'').trim(),api.backend||'openai'));u.pathname=u.pathname.replace(/\/chat\/completions$/,'/models').replace(/\/api\/chat$/,'/api/tags').replace(/\/api\/v1\/generate$/,'/api/v1/model');return u.href;}
  function modelNames(data){const a=Array.isArray(data)?data:Array.isArray(data?.data)?data.data:Array.isArray(data?.models)?data.models:data?.result?[data.result]:[];return [...new Set(a.map(x=>typeof x==='string'?x:x?.id||x?.name||x?.model).filter(x=>typeof x==='string'&&x.trim()).map(x=>x.trim().slice(0,200)))].slice(0,1000);}
  async function fetchModels(api,fetcher=fetch,signal){
-  const key=api.apiKey||api.key||'',headers={Accept:'application/json'};
-  if(key)headers[api.backend==='gemini'?'x-goog-api-key':'Authorization']=api.backend==='gemini'?key:'Bearer '+key;
+  const headers={Accept:'application/json',...core.authHeaders(api)};
   const r=await fetcher(core.transportURL(api,modelsURL(api)),{method:'GET',headers,signal});
   if(!r.ok)throw Error(r.status===401||r.status===403?'认证失败，请检查 Key':r.status===404?'接口不提供模型列表，可直接手填模型':'模型查询失败：HTTP '+r.status);
   let data;try{data=await r.json();}catch{throw Error('模型列表响应不是有效 JSON，请检查接口地址；当前模型已保留');}
@@ -14,6 +13,17 @@
  }
  const esc=v=>core.escapeHtml(v??'');const arg=v=>core.handlerArg(v);
  function commit(next){const before=GameState.settings;GameState.settings=next;if(!saveToLocalStorage()){GameState.settings=before;return false;}return true;}
+ function connectionPreview(a){
+  if(!a.url?.trim())return '填写服务根地址或完整聊天地址后，可在这里核对请求路径。';
+  try {
+   const model=a.backend==='gemini'&&!a.model?'MODEL':a.model;
+   const path=url=>core.transportURL(a,url).split('?')[0];
+   const chat=path(core.endpoint(a.url,a.backend,model));
+   const list=path(modelsURL(a));
+   const auth=(a.apiKey||a.key)?(a.backend==='gemini'?'x-goog-api-key':'Bearer'):'未填 Key';
+   return '聊天 POST '+chat+'\n模型 GET '+list+'\n'+auth+' · 路径预览省略查询参数';
+  } catch(e){return e instanceof TypeError?'请填写完整的 HTTP 或 HTTPS 地址':e.message;}
+ }
  function reflectModel(id){
   const a=(GameState.settings.apis||[]).find(x=>x.id===id);if(!a)return;
   const input=document.getElementById('api-model-input-'+id),picker=document.getElementById('api-model-select-'+id);
@@ -27,6 +37,7 @@
   if(field==='backend'&&!['openai','ollama','kobold','gemini'].includes(value))return false;
   if(['localRelay','allowUnmarkedEOF'].includes(field)&&typeof value!=='boolean')return false;
   if(field==='thinkingLevel'&&!['default','minimal','low','medium','high'].includes(value))return false;
+  if(['url','model','apiKey'].includes(field))value=String(value??'').trim();
   const invalidate=['url','backend','apiKey','localRelay'].includes(field)&&a[field]!==value;
   a[field]=value;if(field==='apiKey')a.key=value;
   if(invalidate){a.models=[];a.lastSync=null;}
@@ -38,13 +49,15 @@
    if(status)status.textContent='连接配置已更新，请重新查询模型；当前模型已保留。';
   }
   if(field==='model')reflectModel(id);
+  const preview=document.getElementById('api-preview-'+id);
+  if(preview)preview.textContent=connectionPreview(a);
   if(field==='enabled'||field==='backend')render(id);return true;
  }
  function pickModel(id,model){const a=(GameState.settings.apis||[]).find(x=>x.id===id);if(!a||!modelNames(a.models||[]).includes(model))return false;return change(id,'model',model);}
  function select(id){const a=(GameState.settings.apis||[]).find(x=>x.id===id);if(!a||a.enabled===false){showToast('请先启用此接口','info');return;}if(commit({...GameState.settings,activeApi:id}))render();}
  function add(){const next=core.clone(GameState.settings);next.apis=next.apis||[];const a={id:'api-'+crypto.randomUUID(),name:'新接口',url:'',apiKey:'',key:'',model:'',backend:'openai',enabled:true,models:[]};next.apis.push(a);if(!next.activeApi)next.activeApi=a.id;if(commit(next)){render();showToast('接口已添加，请依次填写地址、Key和模型','success');}}
  function remove(id){const a=(GameState.settings.apis||[]).find(x=>x.id===id);if(!a)return;if(!confirm('删除接口「'+a.name+'」？'))return;const next=core.clone(GameState.settings);next.apis=next.apis.filter(x=>x.id!==id);if(next.activeApi===id)next.activeApi=next.apis.find(x=>x.enabled!==false)?.id||null;if(next.activeSecondaryApi===id)next.activeSecondaryApi=null;if(commit(next)){jobs.get(id)?.abort();render();}}
- function validate(id){const a=(GameState.settings.apis||[]).find(x=>x.id===id);try{if(!a)throw Error('接口不存在');core.endpoint(a.url,a.backend,a.model);if(!a.model?.trim()&&a.backend!=='kobold')throw Error('请填写或选择模型');if(!saveToLocalStorage())return;showToast('配置已保存，地址格式正确；模型服务连通性以实际请求为准','success');}catch(e){showToast(e.message,'error');}}
+ function validate(id){const a=(GameState.settings.apis||[]).find(x=>x.id===id);try{if(!a)throw Error('接口不存在');core.transportURL(a,core.endpoint(a.url,a.backend,a.model));if(!a.model?.trim()&&a.backend!=='kobold')throw Error('请填写或选择模型');if(!saveToLocalStorage())return;showToast('配置已保存，地址格式正确；模型服务连通性以实际请求为准','success');}catch(e){showToast(e.message,'error');}}
  function queryState(id,busy){const button=document.getElementById('api-model-query-'+id),status=document.getElementById('sync-status-'+id);if(button){button.disabled=busy;button.textContent=busy?'查询中…':'查询模型';}status?.setAttribute?.('aria-busy',String(busy));}
  async function sync(id){
   const a=(GameState.settings.apis||[]).find(x=>x.id===id);if(!a)return;
@@ -79,6 +92,7 @@
     <label class="api-field">1 · 接口类型<select onchange="ApiSettings.change(${arg(a.id)},'backend',this.value)">${[['openai','OpenAI 兼容'],['gemini','Gemini 原生 / AI Studio 反代'],['ollama','Ollama 本地'],['kobold','KoboldCPP 本地']].map(([v,t])=>`<option value="${v}" ${a.backend===v?'selected':''}>${t}</option>`).join('')}</select></label>
     <label class="api-field">2 · 地址<input placeholder="https://服务地址/v1" value="${esc(a.url)}" onchange="ApiSettings.change(${arg(a.id)},'url',this.value)"></label>
     <label class="api-field">3 · API Key（本地服务可留空）<input type="password" autocomplete="off" value="${esc(a.apiKey||a.key)}" onchange="ApiSettings.change(${arg(a.id)},'apiKey',this.value)"></label>
+    <p id="api-preview-${esc(a.id)}" class="wiring-help api-preview" aria-live="polite">${esc(connectionPreview(a))}</p>
     <div class="api-model-controls"><label class="api-field">4 · 选择模型<select id="api-model-select-${esc(a.id)}" aria-label="选择可用模型" ${models.length?'':'disabled'} onchange="ApiSettings.pickModel(${arg(a.id)},this.value)"><option value="" ${listed?'':'selected'} disabled>${models.length?'请选择渠道返回的模型':'请先查询模型列表'}</option>${models.map(m=>`<option value="${esc(m)}" ${a.model===m?'selected':''}>${esc(m)}</option>`).join('')}</select></label><button id="api-model-query-${esc(a.id)}" class="text-btn" ${busy?'disabled':''} onclick="ApiSettings.sync(${arg(a.id)})">${busy?'查询中…':'查询模型'}</button></div>
     <p id="sync-status-${esc(a.id)}" class="wiring-help" role="status" aria-live="polite" aria-busy="${busy}">${busy?'正在查询模型…':models.length?'已保存 '+models.length+' 个模型，可直接下拉选择。'+(a.model&&!listed?' 当前手填模型已保留。':''):'填写地址与 Key 后查询。只获取模型列表，不发送聊天。'}</p>
     <label class="api-field">当前模型标识（也可手填）<input id="api-model-input-${esc(a.id)}" value="${esc(a.model)}" placeholder="填写服务商给出的模型标识" onchange="ApiSettings.change(${arg(a.id)},'model',this.value)"></label>

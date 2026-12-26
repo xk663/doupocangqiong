@@ -5,14 +5,14 @@ function fixture(protocol){
  const selected=[],sources=[],listeners=new Map();let pixiInitializations=0;
  class Element {
   constructor(){this.children=[];this.style={};this.dataset={};this.classList={toggle(){}};}
-  appendChild(el){this.children.push(el);return el;}
-  replaceChildren(...els){this.children=els;}
+  appendChild(el){el.remove?.();el.parentNode=this;this.children.push(el);return el;}
+  replaceChildren(...els){for(const el of [...this.children])el.remove();for(const el of els)this.appendChild(el);}
   setAttribute(key,value){this[key]=value;}
   addEventListener(type,fn){listeners.set(type,fn);}
   removeEventListener(){}
   getBoundingClientRect(){return {left:0,top:0,width:900,height:600};}
   getClientRects(){return [this.getBoundingClientRect()];}
-  remove(){}
+  remove(){if(this.parentNode)this.parentNode.children=this.parentNode.children.filter(child=>child!==this);this.parentNode=null;}
   set src(value){sources.push(value);this.complete=true;this.naturalWidth=1536;queueMicrotask(()=>this.onload?.());}
  }
  class Observer {observe(){}disconnect(){}}
@@ -44,7 +44,7 @@ test('direct-file mode loads the map and all avatar forms without fetching Pixi 
   assert.equal(r.fallbackEl.children.filter(el=>el.className==='world-player-rig').length,1);
   r.setActorPose({x:56,y:42},1,1,250);assert.equal(r.actor.dom.style.left,'56%');assert.equal(r.actor.dom.style.top,'42%');
  }
- assert.ok(sources.includes('assets/images/world/world-wutan.webp'));
+ assert.equal(sources.filter(url=>url==='assets/images/world/world-wutan.webp').length,1);
  r.fallbackEl.children.find(el=>el.className?.startsWith('world-fallback-pin')).onclick();assert.equal(selected[0][0],'market');
  assert.equal(pixiInitializations(),0);r.destroy();
 });

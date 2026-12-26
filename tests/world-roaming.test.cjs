@@ -68,11 +68,15 @@ test('Wutan city retains its mainland identity while the local entrance is named
  s.view.action('scene',{id:'world'});await s.view.renderPromise;assert.equal(s.models.at(-1).nodes.find(n=>n.id==='wutan').name,'乌坦城');
 });
 
-test('clicking the Wutan city marker walks to the real place and displays its map and exit action',async()=>{
+test('the Wutan marker previews the real place and only a confirmed walk visits it once',async()=>{
  const Places=require('../assets/js/place-scenes.js'),s=await ui(fresh(),{get:Places.get,url:Places.url,statusHTML:Places.statusHTML});s.view.action('scene',{id:'wutan'});await s.view.renderPromise;
  const nodes=s.models.at(-1).nodes,city=nodes.find(n=>n.id==='wutan-overview');assert.equal(city.name,'乌坦城');assert.deepEqual([city.x,city.y],[44,79]);assert.equal(city.artOf,'wutan');assert.ok(core.node(data,city.id));
  assert.ok(nodes.some(n=>n.id==='wutan'&&n.name==='乌坦城门'));assert.ok(nodes.some(n=>n.id==='wutan-gate'&&n.name==='城门驿道'));
+ const before=JSON.stringify(s.c);
  await s.view.selectPoint(city.id);await s.view.renderPromise;
+ assert.equal(s.commits,0);assert.equal(JSON.stringify(s.c),before);
+ assert.match(s.host.querySelector('.world-detail').innerHTML,/data-map-action="travel"/);
+ await Promise.all([s.view.action('travel',{}),s.view.action('travel',{})]);
  assert.equal(s.commits,1);assert.equal(s.c.state.locationId,city.id);assert.deepEqual([s.c.state.pose.x,s.c.state.pose.y],[44,79]);assert.ok(s.c.state.visited.includes(city.id));
  const html=s.host.querySelector('.world-detail').innerHTML;assert.match(html,/assets\/images\/world\/world-wutan\.webp/);assert.match(html,/离开乌坦城/);assert.doesNotMatch(html,/places\/wutan-v1\.webp/);
  assert.equal(Places.resolve(s.c.worldState,s.c.state).id,city.id);

@@ -33,31 +33,15 @@ var ProgressionRuntime = (function () {
     const reason = blocked();
     if (reason) throw Error(reason);
     if (before.fingerprint !== fingerprint()) throw Error('当前进度已变化，请重新选择修炼操作');
-    const previous = {player:GameState.player, economy:Economy, gameTime:GameTime,
-      settings:clone(GameState.settings), tavernSettings:clone(tavernState.tavernSettings),
-      snapshots:TimeRewind.snapshots.slice()};
     saving = true;
     try {
-      const chat = typeof getActiveChat === 'function' ? getActiveChat() : null;
-      if (chat) takeSnapshot(chat.messages, chat.variables);
       const player = clone(next.player);
-      GameState.player = player;
-      Economy = next.economy;
-      GameTime = next.gameTime;
-      const time = '第' + GameTime.year + '年' + GameTime.month + '月' + GameTime.day + '日 ' +
-        String(GameTime.hour).padStart(2,'0') + ':' + String(GameTime.minute || 0).padStart(2,'0');
-      player.history = [{time,
-        text:next.message, source:'cultivation'}].concat(player.history || []).slice(0,100);
-      if (!saveToLocalStorage()) throw Error('浏览器未能保存，本次修行已撤回');
-      return true;
-    } catch (error) {
-      GameState.player = previous.player;
-      Economy = previous.economy;
-      GameTime = previous.gameTime;
-      GameState.settings = previous.settings;
-      tavernState.tavernSettings = previous.tavernSettings;
-      TimeRewind.snapshots = previous.snapshots;
-      throw error;
+      const {gameTime, economy} = next;
+      const time = '第' + gameTime.year + '年' + gameTime.month + '月' + gameTime.day + '日 ' +
+        String(gameTime.hour).padStart(2,'0') + ':' + String(gameTime.minute || 0).padStart(2,'0');
+      player.history = [{time, text:next.message, source:'cultivation'}].concat(player.history || []).slice(0,100);
+      return GameTransactions.local({player, economy, gameTime},
+        {snapshot:true, failure:'浏览器未能保存，本次修行已撤回'});
     } finally { saving = false; }
   }
   function refresh() {

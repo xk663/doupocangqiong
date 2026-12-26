@@ -184,7 +184,7 @@ function uiHarness(mode) {
     takeSnapshot:()=>snapshots.push({before:true}),saveToLocalStorage:()=>mode!=='failure'};
   if(mode==='sending')c.tavernState.isSending=true;
   if(mode==='lore')c.tavernState.isEditingLore=true;
-  vm.createContext(c); vm.runInContext(fs.readFileSync(path.join(__dirname,'../assets/js/wutan-journey-ui.js'),'utf8'),c);
+  require('./helpers/game-services.cjs')(c); vm.runInContext(fs.readFileSync(path.join(__dirname,'../assets/js/wutan-journey-ui.js'),'utf8'),c);
   return {c,notices};
 }
 

@@ -56,24 +56,14 @@ var WutanJourneyUI = (function() {
   function act(action) {
     const reason = blocked();
     if (reason) { showToast(reason,'info'); return false; }
-    const previous = {player:GameState.player,economy:Economy,time:GameTime,settings:GameState.settings,
-      tavern:typeof tavernState !== 'undefined' ? tavernState.tavernSettings : null,
-      snapshots:typeof TimeRewind !== 'undefined' ? TimeRewind.snapshots.slice() : null};
     saving = true;
     let result;
     try {
-      const next = WutanJourneyCore.transition(read(),action);
-      if (typeof takeSnapshot === 'function' && typeof getActiveChat === 'function') {
-        const chat = getActiveChat(); if (chat) takeSnapshot(chat.messages,chat.variables);
-      }
-      GameState.player = next.player; Economy = next.economy; GameTime = next.gameTime;
-      if (!saveToLocalStorage()) throw Error('浏览器未能保存，委托行动已撤回');
-      result = next.message;
+      const {player, economy, gameTime, message} = WutanJourneyCore.transition(read(),action);
+      GameTransactions.local({player, economy, gameTime},
+        {snapshot:true, failure:'浏览器未能保存，委托行动已撤回'});
+      result = message;
     } catch (error) {
-      GameState.player = previous.player; Economy = previous.economy; GameTime = previous.time;
-      GameState.settings = previous.settings;
-      if (typeof tavernState !== 'undefined') tavernState.tavernSettings = previous.tavern;
-      if (previous.snapshots) TimeRewind.snapshots = previous.snapshots;
       showToast(error.message,'error');
       return false;
     } finally { saving = false; render(); }

@@ -18,11 +18,11 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: npm
       - run: npm ci
+      - run: npm run check:modules
       - run: npm test
         env:
           BACKEND_LOG_LEVEL: silent
       - run: npm run check:release
-      - run: npm run build:vercel
   redis-integration:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest

@@ -1494,7 +1494,6 @@ P4 投入: 16-20 小时  → 收益: 长期竞争力, 用户体验 [ROI: 6/10]
 
 ### 监控和分析
 - [Sentry](https://sentry.io/) - 错误追踪
-- [Vercel Analytics](https://vercel.com/analytics) - 性能监控
 - [DataDog](https://www.datadoghq.com/) - 全栈监控
 
 ---

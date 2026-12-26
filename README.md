@@ -54,11 +54,13 @@ node tools/serve.cjs
 
 当前本机已配置自有应用并通过真实 Discord 授权及类脑成员核验，8090 使用授权入口。运行此服务的 Node 进程需要能访问 Discord 官方 API；受限沙箱可能阻止联网。
 
-Vercel 部署使用 `vercel.json` 和固定的静态发布目录 `dist/vercel`。正式域名、Discord 回调和共享 Redis 的配置，以及 Preview 验收方式见 [Vercel 部署](docs/hosting/discord-community-auth.md#vercel-部署)。从旧域名迁移前，请在旧站导出存档，然后到新站的「存档」中导入。
+正式服务器部署使用 Node 授权入口。生产环境可通过 `STATIC_ROOT` 指向已验收的本地发布目录，并配置共享 Redis 支持多进程或多服务器。更换域名或端口前，请先导出旧站存档，再到新站的「存档」中导入。
 
 ### Gemini / AI Studio 本机反代
 
 接口类型选择 **Gemini 原生 / AI Studio 反代**，地址填写自己的本机服务（例如 http://localhost:8080），密钥仅在本机设置中输入。需要解决浏览器跨域时，使用本项目服务器并勾选“本机反代同源通道”。该通道固定转发至 localhost:8080 的 Gemini 原生路径，不是任意目标代理。GitHub Pages 等纯静态托管没有此通道。详见 [Gemini 原生接入](docs/chat/gemini-native.md)。
+
+如需接入自己的服务，可查看[自建后端接入与函数调用方案](docs/chat/custom-backend.md)。渠道卡片显示聊天和模型列表路径，路由测试可单独验证流式回复。当前前端只接收最终正文，函数调用可由自建后端完成。
 
 回复下的“路由检测”显示请求模型、接口报告模型及同一响应内的标识冲突。API 设置中的“路由测试”可单独发送一道算术题，查看渠道是否可用及耗时。打开面板不会发起模型调用。详见 [模型路由检测](docs/chat/model-route-check.md)。
 
@@ -86,7 +88,7 @@ LLM 请求会把组装后的聊天和启用资料发送至你选择的模型服�
 
 ```text
 doupocangqiong/
-├── index.html                 # 主入口与回合控制
+├── index.html                 # 主入口与脚本加载顺序
 ├── map.html                   # 地图独立演示入口
 ├── assets/
 │   ├── css/                   # 标题、地图、驻地、排行榜、概要、预设等样式
@@ -101,9 +103,19 @@ doupocangqiong/
 │   ├── fonts/                 # 自托管 Noto 子集字体（tools/font-subset.py 生成）
 │   ├── data/                  # 地图与图集配置
 │   └── js/
+│       ├── game-core.js       # 页面调度、创角与回合入口
+│       ├── turn-engine.js     # 请求归属、阻断、重演与回合提交
+│       ├── turn-modules.js    # 玩法注册、提示词、控制块清理与结算顺序
+│       ├── turn-effects.js    # 在工作副本上结算模型回复
+│       ├── turn-runtime.js    # 游戏依赖、模型调用和流式显示
+│       ├── game-state.js      # 运行状态、角色与回溯快照
+│       ├── game-storage.js    # 自动进度、数据库和启动恢复
+│       ├── game-transactions.js # 进度提交、取消与失败回滚
+│       ├── game-tabs.js       # 多标签页写入权与接管
 │       ├── tavern-core.js     # 提示词、上下文预算、请求与流式解析
 │       ├── doupo-content.js   # 斗破静态目录与默认设定
-│       ├── feature-modules.js # 可信模块依赖与按需加载
+│       ├── practice-core.js   # 静修记录规则，随驻地上下文加载
+│       ├── feature-modules.js # 回合规则与页面资源的分开加载和去重
 │       ├── feature-runtime.js # 玩法开关、持久化与入口衔接
 │       ├── preset-core.js     # 预设导入导出、字段校验与采样映射
 │       ├── preset-ui.js       # 预设草稿工作台
@@ -147,6 +159,7 @@ node --test tests/*.test.cjs
 | 内容 | 说明 |
 | --- | --- |
 | 架构边界 | [聊天核心、内容与可选玩法](docs/architecture/feature-modules.md) |
+| 架构重构 | [第一阶段 · 状态与提交规则](docs/architecture/game-services.md) · [第二阶段 · 独立回合引擎](docs/architecture/turn-engine-plan.md) · [第三阶段 · 回合玩法模块](docs/architecture/turn-modules.md) · [第四阶段 · 上下文与页面资源](docs/architecture/feature-loading.md) · [第五阶段 · ES Modules 与类型检查](docs/architecture/es-modules.md) · [第六阶段 · 世界观内容包](docs/architecture/content-packs.md) |
 | 预设与请求 | [预设工作台](docs/chat/preset-workbench.md) · [世界书与请求组装](docs/chat/tavern-request-wiring.md) |
 | 模型接口 | [Gemini 原生](docs/chat/gemini-native.md) · [聊天内核](docs/chat/chat-core-optimization.md) |
 | 世界与角色 | [创角](docs/gameplay/character-creation-redesign.md) · [地图架构](docs/world/world-map.md) · [动态移动](docs/world/world-movement.md) |
@@ -161,7 +174,7 @@ node --test tests/*.test.cjs
 
 运行 `node tools/release.cjs` 检查发布引用和未跟踪文件；`node tools/release.cjs --build` 生成独立本地发布目录。发布包排除测试、旧入口和暂留本地的素材，不自动上线。Git 部署前使用 `--require-tracked` 检查是否遗漏运行文件。
 
-源码目录逐个模块加载脚本和样式，开发时无需构建。发布包（`--build` 与 `--vercel`）由 `tools/bundle.cjs` 按入口页原有顺序把首屏脚本和样式各合并为一个文件（`assets/js/app.js`、`assets/css/app.css`，带内容指纹 `?v=`），首屏请求从约 80 个降到 8 个；懒加载模块不变。要在合并后的发布包上跑浏览器回归，给 `tests/game-tabs.browser.cjs` 加 `--root dist/release-…`。
+源码目录可直接运行。静修和重演校验的开发源位于 `src/`，修改后运行 `npm run build:modules`，发布前运行 `npm run check:modules`。其余经典脚本仍可直接编辑。发布包由 `tools/bundle.cjs` 按入口页原有顺序把首屏脚本和样式各合并为一个文件（`assets/js/app.js`、`assets/css/app.css`，带内容指纹 `?v=`），首屏请求从约 80 个降到 8 个；懒加载模块不变。要在合并后的发布包上跑浏览器回归，给 `tests/game-tabs.browser.cjs` 加 `--root dist/release-…`。
 
 ## 历史改动记录
 
@@ -189,7 +202,7 @@ node --test tests/*.test.cjs
 
 ### 回归验证方法
 
-安装 Node.js 24 后，在项目目录执行；Vercel 适配测试需先运行 `npm ci`：
+安装 Node.js 24 后，在项目目录执行：
 
 ```bash
 node --test tests/creation.test.cjs tests/tavern-core.test.cjs
@@ -216,3 +229,7 @@ node --test tests/creation.test.cjs tests/tavern-core.test.cjs
 ### 世界书校订 V3
 
 默认世界书由261条整理为202条，覆盖人物、地点、势力、修行、功法、资源、异火等10类。后期秘闻默认关闭，支持别名搜索和分类筛选；升级自动备份旧书，并保护自定义正文。迁移规则、资料边界及验证结果见[世界书校订说明](docs/chat/lore-catalog-v3.md)。
+
+### 世界观内容包
+
+第六阶段将世界观资料注册为可替换内容包。当前内置 `doupo` 包，携带斗破目录、题材说明、叙事规则摘要和世界书来源标识；其他题材可以通过 `ContentPackCore.register()` 提供自己的条目并生成标准世界书。地图、创角数值和专用结算仍由题材规则服务负责，内容包不会把它们伪装成通用规则。接口、扩展流程和兼容边界见[世界观内容包](docs/architecture/content-packs.md)。
