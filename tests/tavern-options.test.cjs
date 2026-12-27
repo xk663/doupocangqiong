@@ -12,7 +12,7 @@ function setup(){
   const input={value:''},typing=node('div'),sent=[];
   const state={TavernCore:core,GameState:{player:{name:'旅人'},settings:{}},tavernState:{tavernSettings:{}},
     document:{createDocumentFragment:()=>node('fragment'),createElement:node,getElementById:id=>id==='tavern-input'?input:typing},
-    applyRegexScripts:text=>text,sendTavernMessage:()=>sent.push(input.value),ensureCurrent(){}};
+    applyRegexScripts:text=>text,sendTavernMessage(){sent.push(input.value);input.value='';},ensureCurrent(){}};
   require('./helpers/game-services.cjs')(state);
   for(const name of ['getOutputTags','parseGameModeOutput','parseBranchOptions','buildAssistantMessageDOM','selectTavernOption','assembleTavernPrompt']){
     const match=html.match(new RegExp('function '+name+'\\([^]*?\\n\\}'));
@@ -40,6 +40,7 @@ for(const format of ['branches','legacy'])test(format+' options render and click
   const msg={content:'## maintext\n你走到城门。\n\n'+suffix+'\n\n## sum\n抵达城门。'};
   const original=msg.content,nodes=flatten(state.buildAssistantMessageDOM(msg));
   assert.equal(nodes.find(n=>n.className==='msg-maintext').textContent,'你走到城门。');
+  assert.match(nodes.find(n=>n.className==='msg-option-caption').textContent,/点击立即推演/);
   const buttons=nodes.filter(n=>n.tag==='button');
   assert.deepEqual(buttons.map(n=>n.textContent),options);
   buttons.forEach(n=>n.onclick());assert.deepEqual(sent,options);

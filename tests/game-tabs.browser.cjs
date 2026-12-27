@@ -85,6 +85,11 @@ async function main() {
       return states.includes('writer') && states.includes('reader') && tabs[states.indexOf('writer')];
     },'simultaneous startup');
     const a=owner, b=tabs.find(t=>t!==owner); await writer(a);
+    if(process.argv.includes('--player-flow')){
+      await require('./player-flow.browser.cjs')({a,b,send,until,writer});
+      await send('Browser.close').catch(()=>{});
+      return;
+    }
     if(process.argv.includes('--theme')){
       await require('./theme.browser.cjs')({a,b,send,until,url});
       await send('Browser.close').catch(()=>{});

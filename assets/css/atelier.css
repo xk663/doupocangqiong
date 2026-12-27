@@ -88,6 +88,10 @@
 .msg-thinking-fold { color:var(--ink-muted); margin-bottom:var(--space-2) }
 .msg-thinking-fold summary { color:inherit; font-size:var(--fs-small); min-height:var(--tap-size); padding:10px 0 }
 .msg-thinking-fold .think-content { border-color:var(--gold-2); font-size:var(--fs-small); line-height:1.8 }
+.msg-option-caption { margin:12px 0 6px; font-size:var(--fs-small); color:var(--ink-muted); line-height:1.6 }
+.draft-choice-copy { margin:12px 0; color:var(--ink); line-height:1.75 }
+.draft-choice-text { background:var(--paper-tint); border-left:3px solid var(--jade-ink); padding:12px 16px; margin:12px 0; max-height:35dvh; overflow:auto }
+.tavern-heading p { overflow-wrap:anywhere }
 .msg-option-btn { background:var(--paper-1); border-color:var(--line-strong); color:var(--ink); font-size:var(--fs-body); padding:10px 16px; border-radius:var(--radius-control) }
 .msg-option-btn:enabled:hover,.msg-option-btn:focus-visible { background:var(--paper-tint); border-color:var(--action) }
 .tavern-input-bar {

@@ -190,6 +190,13 @@ h1,h2,h3,h4{font-family:var(--font-serif);color:var(--text-primary);font-weight:
 }
 .modal-close:hover {color:var(--danger-ink);background:var(--seal-soft)}
 .modal-content > :is(h2,h3):first-of-type {padding-inline-end:var(--tap-size)}
+.title-info-content { font-size:var(--fs-body); line-height:1.8; color:var(--ink); margin-top:12px }
+.title-info-content article { margin-top:16px; padding-top:14px; border-top:1px solid var(--line) }
+.title-info-content header { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:4px 12px }
+.title-info-content strong { color:var(--gold-ink); font-family:var(--font-serif); font-size:1.12em }
+.title-info-content time { color:var(--ink-muted); font-size:var(--fs-small) }
+.title-info-content ul { padding-left:1.3em; margin:6px 0 }
+.title-info-content p { margin-top:6px }
 .modal-content > footer {
   position:sticky; bottom:0; display:flex; justify-content:flex-end; gap:var(--space-2);
   flex-wrap:wrap; padding-block:var(--space-3); border-top:1px solid var(--line); background:var(--paper-1);

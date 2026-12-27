@@ -10,9 +10,14 @@ function setup(){
   function node(id,className,parent){
     const classes=new Set(className.split(' '));
     const el={id,parent,connected:true,classes,classList:{add:name=>classes.add(name),remove:name=>classes.delete(name),contains:name=>classes.has(name)},remove(){this.connected=false;for(const child of nodes.filter(n=>n.parent===this))child.remove();}};
+    Object.assign(el,{querySelector:()=>null,setAttribute(){},focus(){},contains:()=>false});
     nodes.push(el);return el;
   }
   const document={
+    querySelectorAll(selector){
+      if(selector==='.modal-overlay:not([inert])'&&upperModal)return [{id:'modal-test'}];
+      return [];
+    },
     querySelector(selector){
       if(selector==='dialog[open]')return upperDialog?{}:null;
       if(selector==='.modal-overlay.show')return upperModal?{}:null;
@@ -30,11 +35,12 @@ function setup(){
   const sandbox={document,settingsActiveTab:'core',settingsTabLabels:{core:'核心'},settingsTabIcons:{},settingsTabShortLabels:{core:'核心'},requestAnimationFrame:fn=>frames.push(fn),setTimeout:(fn,ms)=>{timers.push({fn,ms});},renderSettingsTab(){document.getElementById('settings-body').rendered=true;}};
   const source=appSource();
   const start=source.indexOf('function openSettings()'),end=source.indexOf('function switchSettingsTab(',start);
-  const escStart=source.indexOf("  document.addEventListener('keydown', function(e) {",source.indexOf('// ESC to close settings panel'));
-  const escEnd=source.indexOf('\n  });',escStart)+7;
-  assert.ok(start>0&&end>start&&escStart>0&&escEnd>escStart);
-  vm.createContext(sandbox);vm.runInContext(source.slice(start,end)+'\n'+source.slice(escStart,escEnd),sandbox);
-  return {open:sandbox.openSettings,close:sandbox.closeSettings,escape:event=>events.keydown({key:'Escape',...event}),nodes,document,timers,
+  const focus=source.slice(source.indexOf('var ModalFocus ='),source.indexOf('function showModal(content)'));
+  assert.ok(start>0&&end>start&&focus);
+  sandbox.closeModal=()=>{};
+  vm.createContext(sandbox);
+  vm.runInContext(focus+source.slice(start,end),sandbox);
+  return {open:sandbox.openSettings,close:sandbox.closeSettings,escape:event=>events.keydown({key:'Escape',preventDefault(){},...event}),nodes,document,timers,
     flushFrames(){while(frames.length)frames.shift()();},
     flushTimers(){while(timers.length)timers.shift().fn();},
     count:id=>nodes.filter(n=>n.connected&&n.id===id).length,

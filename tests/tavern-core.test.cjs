@@ -213,7 +213,7 @@ test('Ollama terminal records and JSON fallback respect explicit truncation on a
 function sceneGame() {
   const requests=[];
   let reply='待客如常。';
-  const h=context([...turnFunctions,'assembleTavernPrompt','sendTavernMessage','callLLM','callLLMStream','resolveModel','getTavernApi'],{
+  const h=context([...turnFunctions,'assembleTavernPrompt','selectTavernOption','sendTavernMessage','continueTavernStream','callLLM','callLLMStream','resolveModel','getTavernApi'],{
     ResidenceCore:require('../assets/js/residence-core.js'),PresetCore:require('../assets/js/preset-core.js'),
     TavernCore:{...core,request:(api,msgs,opts,chunk)=>core.request(api,msgs,opts,chunk,async(url,req)=>{
       requests.push({url,body:JSON.parse(req.body)});
@@ -230,6 +230,67 @@ function sceneGame() {
   s.GameState.settings.sceneDialogue={map:'map',residence:'residence'};
   return {...h,requests,respond(text,updates=[]){reply=text+'<residence_updates>'+JSON.stringify(updates)+'</residence_updates>';}};
 }
+
+test('connection preflight honors primary, secondary, explicit and scene routes, rejecting malformed endpoints locally',async()=>{
+  const h=sceneGame(), s=h.state, configs=s.GameState.settings;
+  configs.activeSecondaryApi='residence';
+  assert.equal(core.connection(configs,{purpose:'secondary'}).model,'residence-model');
+  assert.equal(core.connection(configs,{apiId:'map',model:'override'}).model,'override');
+  assert.throws(()=>core.connection(configs,{apiId:'gone'}),/停用/);
+  assert.throws(()=>core.connection({apis:[{url:'https://api.openai.com/v1'}]}),/Key/);
+  for(const url of ['','wrong','file:///fixture'])assert.throws(()=>core.connection({apis:[{url}]}),/地址/);
+  assert.throws(()=>core.connection({apis:[{url:'https://sample.invalid',backend:'gemini'}]},{model:'!'}),/模型/);
+  assert.equal(core.connection({apis:[{url:'http://localhost:11434',backend:'ollama'}]}).api.backend,'ollama');
+  const input=h.el('tavern-input');
+  input.value='先询问药师';
+  s.tavernState.presets[0].settings.apiId='gone';
+  await s.sendTavernMessage();
+  assert.equal(s.getActiveChat().messages.length,0);
+  assert.equal(input.value,'先询问药师');
+  s.tavernState.activeChatId=null;
+  s.createNewTavernChat=()=>assert.fail('must not create a chat offline');
+  await s.sendTavernMessage();
+  assert.equal(h.records.size,0);
+  assert.equal(h.requests.length,0);
+});
+
+test('offline opening blocks every action before input, rewind or failure writes, then sends exactly once',async()=>{
+  const h=sceneGame(), s=h.state, input=h.el('tavern-input');
+  const options=require('../assets/js/creation-rules.js').places.find(p=>p.id==='qingshan').options;
+  const chat=s.getActiveChat();
+  chat.messages.push(s.createChatMessage('assistant','## maintext\n青山镇\n## option\n'+options.join('\n')));
+  s.GameState.settings.apis.forEach(api=>api.enabled=false);
+  s.TavernFailureUI=require('../assets/js/tavern-failure-ui.js').create();
+  s.takeSnapshot=()=>s.TimeRewind.snapshots.push({});
+  const snapshot=()=>JSON.stringify([s.getActiveChat(),s.TimeRewind,s.GameState.player,s.GameState.openWorldState,s.WorldState,
+    h.requests.length,h.records.size,s.TavernFailureUI.get(chat.id)]);
+  const before=snapshot();
+  for(const option of options){
+    input.value='';
+    await s.selectTavernOption(option);
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(s.getActiveChat().messages.length,1);
+    assert.equal(snapshot(),before);
+    assert.equal(input.value,option);
+  }
+  input.value='打听采药的路线';
+  await s.sendTavernMessage();
+  await s.continueTavernStream();
+  assert.equal(snapshot(),before);
+  assert.equal(input.value,'打听采药的路线');
+  s.GameState.settings.apis=[{id:'local',url:'http://localhost:11434/v1',backend:'openai'}];
+  s.tavernState.presets[0].settings.stream_openai=false;
+  await s.sendTavernMessage();
+  assert.equal(h.requests.length,1);
+  assert.equal(h.requests[0].body.model,'gpt-4o-mini');
+  assert.deepEqual(s.getActiveChat().messages.map(m=>m.role),['assistant','user','assistant']);
+  assert.equal(input.value,'');
+  assert.equal(s.TimeRewind.snapshots.length,1);
+  s.GameState.settings.apis=[];
+  const sent=snapshot();
+  await s.regenerateLastTavern();
+  assert.equal(snapshot(),sent);
+});
 
 test('map and residence drafts use their configured HTTP endpoints and resolve one evidenced visit in the main chat',async()=>{
   const h=sceneGame(),s=h.state,input=h.el('tavern-input');
@@ -256,6 +317,10 @@ test('map and residence drafts use their configured HTTP endpoints and resolve o
   assert.equal(s.GameState.player.sceneAgenda.items[0].status,'done');
   await s.runTavernTurn('',true);
   assert.equal(s.GameState.player.residence.events.length,1);assert.equal(s.getActiveChat().messages.length,4);
+  const sent=h.requests.length, beforeReplay=JSON.stringify(s.getActiveChat());
+  s.GameState.settings.apis.find(api=>api.id==='residence').enabled=false;
+  await s.regenerateLastTavern();
+  assert.equal(h.requests.length,sent);assert.equal(JSON.stringify(s.getActiveChat()),beforeReplay);
   assert.equal(h.records.get('tavernSettings:main').playerState.sceneAgenda.items[0].status,'done');
   assert.doesNotMatch(JSON.stringify(s.getActiveChat()),/LOCAL-SECRET/);
 });
@@ -270,7 +335,8 @@ test('stale scene draft stays editable, disabled routes never silently contact a
   s.GameState.settings.apis.find(a=>a.id==='residence').enabled=true;
   const line='药炉暂时停用。';h.respond(line,[{action:'track',kind:'facility',subject:'药炉',evidence:line}]);
   s.db.tavernSettings.put=async()=>{throw Error('quota');};
-  await s.runTavernTurn('',true);assert.equal(h.requests.length,1);assert.equal(s.GameState.player.sceneAgenda,undefined);
+  assert.equal(s.getActiveChat().messages.length,0);assert.ok(input.sceneDraft);
+  await s.sendTavernMessage();assert.equal(h.requests.length,1);assert.equal(s.GameState.player.sceneAgenda,undefined);
   assert.equal(s.getActiveChat().messages.length,1);
 });
 

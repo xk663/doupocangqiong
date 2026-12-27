@@ -27,6 +27,24 @@ test('response copies and retained failures are bounded; a storage failure leave
  for(let i=0;i<7;i++)ui.record(request('r'+i,'c'+i),Error('失败'));assert.equal(ui.get('c'),null);assert.equal(ui.get('c0'),null);assert.ok(ui.get('c6'));
  store.setItem=()=>{throw Error('quota');};ui.record(request('quota','quota'),Error('无法保存'));assert.ok(ui.get('quota'));assert.match(ui.render('quota').children.map(n=>n.textContent).join(''),/刷新前/);
 });
+test('recovery matches only a saved input and its replay marker, including interrupted regenerations',()=>{
+ const {ui}=setup(),r={...request(),inputId:'action',replayStamp:'stamp'};
+ const row=ui.record(r,Error('断开'));
+ const user={role:'user',id:'action',turnBefore:{},timestamp:31};
+ const chat={id:'c',replayStamp:'stamp',updatedAt:32,messages:[user]};
+ assert.ok(ui.matches(row,chat));
+ assert.ok(ui.matches({chatId:'c',phase:'response',time:34},chat));
+ assert.equal(ui.matches({chatId:'c',phase:'response',time:30},chat),false);
+ assert.equal(ui.matches({...row,inputId:null},chat),false);
+ assert.equal(ui.matches({...row,replayStamp:'another'},chat),false);
+ chat.messages.push({role:'assistant',content:'上次的答复'});
+ assert.ok(ui.matches(row,chat));
+ assert.equal(ui.matches({chatId:'c',phase:'response',time:34},chat),false);
+ let action;
+ const button=ui.render('c',chat,(_,id)=>{action=id;}).children.find(n=>n.tag==='button');
+ button.onclick();assert.equal(action,'action');
+ chat.messages.push({...user,id:'later'});assert.equal(ui.matches(row,chat),false);
+});
 test('malformed saved records and credential lookup failures cannot break failure handling',()=>{
  const {store}=setup();store.setItem('doupo_failed_turns_v1','{"version":1,"rows":[null,{}, {"chatId":"c","body":"x","phase":"constructor"}]}');
  const ui=create({getStorage:()=>store,getSecrets:()=>{throw Error('unavailable');}});assert.equal(ui.get('c'),null);assert.doesNotThrow(()=>ui.record(request(),Error('safe failure')));assert.equal(ui.get('c').message,'safe failure');

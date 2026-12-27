@@ -10,7 +10,7 @@ const core=require('../assets/js/tavern-core.js');
 function harness(){
  const elements=new Map(),storage=new Map(),notices=[];
  function element(id){if(!elements.has(id))elements.set(id,{id,innerHTML:'',textContent:'',style:{},value:'',classList:{add(){},remove(){},toggle(){}},focus(){},setAttribute(){},removeAttribute(){}});return elements.get(id);}
- const sandbox={TitleMenu:require('../assets/js/title-menu.js'),CreationRules:rules,TavernCore:core,DoupoContent:core.clone(require('../assets/js/doupo-content.js')),LoreCatalog:require('../assets/js/lore-catalog.js'),LorebookCore:require('../assets/js/lorebook-core.js'),DoupoUserFlames:require('../assets/js/user-flames.js'),LoreCanon:require('../assets/js/lore-canon.js'),crypto:webcrypto,console:{warn(){},log(){},error(){}},AbortController,URL,URLSearchParams,Blob,FormData,structuredClone,
+ const sandbox={confirm:()=>true,TitleMenu:require('../assets/js/title-menu.js'),CreationRules:rules,TavernCore:core,DoupoContent:core.clone(require('../assets/js/doupo-content.js')),LoreCatalog:require('../assets/js/lore-catalog.js'),LorebookCore:require('../assets/js/lorebook-core.js'),DoupoUserFlames:require('../assets/js/user-flames.js'),LoreCanon:require('../assets/js/lore-canon.js'),crypto:webcrypto,console:{warn(){},log(){},error(){}},AbortController,URL,URLSearchParams,Blob,FormData,structuredClone,
   document:{addEventListener(){},querySelectorAll(){return [];},querySelector(){return null;},getElementById:element},
   localStorage:{getItem(k){return storage.get(k)||null;},setItem(k,v){storage.set(k,v);}},
   setInterval(){return 1;},clearInterval(){},setTimeout(){return 1;},clearTimeout(){},requestAnimationFrame(){},cancelAnimationFrame(){}};
@@ -27,7 +27,7 @@ test('new creation computes a valid budget and nonzero performance from defaults
 });
 test('steps guard incomplete information and cannot advance by repeated next clicks',()=>{
  const {s,p,notices}=harness();s.creationNext();assert.equal(s.creationCurrentStep,0);assert.match(notices.at(-1).message,/姓名/);
- s.CreationUI.field('name','云知微');s.CreationUI.go(5);assert.equal(s.creationCurrentStep,0);assert.match(notices.at(-1).message,/斗气属性/);
+ s.CreationUI.field('name','云知微');s.CreationUI.go(5);assert.equal(s.creationCurrentStep,4);assert.match(notices.at(-1).message,/第 05 步选择斗气主属性/);
  s.CreationUI.attribute('fire');s.CreationUI.go(5);assert.equal(s.creationCurrentStep,5);assert.equal(p.creationStep,5);
 });
 test('revisiting difficulty recalculates costs instead of refunding spent points',()=>{
@@ -41,6 +41,18 @@ test('stat changes clamp to range and available budget; displayed values stay li
  s.updateStat('endurance',0);s.updateStat('strength',20);assert.equal(p.baseStats.strength,10);assert.equal(p.pointsSpent,30);assert.equal(el('perf-stat-pa').textContent,80);
  s.updateStat('speed',-99);assert.equal(p.baseStats.speed,0);s.updateStat('__proto__',20);assert.equal(Object.getPrototypeOf(p.baseStats).polluted,undefined);
 });
+test('stepper, slider, budget, limit and performance follow every change',()=>{
+ const {s,p,el}=harness();
+ s.CreationUI.difficulty('mortal');s.CreationUI.go(3,true);
+ assert.equal(el('stat-more-strength').disabled,true);assert.match(el('stat-budget').textContent,/先降低另一项/);
+ s.CreationUI.nudge('strength',-1);assert.equal(el('stat-more-agility').disabled,false);assert.equal(el('slider-agility').max,6);
+ s.CreationUI.nudge('agility',1);assert.equal(el('stat-more-agility').disabled,true);
+ assert.equal(p.pointsSpent,30);assert.equal(el('stat-val-agility').textContent,6);
+ s.CreationUI.preset('martial');assert.equal(el('slider-strength').value,9);assert.equal(p.performanceStats.hp,120);
+ s.CreationUI.difficulty('normal');s.CreationUI.go(3,true);s.CreationUI.setStat('strength',20);
+ assert.match(el('stat-limit-strength').textContent,/上限/);assert.equal(el('stat-more-strength').disabled,true);
+ assert.equal(el('stat-more-agility').disabled,false);
+});
 test('canon mode removes unsupported choices while free mode keeps legacy IDs available',()=>{
  const {s,p}=harness();s.CreationUI.difficulty('unlimited');s.CreationUI.mode('free');s.CreationUI.pick('race','longhuang');s.CreationUI.pick('identity','formationMaster');s.CreationUI.talent('l6');s.CreationUI.attribute('space');
  assert.equal(p.race,'longhuang');assert.ok(p.talents.includes('l6'));
@@ -51,6 +63,28 @@ test('alchemy checks a fire attribute with a wood trace, not two full attributes
  assert.ok(rules.validate(p,catalog,4).some(e=>e.message.includes('炼药')));
  s.CreationUI.alchemy();assert.deepEqual(Array.from(p.douqiAttributes),['fire']);assert.equal(p.woodAffinity,true);assert.equal(rules.validate(p,catalog,4).length,0);
  s.CreationUI.attribute('water');assert.equal(p.woodAffinity,false);
+});
+test('alchemy cancellation, undo and a second free attribute preserve selection and budget',()=>{
+ const {s,p}=harness(),ui=s.CreationUI;
+ ui.attribute('wind');s.confirm=()=>false;ui.alchemy();
+ assert.deepEqual(Array.from(p.douqiAttributes),['wind']);assert.equal(p.woodAffinity,false);
+ s.confirm=()=>true;ui.alchemy();ui.undoAlchemy();
+ assert.deepEqual(Array.from(p.douqiAttributes),['wind']);assert.equal(p.woodAffinity,false);
+ ui.alchemy();ui.attribute('wind');assert.equal(p.woodAffinity,false);
+ ui.mode('free');ui.attribute('water');ui.alchemy();
+ assert.deepEqual(Array.from(p.douqiAttributes),['fire','water']);assert.equal(p.pointsSpent,40);
+ ui.undoAlchemy();assert.deepEqual(Array.from(p.douqiAttributes),['wind','water']);assert.equal(p.pointsSpent,40);
+ ui.attribute('water');ui.attribute('fire');ui.alchemy();assert.deepEqual(Array.from(p.douqiAttributes),['fire','wind']);
+ ui.undoAlchemy();assert.deepEqual(Array.from(p.douqiAttributes),['wind','fire']);assert.equal(p.woodAffinity,false);
+});
+test('departure review derives the build from current stats and recalculates talent effects',()=>{
+ const {s,p,el}=harness(),ui=s.CreationUI;
+ ui.field('name','林舟');ui.difficulty('mortal');ui.preset('martial');ui.talent('c1');ui.talent('c4');ui.alchemy();ui.go(5);
+ const markup=()=>el('creation-content').innerHTML;
+ assert.match(markup(),/凡人修炼 · 近战 · 2 项天赋 · 生命 132 \/ 斗气 66/);
+ assert.match(markup(),/身强体健、精力充沛/);
+ ui.go(4);ui.talent('c4');ui.go(3);ui.nudge('strength',-1);ui.go(5);
+ assert.equal(p.performanceStats.dp,60);assert.match(markup(),/自定义分配 · 1 项天赋 · 生命 132 \/ 斗气 60/);
 });
 test('talents have real declared bonuses, enforce exclusions and charge the exact tier cost',()=>{
  const {s,p}=harness();s.CreationUI.talent('c1');assert.equal(p.performanceStats.hp,110);assert.equal(p.pointsSpent,30);

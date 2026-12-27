@@ -464,7 +464,7 @@ function confirmCreation() {
   if(GameState.phase!=='creation')return;
   recalculatePoints();updatePerformanceStats();
   var errors=CreationRules.validate(GameState.player,CreationUI.catalog());
-  if(errors.length){showToast(errors[0].message,'error');CreationUI.go(errors[0].step,true);return;}
+  if(errors.length){CreationUI.showError(errors[0]);return;}
   if(tavernState.isLoading||!db){showToast('聊天数据正在准备，请稍后再启程','info');return;}
   document.getElementById('creation-next').disabled=true;
   startGame();
@@ -524,8 +524,7 @@ async function generateOpeningScene() {
   if (tavernState.isLoading || !db) { showToast('聊天数据库仍在加载，请稍后重试', 'error'); return; }
   if (tavernState.isSending) return;
   var openingPlayer=GameState.player;
-  var intro = buildCharacterIntro(), selectedPresetId=tavernState.tavernSettings?.activePresetId||GameState.settings.tavernActivePresetId;
-  var preset=tavernState.presets.find(p=>p.id===selectedPresetId)||tavernState.presets[0];
+  var intro = buildCharacterIntro(), preset = TurnRuntime.openingPreset();
   var chat = createChatSession({name:(GameState.player.name || '修炼者') + ' - 新人生',characterName:'斗破苍穹',presetId:preset ? preset.id : '',lorebookIds:[]});
   var projectConfig=[tavernState.characterCard,...tavernState.chats.map(c=>c.characterCard)]
     .find(card=>card?.loreCardId==='doupo-narrator');
@@ -534,7 +533,7 @@ async function generateOpeningScene() {
     lorebookIds:defaultLore?[defaultLore.id]:[],pausedLorebookIds:[]
   }));
   chat.messages.push(createChatMessage('system',intro));
-  const offline = !getTavernApi('primary');
+  const offline = !!TurnRuntime.connectionIssue(chat);
   if (offline) {
     var origin=CreationRules.places.find(function(x){return x.id===GameState.player.startLocation;})||CreationRules.places[0];
     var mockOpening=origin.opening+'\n\n你是'+GameState.player.name+'，一名刚开始修习的'+getIdentityName()+'。行囊中装着'+GameState.player.inventory.map(function(i){return i.name+'×'+i.qty;}).join('、')+'。眼前的选择不止一条，先从你愿意迈出的那一步开始。';
@@ -599,7 +598,8 @@ async function continueGame() {
     return;
   }
   showView('view-game');GameState.phase='game';initGameWorld();saveToLocalStorage();
-  showToast('欢迎回来，'+GameState.player.name,'info');
+  var greeting = document.querySelector('#game-view-tavern .tavern-heading p');
+  if (greeting) greeting.textContent = '欢迎回来，' + GameState.player.name;
 }
 
 // ==============================
@@ -837,29 +837,88 @@ function openCharacterDetail(name) {
 // MODAL SYSTEM
 // ==============================
 
+// Modal overlays sit above the settings drawer. Exiting layers stay mounted
+// until their animation ends, but no longer participate in keyboard navigation.
+var ModalFocus = (function() {
+  function top() {
+    const layers=document.querySelectorAll('.modal-overlay:not([inert])');
+    if(layers.length)return layers[layers.length-1];
+    const panel=document.getElementById('settings-panel');
+    return panel && !panel.inert && panel.classList.contains('show') ? panel : null;
+  }
+  function enter(layer,dialog,trigger) {
+    layer.returnFocus=trigger;
+    const heading=dialog.querySelector('h1,h2,h3,h4');
+    if(heading){
+      if(!heading.id)heading.id=layer.id+'-heading';
+      dialog.setAttribute('aria-labelledby',heading.id);
+      heading.tabIndex=-1;
+    }else dialog.setAttribute('aria-label','对话框');
+    if(top()===layer)(heading||dialog.querySelector('button:not(:disabled)')||dialog).focus({preventScroll:true});
+  }
+  function leave(layer) {
+    if(!layer||layer.inert)return;
+    const wasTop=top()===layer;
+    layer.classList.remove('show');
+    layer.inert=true;
+    if(!wasTop)return;
+    const parent=top(), trigger=layer.returnFocus;
+    let target=trigger?.isConnected && trigger.getClientRects().length && !trigger.disabled ? trigger : null;
+    if(parent && !parent.contains(target))target=parent.querySelector('[tabindex="-1"],button:not(:disabled)');
+    if(!target && trigger?.closest?.('#tavern-connection'))target=document.getElementById('tavern-input');
+    if(!target && trigger?.closest?.('#creation-connection'))target=document.getElementById('creation-next');
+    target?.focus({preventScroll:true});
+  }
+  function keydown(e) {
+    if(!['Tab','Escape'].includes(e.key)||e.defaultPrevented||e.isComposing||e.keyCode===229||document.querySelector('dialog[open]'))return;
+    const layer=top();
+    if(!layer)return;
+    if(e.key==='Escape'){
+      e.preventDefault();
+      if(e.repeat)return;
+      if(layer.id==='settings-panel')closeSettings();
+      else closeModal(layer.id);
+      return;
+    }
+    const controls=Array.from(layer.querySelectorAll('a[href],button,input,textarea,select,summary,[tabindex],[contenteditable="true"]'))
+      .filter(el=>el.tabIndex>=0&&!el.matches(':disabled')&&!el.closest('[inert],[hidden]')&&
+        el.getClientRects().length&&getComputedStyle(el).visibility==='visible');
+    const index=controls.indexOf(document.activeElement);
+    if(index<0||(e.shiftKey?index===0:index===controls.length-1)){
+      e.preventDefault();
+      (e.shiftKey?controls.at(-1):controls[0])?.focus();
+    }
+  }
+  return {enter,leave,keydown};
+})();
+document.addEventListener('keydown', ModalFocus.keydown);
+
 function showModal(content) {
   var container = document.getElementById('modals-container');
-  var id = 'modal-' + Date.now();
+  var id = 'modal-' + crypto.randomUUID();
+  var trigger = document.activeElement;
   container.insertAdjacentHTML('beforeend',
     '<div class="modal-overlay" id="' + id + '" onclick="if(event.target===this)closeModal(' + TavernCore.handlerArg(id) + ')">' +
-      '<div class="modal-content">' +
+      '<div class="modal-content" role="dialog" aria-modal="true" tabindex="-1">' +
         '<button class="modal-close" type="button" aria-label="关闭弹窗" onclick="closeModal(' + TavernCore.handlerArg(id) + ')">' +
           '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>' +
         '</button>' +
         content +
       '</div>' +
     '</div>');
+  var el = document.getElementById(id);
+  ModalFocus.enter(el,el.querySelector('.modal-content'),trigger);
   requestAnimationFrame(function() {
-    var el = document.getElementById(id);
-    if (el) el.classList.add('show');
+    if (el.isConnected && !el.inert) el.classList.add('show');
   });
+  return el;
 }
 
 function closeModal(id) {
   var el = document.getElementById(id);
   if (typeof PresetUI !== 'undefined' && PresetUI.guardClose(el, function() { closeModal(id); })) return;
-  if (el) {
-    el.classList.remove('show');
+  if (el && !el.inert) {
+    ModalFocus.leave(el);
     setTimeout(function() { if (el.parentNode) el.remove(); }, 250);
   }
 }
@@ -893,11 +952,20 @@ var settingsTabIcons = {
   'depth': '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z"/></svg>'
 };
 
+function openConnectionSettings() {
+  settingsActiveTab = 'core';
+  openSettings();
+  var title = document.getElementById('connection-heading');
+  title?.focus({preventScroll:true});
+  title?.scrollIntoView({block:'start',behavior:'instant'});
+}
+
 function openSettings() {
   // Remove any existing settings panel
   var existing = document.querySelector('.settings-overlay');
   if (existing) existing.remove();
   var existingPanel = document.getElementById('settings-panel');
+  var trigger = existingPanel?.contains(document.activeElement) ? existingPanel.returnFocus : document.activeElement;
   if (existingPanel) existingPanel.remove();
 
   var tabsHtml = '';
@@ -911,12 +979,12 @@ function openSettings() {
 
   var html =
     '<div class="settings-overlay show" id="settings-overlay" onclick="closeSettings()"></div>' +
-    '<div class="settings-panel show" id="settings-panel">' +
+    '<div class="settings-panel show" id="settings-panel" role="dialog" aria-modal="true" aria-labelledby="settings-header-title" tabindex="-1">' +
       '<div class="settings-tab-sidebar" id="settings-tab-sidebar">' + tabsHtml + '</div>' +
       '<div class="settings-content-area">' +
         '<div class="settings-content-header">' +
           '<h3 id="settings-header-title">' + settingsTabLabels[settingsActiveTab] + '</h3>' +
-          '<button class="settings-close-btn" onclick="closeSettings()">' +
+          '<button type="button" class="settings-close-btn" aria-label="关闭偏好设置" onclick="closeSettings()">' +
             '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>' +
           '</button>' +
         '</div>' +
@@ -926,8 +994,10 @@ function openSettings() {
 
   document.body.insertAdjacentHTML('beforeend', html);
   renderSettingsTab(settingsActiveTab);
-  // Animate in
+  var opened = document.getElementById('settings-panel');
+  ModalFocus.enter(opened,opened,trigger);
   requestAnimationFrame(function() {
+    if (opened.inert || opened !== document.getElementById('settings-panel')) return;
     var overlay = document.getElementById('settings-overlay');
     var panel = document.getElementById('settings-panel');
     if (overlay) overlay.classList.add('show');
@@ -939,7 +1009,12 @@ function closeSettings() {
   var overlay = document.getElementById('settings-overlay');
   var panel = document.getElementById('settings-panel');
   if (overlay) overlay.classList.remove('show');
-  if (panel) panel.classList.remove('show');
+  if (!panel || panel.inert) return;
+  if (typeof GameState !== 'undefined') {
+    if (GameState.phase === 'creation' && creationCurrentStep === 5) CreationUI.refreshConnection();
+    if (GameState.phase === 'game') TurnRuntime.refreshConnection();
+  }
+  ModalFocus.leave(panel);
   setTimeout(function() {
     if (overlay) overlay.remove();
     if (panel) panel.remove();
@@ -1144,7 +1219,7 @@ function buildProtocolSystemPrompt() {
 }
 
 function renderSettingsCore(body) {
-  body.innerHTML='<div class="core-settings-grid"><section><div class="settings-section-title">外观主题</div><div class="settings-card" style="margin-bottom:16px;"><p class="wiring-help" style="margin-top:0;">阅读区配色；标题页与侧栏保持固定的玄墨仪式色。</p><div class="theme-choice" role="radiogroup" aria-label="阅读区主题"><button type="button" data-theme-choice="auto" onclick="setThemeChoice(this.dataset.themeChoice)">跟随系统</button><button type="button" data-theme-choice="light" onclick="setThemeChoice(this.dataset.themeChoice)">暖纸白</button><button type="button" data-theme-choice="night" onclick="setThemeChoice(this.dataset.themeChoice)">玄墨夜</button></div></div><div class="settings-section-title">连接与备份</div><p class="wiring-help">按步骤配置，填写后自动保存；模型查询只验证列表接口，不消耗聊天额度。</p><div id="api-cards-container"></div><div class="api-actions"><button class="settings-action-btn" onclick="addNewApi()">添加接口</button><button class="text-btn" onclick="forceSaveAllSettings()">保存全部配置</button></div><div id="discord-settings-container"></div></section><section><div class="settings-section-title">正文规则</div>'+buildProtocolCards()+'</section></div>';
+  body.innerHTML='<div class="core-settings-grid"><section><div class="settings-section-title">外观主题</div><div class="settings-card" style="margin-bottom:16px;"><p class="wiring-help" style="margin-top:0;">阅读区配色；标题页与侧栏保持固定的玄墨仪式色。</p><div class="theme-choice" role="radiogroup" aria-label="阅读区主题"><button type="button" data-theme-choice="auto" onclick="setThemeChoice(this.dataset.themeChoice)">跟随系统</button><button type="button" data-theme-choice="light" onclick="setThemeChoice(this.dataset.themeChoice)">暖纸白</button><button type="button" data-theme-choice="night" onclick="setThemeChoice(this.dataset.themeChoice)">玄墨夜</button></div></div><div class="settings-section-title" id="connection-heading" tabindex="-1">连接与备份</div><p class="wiring-help">按步骤配置，填写后自动保存；模型查询只验证列表接口，不消耗聊天额度。</p><div id="api-cards-container"></div><div class="api-actions"><button class="settings-action-btn" onclick="addNewApi()">添加接口</button><button class="text-btn" onclick="forceSaveAllSettings()">保存全部配置</button></div><div id="discord-settings-container"></div></section><section><div class="settings-section-title">正文规则</div>'+buildProtocolCards()+'</section></div>';
   renderApiCards();renderSettingsDiscord(document.getElementById('discord-settings-container'));
   syncThemeChoice();
   if(typeof ProgressionRuntime!=='undefined')ProgressionRuntime.mountSettings(body);
@@ -1583,8 +1658,8 @@ function syncApiToCloud() {
 
 function closeAllModals() {
   if (typeof PresetUI !== 'undefined' && PresetUI.guardClose(null, closeAllModals)) return;
-  document.querySelectorAll('.modal-overlay').forEach(function(m) {
-    m.classList.remove('show');
+  Array.from(document.querySelectorAll('.modal-overlay:not([inert])')).reverse().forEach(function(m) {
+    ModalFocus.leave(m);
     setTimeout(function() { if (m.parentNode) m.remove(); }, 250);
   });
 }
@@ -1617,10 +1692,23 @@ function syncTavernSettingsFromLocal() {
 // ==============================
 
 function openChangelog() {
-  showModal('<h3 style="margin-bottom:12px;">更新日志</h3><div class="title-info-content"></div>');
+  const entries = Array.isArray(TitleMenu.releases) ? TitleMenu.releases : [];
+  const body = entries.map(row =>
+    '<article><header><strong>'+escapeHtml(row.version)+'</strong><time>'+escapeHtml(row.date)+'</time></header>'+
+    '<ul>'+row.changes.map(change=>'<li>'+escapeHtml(change)+'</li>').join('')+'</ul>'+
+    '<p><b>存档兼容</b>　'+escapeHtml(row.saves)+'</p></article>'
+  ).join('');
+  showModal('<h3>更新日志</h3><div class="title-info-content">'+
+    (body ? '<p>以下为本卷的开发记录，线上版本以实际部署为准。</p>'+body :
+      '<p>本卷暂无可显示的更新记录。可在「关于此卷」查看游玩和备份方法。</p>')+'</div>');
 }
 function openAbout() {
-  showModal('<h3 style="margin-bottom:12px;">关于此卷</h3><div class="title-info-content"></div>');
+  showModal('<h3>关于此卷</h3><div class="title-info-content">'+
+    '<p>写下名字，选择出身、天赋与行囊，从斗气大陆的一处城镇启程。</p>'+
+    '<article><strong>离线体验</strong><p>无需连接模型即可创建角色、阅读本地开场、查看人物与物品。推演新剧情、续写和重演需要连接模型。</p></article>'+
+    '<article><strong>连接模型</strong><p>打开「偏好设置 → 核心 → 连接与备份」，添加并启用接口，按服务要求填写地址、密钥和模型。回到对话后，确认草稿再点「推演」。</p></article>'+
+    '<article><strong>保存与迁移</strong><p>进度保存在当前浏览器的本地存储和 IndexedDB 中。返回首页会保存进度，点「存档」可另留一份手动快照。</p>'+
+    '<p>清理网站数据或更换设备前，请在「连接与备份 → 存档与备份」导出当前进度。存档不含接口密钥。</p></article></div>');
 }
 
 // ==============================
@@ -2612,7 +2700,7 @@ function addHistory(text) {
 function returnToTitle() {
   showModal(
     '<h3 style="margin-bottom:12px;">返回主页面</h3>' +
-    '<p style="font-size:13px;color:var(--text-body);margin-bottom:16px;">游戏进度将自动存档，是否确认返回？</p>' +
+    '<p style="font-size:13px;color:var(--text-body);margin-bottom:16px;">返回前会保存可继续的进度，手动存档数量不变。确认返回吗？</p>' +
     '<div style="display:flex;gap:10px;justify-content:flex-end;">' +
       '<button class="text-btn" onclick="closeAllModals()">取消</button>' +
       '<button class="summary-action-btn" onclick="confirmReturnToTitle()">确认返回</button>' +
@@ -2620,19 +2708,24 @@ function returnToTitle() {
   );
 }
 
-function confirmReturnToTitle() {
-  closeAllModals();
+async function confirmReturnToTitle() {
+  if (GameState.phase !== 'game' || confirmReturnToTitle.pending) return false;
   stopTavernStream();
   if (tavernState.isSending) { showToast('推演正在停止，请稍后再次返回', 'info'); return; }
-  if (!createSave()) return;
+  confirmReturnToTitle.pending = true;
+  try {
+    if (!await SaveManager.saveProgress()) return false;
+  } finally { confirmReturnToTitle.pending = false; }
+  closeAllModals();
   GameState.phase = 'title';
   showView('view-title');
-  showToast('已返回主页面，进度已保存');
+  showToast('已返回主页面，进度已保存','success');
   // Reset sidebar active
   document.querySelectorAll('.sidebar-btn').forEach(function(b) { b.classList.remove('active'); });
   var worldmapBtn = document.querySelector('[data-view="worldmap"]');
   if (worldmapBtn) worldmapBtn.classList.add('active');
   if (typeof TitleMenu !== 'undefined') TitleMenu.render();
+  return true;
 }
 
 // ==============================
@@ -2799,8 +2892,8 @@ function prepareTavernRequest(chat, content, history, preview, questPlayer, gene
   });
   var requestOptions=TavernCore.presetOptions(selection.preset);
   if(scene)SceneDialogue.route(requestOptions,scene);
-  var selectedApi=requestOptions.apiId?(GameState.settings.apis||[]).find(a=>a.id===requestOptions.apiId&&a.enabled!==false):(typeof getTavernApi==='function'?getTavernApi('primary'):(GameState.settings.apis||[]).find(a=>a.enabled!==false));
-  var wire=selectedApi?TavernCore.requestBody(selectedApi,result.messages,Object.assign({},requestOptions,{model:typeof resolveModel==='function'?resolveModel(selectedApi,requestOptions):requestOptions.model||selectedApi.model}),requestOptions.stream):null;
+  var selectedApi=TavernCore.apiFor(GameState.settings,requestOptions);
+  var wire=selectedApi?TavernCore.requestBody(selectedApi,result.messages,Object.assign({},requestOptions,{model:TavernCore.modelFor(selectedApi,requestOptions)}),requestOptions.stream):null;
   return {chatId:chat.id||null,selection:selection,result:result,requestOptions:requestOptions,wire:wire,parameterReport:TavernCore.presetReport(selection.preset,selectedApi?.backend||'openai')};
 }
 
@@ -2905,36 +2998,18 @@ function StreamParser() { return TavernCore.streamParser();
 
 // -- API Router (SillyTavern-style routing) --
 function getTavernApi(purpose) {
-  var settings = GameState.settings;
-  var apis = (settings.apis || []).filter(function(a) { return a.enabled !== false; });
-  var preferred = purpose === 'secondary' ? settings.activeSecondaryApi : settings.activeApi;
-  return apis.find(function(a) { return a.id === preferred; }) || apis[0] || null;
+  return TavernCore.apiFor(GameState.settings,{purpose});
 }
 
-// Resolve model with provider-aware fallback (DeepSeek keys → deepseek-chat, etc.)
 function resolveModel(api, opts) {
-  opts = opts || {};
-  if (opts.model) return opts.model;
-  if (api.model) return api.model;
-  if(api.backend==='gemini')return 'gemini-3.8-flash';
-  // Detect DeepSeek by key format (sk- + 32 hex) or URL
-  var key = api.apiKey || api.key || '';
-  var url = api.url || '';
-  if (url.indexOf('deepseek') >= 0) return 'deepseek-chat';
-  // Detect other providers
-  if (url.indexOf('openai') >= 0) return 'gpt-4o-mini';
-  if (url.indexOf('anthropic') >= 0 || url.indexOf('claude') >= 0) return 'claude-sonnet-4-6';
-  // Generic fallback
-  return 'gpt-4o-mini';
+  return TavernCore.modelFor(api,opts);
 }
-
 
 async function callLLM(messages, opts) {
   opts = Object.assign({}, opts || {});
-  var api = opts.apiId ? (GameState.settings.apis || []).find(function(a) { return a.id === opts.apiId && a.enabled !== false; }) : getTavernApi(opts.purpose || 'primary');
-  if (!api) throw new Error('未配置可用 API，请在设置中添加并启用接口');
-  api = TavernCore.clone(api);
-  opts.model = resolveModel(api, opts);
+  var target = TavernCore.connection(GameState.settings, opts);
+  var api = TavernCore.clone(target.api);
+  opts.model = target.model;
   if(typeof opts.onRequestTarget==='function'&&typeof ModelProbeCore!=='undefined')opts.onRequestTarget(ModelProbeCore.target(api,opts.model));
   var text = await TavernCore.request(api, messages, opts);
   return {choices:[{message:{content:text}}]};
@@ -2954,10 +3029,9 @@ function messagesToKoboldPrompt(messages) {
 
 async function callLLMStream(messages, opts, onChunk) {
   opts = Object.assign({}, opts || {});
-  var api = opts.apiId ? (GameState.settings.apis || []).find(function(a) { return a.id === opts.apiId && a.enabled !== false; }) : getTavernApi(opts.purpose || 'primary');
-  if (!api) throw new Error('未配置可用 API，请在设置中添加并启用接口');
-  api = TavernCore.clone(api);
-  opts.model = resolveModel(api, opts);
+  var target = TavernCore.connection(GameState.settings, opts);
+  var api = TavernCore.clone(target.api);
+  opts.model = target.model;
   if(typeof opts.onRequestTarget==='function'&&typeof ModelProbeCore!=='undefined')opts.onRequestTarget(ModelProbeCore.target(api,opts.model));
   return TavernCore.request(api, messages, opts, onChunk);
 }
@@ -3093,13 +3167,14 @@ function buildTavern() {
   var container = document.getElementById('game-view-tavern');
   if (!container) return;
   var previousInput=document.getElementById('tavern-input');
-  var draftOwner=JSON.stringify([GameState.player.lifeId||'',tavernState.activeChatId||'']);
   container.innerHTML =
     '<div class="tavern-container">' +
       '<div class="tavern-body">' +
         '<div class="tavern-main" style="flex:1;">' +
           "<header class=\"tavern-toolbar\"><div class=\"tavern-heading\"><span class=\"tavern-heading-mark\">卷</span><div><h2>命途 · 修行录</h2><p>斗气大陆 · 你的故事正在继续</p></div></div><nav class=\"tavern-tools\" aria-label=\"对话操作\"><button class=\"tavern-tool\" onclick=\"regenerateLastTavern()\" title=\"重新生成本轮回复\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 10a8 8 0 1 1 2 8M4 4v6h6\"/></svg><span>重演</span></button><button class=\"tavern-tool\" onclick=\"continueTavernStream()\" title=\"继续当前故事\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"m8 5 7 7-7 7M18 5v14\"/></svg><span>续写</span></button><span class=\"tavern-tools-divider\" aria-hidden=\"true\"></span><button id=\"tavern-rewind-btn\" class=\"tavern-tool\" onclick=\"openTimeRewind()\" title=\"恢复当前会话的历史快照\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M3 11a9 9 0 1 1 3 8M3 5v6h6M12 7v5l3 2\"/></svg><span id=\"tavern-rewind-label\">回溯 · 0</span></button><button id=\"tavern-map-proposal\" class=\"tavern-tool\" hidden onclick=\"switchGameView('worldmap',document.getElementById('sidebar-worldmap'))\" title=\"查看并确认模型提出的地图行动\"><span>地图建议</span></button><button class=\"tavern-tool danger\" onclick=\"resetTavernContext()\" title=\"清空当前会话，会再次确认\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5m4-5v5\"/></svg><span>重置</span></button></nav></header>" +
           '<div class="tavern-messages" id="tavern-messages"></div>' +
+          '<button type="button" id="tavern-failure-jump" class="text-btn" hidden>推演失败，查看原因</button>' +
+          '<div class="tavern-connection" id="tavern-connection" hidden><span role="status"></span><button type="button" class="text-btn" onclick="openConnectionSettings()">去配置</button></div>' +
           '<div id="scene-draft-label" class="composer-caption" hidden><span></span> <button type="button" class="text-btn" onclick="SceneDialogue.detach()">解除场景关联</button></div>' +
           '<div class="tavern-input-bar">' +
             '<textarea class="tavern-input" id="tavern-input" rows="2" aria-label="书写你的行动" placeholder="此刻，你想做些什么？" oninput="SceneDialogue.edited(this)" onkeydown="handleTavernKeydown(event)"></textarea>' +
@@ -3109,8 +3184,7 @@ function buildTavern() {
       '</div>' +
     '</div>';
   var nextInput=document.getElementById('tavern-input');
-  nextInput.draftOwner=draftOwner;
-  if(previousInput?.draftOwner===draftOwner){nextInput.value=previousInput.value;nextInput.sceneDraft=previousInput.sceneDraft;}
+  TurnRuntime.bindComposer(nextInput, previousInput);
   if(typeof GameTabs!=='undefined')GameTabs.restoreDraft(nextInput);
   if(typeof SceneDialogue!=='undefined')SceneDialogue.showBinding();
   renderTavernMessages();
@@ -3140,6 +3214,13 @@ function renderTavernMessages(sourceId) {
   var msgs = document.getElementById('tavern-messages');
   if (!msgs) return;
   var chat = getActiveChat();
+  var jump = document.getElementById('tavern-failure-jump');
+  if (jump && (sourceId || !chat || msgs._renderedChatId !== chat.id)) jump.hidden = true;
+  var editor = document.getElementById('tavern-input');
+  if (editor?.draftOwner !== undefined) {
+    TurnRuntime.bindComposer(editor,editor);
+    TurnRuntime.refreshConnection();
+  }
   var previousTop = msgs.scrollTop;
   var followBottom = msgs._renderedChatId !== (chat && chat.id) || msgs.scrollHeight - msgs.clientHeight - previousTop <= 48;
   function restoreScroll() {
@@ -3204,7 +3285,7 @@ function renderTavernMessages(sourceId) {
         frag.appendChild(buildAssistantMessageDOM(msg,undefined,rules,depth,params));
       }
     });
-    if(typeof TavernFailureUI!=='undefined'){var failureCard=TavernFailureUI.render(chat.id);if(failureCard)frag.appendChild(failureCard);}
+    if(typeof TavernFailureUI!=='undefined'){var failureCard=TavernFailureUI.render(chat.id,chat,retryTavernInput);if(failureCard)frag.appendChild(failureCard);}
     msgs.textContent = '';
     msgs.appendChild(frag);
   msgs._lastRenderedCount = chat.messages.length;
@@ -3277,7 +3358,14 @@ function buildAssistantMessageDOM(msg, transformed, rules, depth=0, params) {
   if(msg.modelAudit&&typeof ModelProbeUI!=='undefined')frag.appendChild(ModelProbeUI.button(msg));
 
   // ## option tag buttons
+  function optionLabel() {
+    var label=document.createElement('p');
+    label.className='msg-option-caption';
+    label.textContent='选择行动 · 点击立即推演';
+    frag.appendChild(label);
+  }
   if (parsed.option.length > 0) {
+    optionLabel();
     var optDiv = document.createElement('div');
     optDiv.className = 'msg-options';
     parsed.option.forEach(function(opt) {
@@ -3293,10 +3381,7 @@ function buildAssistantMessageDOM(msg, transformed, rules, depth=0, params) {
   // <branches> tag buttons; legacy ## option buttons remain supported above
   var branches = parseBranchOptions(msg.content);
   if (branches.length > 0) {
-    var sep = document.createElement('div');
-    sep.style.cssText = 'font-size:9px;color:var(--text-dim);margin:4px 0 8px;';
-    sep.textContent = '——分支选项——';
-    frag.appendChild(sep);
+    if (!parsed.option.length) optionLabel();
     var brDiv = document.createElement('div');
     brDiv.className = 'msg-options';
     branches.forEach(function(opt) {
@@ -3384,10 +3469,30 @@ async function deleteTavernChat(id) {
 
 function selectTavernOption(optionText) {
   var input = document.getElementById('tavern-input');
-  if (input) {
+  if (!input || tavernState.isSending) return;
+  const owner = input.draftOwner, value = input.value;
+  function sendOption() {
+    if (tavernState.isSending || document.getElementById('tavern-input') !== input ||
+        owner !== input.draftOwner || value !== input.value) {
+      showToast('会话或草稿已变化，请重新选择行动','info');return;
+    }
+    if (typeof SceneDialogue !== 'undefined') SceneDialogue.detach();
     input.value = optionText;
-    sendTavernMessage();
+    return sendTavernMessage();
   }
+  if (!value.trim() && !input.sceneDraft) return sendOption();
+  const dialog = showModal('<h3>已有行动草稿</h3>'+
+    '<p class="draft-choice-copy">替换会清除当前草稿和场景关联，并立即尝试推演所选行动。尚未配置模型时，新行动会留在输入框。</p>'+
+    '<blockquote class="draft-choice-text"></blockquote><footer>'+
+    '<button class="text-btn" data-keep-draft>保留草稿</button>'+
+    '<button class="summary-action-btn" data-replace-draft>替换并推演</button></footer>');
+  dialog.querySelector('blockquote').textContent = optionText;
+  dialog.querySelector('[data-keep-draft]').onclick = () => closeModal(dialog.id);
+  dialog.querySelector('[data-replace-draft]').onclick = () => {
+    if (dialog.inert) return;
+    closeModal(dialog.id);
+    return sendOption();
+  };
 }
 
 function handleTavernKeydown(e) {
@@ -3401,14 +3506,15 @@ async function sendTavernMessage() {
   if (tavernState.isSending) { stopTavernStream(); return; }
   var input = document.getElementById('tavern-input');
   if (!input) return;
-  var resolved=TavernWiring.resolve({player:GameState.player,chat:getActiveChat()||{},presets:tavernState.presets,settings:tavernState.tavernSettings});
-  var content=input.value.trim()||PresetCore.settings(resolved.preset).send_if_empty;
+  var preset=TavernWiring.presetFor(getActiveChat(),tavernState.presets,tavernState.tavernSettings);
+  var content=input.value.trim()||PresetCore.settings(preset).send_if_empty;
   if(!content.trim())return;
   if(typeof BattleBridge!=='undefined'&&!BattleBridge.allowed(null,false)){showToast('请先完成战斗并处理战报','info');return;}
   var sceneTarget=null;
   try{if(typeof SceneDialogue!=='undefined')sceneTarget=SceneDialogue.intent(content);}
   catch(e){SceneDialogue.detach();showToast(e.message,'info');return;}
   if (!getActiveChat()) {
+    if (!TurnRuntime.preflight(null,sceneTarget,false)) return;
     try { await createNewTavernChat(); } catch(e) { showToast('无法新建对话：' + e.message, 'error'); return; }
   }
   await runTavernTurn(content, false, undefined, {sceneTarget,composer:input});
@@ -3441,8 +3547,9 @@ async function runTavernTurn(content, regenerate, generationType, turnMeta) {
   if (tavernState.isSending) return;
   var original = getActiveChat();
   if (!original || !db) return;
-  if(typeof ModelProbeUI!=='undefined')ModelProbeUI.cancel();
   if(original.lifeId&&GameState.player.lifeId&&original.lifeId!==GameState.player.lifeId){showToast('请先读取此会话所属的人生存档','info');return;}
+  if (!TurnRuntime.preflight(original,turnMeta?.sceneTarget,regenerate)) return;
+  if(typeof ModelProbeUI!=='undefined')ModelProbeUI.cancel();
   if(typeof WorldMapBridge!=='undefined')WorldMapBridge.ensure();
   return TurnRuntime.run({
     chatId:original.id, content, regenerate, generationType,
@@ -3456,7 +3563,20 @@ function stopTavernStream() {
   else if (tavernState.streamAbortController) tavernState.streamAbortController.abort();
 }
 
-// 重演天机 — 删除最后一条AI回复后重新生成
+// Retry the recorded input only if it still belongs to the current turn.
+async function retryTavernInput(row, inputId) {
+  if (tavernState.isSending) return;
+  const chat = getActiveChat();
+  if (!TavernFailureUI.matches(row,chat) || TavernCore.replaySource(chat).user.id !== inputId ||
+      TavernFailureUI.get(chat.id)?.requestId !== row.requestId) {
+    showToast('当前回合已变化，请核对后再操作','info');
+    return;
+  }
+  try { ReplayGuard.assertCurrent(chat.replayStamp,getTavernReplayStamp()); }
+  catch (error) { showToast(error.message,'info'); return; }
+  await regenerateLastTavern();
+}
+
 async function regenerateLastTavern() {
   if (!tavernState.isSending) await runTavernTurn('', true);
 }
@@ -3464,8 +3584,8 @@ async function regenerateLastTavern() {
 // 续断推演 — 在当前会话最后追加"请继续"
 async function continueTavernStream() {
   if(tavernState.isSending||!getActiveChat())return;
-  var selection=TavernWiring.resolve({chat:getActiveChat(),presets:tavernState.presets,settings:tavernState.tavernSettings});
-  var settings=PresetCore.settings(selection.preset);
+  var preset=TavernWiring.presetFor(getActiveChat(),tavernState.presets,tavernState.tavernSettings);
+  var settings=PresetCore.settings(preset);
   await runTavernTurn(settings.continue_nudge_prompt||'（请继续）',false,'continue');
 }
 
@@ -3894,14 +4014,4 @@ async function initializeGamePage() {
     // Store code for use when user opens Discord connection dialog
     window._pendingDiscordCode = null;
   }
-  // ESC to close settings panel
-  document.addEventListener('keydown', function(e) {
-    if (e.key === 'Escape') {
-      if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || document.querySelector('dialog[open]') || document.querySelector('.modal-overlay.show')) return;
-      var panel = document.getElementById('settings-panel');
-      if (panel && panel.classList.contains('show')) {
-        closeSettings();
-      }
-    }
-  });
 }

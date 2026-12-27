@@ -7,6 +7,7 @@
 | 操作 | 提交入口 | 成功与失败的边界 |
 | --- | --- | --- |
 | 地图移动、委托、修炼、调查、使用道具 | `GameTransactions.local(changes, options)` | 同步写入 `doupo_runtime`。写入失败撤回本次替换、保存标记和本次新增的回溯点，包括恢复被挤出的最旧回溯点。 |
+| 从游戏返回首页 | `SaveManager.saveProgress()` | 用 `GameTransactions.write` 一起保存当前会话、活动 ID、主进度和本人生回溯记录。数据库提交后才更新本地副本。两者成功后才离开游戏。 |
 | 玩家输入 | `saveInput(chat, check, signal)` | 单独提交到 `chats`。提交前取消会保留草稿。提交后遇到模型失败，玩家消息留在会话中，可直接重演。 |
 | 模型回复、战斗、角色档案、记忆 | `commit({chat, player, openWorldState, check, checkStored, signal})` | 涉及角色或世界时，在同一个 IndexedDB 事务中更新主记录和相关会话。只改聊天时不重写角色。 |
 | 新会话、删除、重置 | `startChat`、`deleteChat`、`resetChat` | 开场与活动会话指针一起提交。删除时只更新必要的指针。重置时保留其他会话的回溯点。 |
@@ -47,6 +48,12 @@ if (result.mirrored === false) showToast('进度已保存到数据库，请导�
 
 入口按 `game-state → game-storage → game-transactions → game-tabs → game-core` 的相对顺序加载。合并包沿用相同顺序。旧界面仍能使用 `GameState`、`tavernState`、`saveToLocalStorage()` 和 `takeSnapshot()`。世界书、预设和正则编辑器仍有各自的资料库事务。
 
+## 返回与手动存档
+
+“存档”使用 `SaveManager.create()` 新增一份完整快照。“返回”只更新可继续进度，保留全部手动档，包括同名和同日的快照。数据库事务失败时留在游戏内。若只有本地副本失败，提示数据库已保存，允许导出备份。在当前进度未变化时再次返回，只重试本地写入。
+
+`GameStore.restoreWorld` 保留原记录中可选的 `spaceLayer` 和 `timeline` 字段的有无。缺失时由提示词显示逻辑提供默认文案，避免刷新后改变重演校验值。
+
 ## 刷新后从哪里恢复
 
 1. 优先读取本地 `doupo_runtime` v2。缺少该记录时兼容 `doupo_settings`、`doupo_player` 和 `doupo_phase`。本地写入成功后才更新保存时间。兼容副本写入失败不会撤销主记录。
@@ -61,9 +68,13 @@ if (result.mirrored === false) showToast('进度已保存到数据库，请导�
 ```powershell
 node --test tests/*.test.cjs
 node tools/release.cjs --require-tracked --build
+node tests/game-tabs.browser.cjs $browser --player-flow
+node tests/game-tabs.browser.cjs $browser --player-flow --root $releaseDir
 node tests/game-tabs.browser.cjs $browser --services
 node tests/game-tabs.browser.cjs $browser --services --root $releaseDir
 ```
+
+`--player-flow` 使用独立临时配置，从标题页创建角色，检查键盘焦点、创角校验、离线开场、指定接口配置、失败后的滚动、恢复旧行动、十次进出和存储故障。该用例使用模拟响应与合成存档，覆盖 360×800、390×844 和 1366×768 下的失败卡布局。
 
 `$browser` 是浏览器路径，`$releaseDir` 是构建命令输出的目录。`--services` 验证真实 IndexedDB 中的输入取消、重试、本地副本失败、只读页刷新和主页面重载。将该选项依次换成 `--journey`、`--editors`、`--boundaries` 可复测玩法、编辑器和大存档。每组都会检查多标签页接管及草稿恢复。
 

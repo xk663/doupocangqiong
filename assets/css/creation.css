@@ -135,7 +135,16 @@
 #view-creation :is(.creation-segments,.creation-tabs,.creation-stat-presets,.creation-attr-grid,.creation-selected-bar) button,
 .creation-icon-button,.creation-rail-back,.creation-alchemy-button {min-height:var(--tap-size)}
 .creation-stepper button:enabled:hover {background:var(--surface-muted);border-color:var(--gold-ink)}
+.creation-build-review { margin-top:16px; border-top:1px solid var(--line); color:var(--ink); line-height:1.75 }
+.creation-build-review summary { padding-block:12px; cursor:pointer; color:var(--jade-ink); font-weight:600 }
+.creation-build-review > div { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px }
+.creation-build-review button, #alchemy-undo { min-height:44px }
+#alchemy-undo { margin-top:8px }
 .creation-stat-presets {flex-wrap:wrap}
+.creation-stat-budget { margin:10px 0; padding:10px 12px; background:var(--paper-tint); color:var(--ink); border-radius:var(--radius-control); font-size:var(--fs-small); line-height:1.65 }
+.creation-stepper button:disabled { cursor:not-allowed; color:var(--ink-muted); opacity:.55; box-shadow:none }
+.creation-stat .stat-limit { color:var(--danger-ink); font-weight:600 }
+.creation-attr-grid:focus { outline:2px solid var(--focus-paper); outline-offset:4px; border-radius:var(--radius-control) }
 .creation-stepper output {font-variant-numeric:tabular-nums}
 #creation-steps .step-indicator {min-height:var(--tap-size)}
 @media(max-width:1024px) {

@@ -211,6 +211,52 @@
  }
  function blocked(){return tavernState.isLoading||(tavernState.isSending||tavernState.isEditingMemory||tavernState.isEditingLore)||((typeof SummaryUI!=='undefined'&&SummaryUI.isBusy())||(typeof ResidenceUI!=='undefined'&&ResidenceUI.isBusy()))||(typeof WorldMapBridge!=='undefined'&&WorldMapBridge.isMoving())||(typeof BeautyRoster!=='undefined'&&BeautyRoster.isBusy())||(typeof BattleBridge!=='undefined'&&BattleBridge.isSaving());}
  function checkedRead(){try{return read();}catch(e){showToast('存档库读取失败：'+e.message,'error');return null;}}
+ // A title return has no entry in the manual archive. If only the local
+ // mirror failed, retry just that write while the committed state is current.
+ let pendingMirror=null;
+ async function saveProgress(){
+  if(busy||blocked()||GameTransactions.isBusy()){
+   showToast('请先结束推演、移动或人物编辑，再保存进度','info');return false;
+  }
+  busy=true;
+  try{
+   if(!GameStore.canWrite())throw Error('此页面只读，请先接管游戏');
+   const owner=GameState.player,chat=getActiveChat(),id=tavernState.activeChatId;
+   if(!owner?.name||GameState.phase!=='game')throw Error('请先进入当前人生');
+   if(!db||!tavernState.tavernSettings)throw Error('聊天数据库尚未就绪');
+   if((id&&!chat)||(chat?.lifeId&&chat.lifeId!==owner.lifeId))throw Error('当前会话与人生不匹配');
+   const unchanged=()=>{
+    if(blocked()||GameState.phase!=='game'||GameState.player!==owner||tavernState.activeChatId!==id||getActiveChat()!==chat)
+     throw Error('当前人生或会话已变化，请重新保存');
+   };
+   const fingerprint=()=>{
+    const {settings,...progress}=GameStore.read();
+    return JSON.stringify([progress,chat,TimeRewind.snapshots.map(point=>point.id)]);
+   };
+   if(!pendingMirror||pendingMirror.main!==tavernState.tavernSettings||pendingMirror.state!==fingerprint()){
+    pendingMirror=null;
+    const main=GameStorage.progressRecord(GameStore.read(),tavernState.tavernSettings,id);
+    const life=owner.lifeId,points=TimeRewind.snapshots.slice();
+    const rewind=life&&rewindRecord(life,points);
+    await GameTransactions.write([db.chats,db.tavernSettings],async()=>{
+     if(chat)await db.chats.put(chat);
+     if(rewind)await db.tavernSettings.put(rewind);
+     await db.tavernSettings.put(main);
+    },{check:unchanged,publish(){
+     tavernState.tavernSettings=main;
+     if(rewind)lastRewind={life,points};
+    }});
+   }
+   if(!GameTransactions.mirror()){
+    pendingMirror={main:tavernState.tavernSettings,state:fingerprint()};
+    showToast('进度已写入数据库，本地副本写入失败。请导出备份或释放空间后重试。','error');
+    return false;
+   }
+   pendingMirror=null;
+   return true;
+  }catch(error){showToast('无法保存当前进度：'+error.message,'error');return false;}
+  finally{busy=false;}
+ }
  function create(){
   if(busy||blocked()){showToast('请先结束推演、移动或人物编辑，再保存进度','info');return false;}
   try{if(!GameState.player?.name)throw Error('请先创建角色');const rows=read(),snapshot=buildGameSnapshot(),name=document.getElementById('save-new-name')?.value,note=document.getElementById('save-new-note')?.value;const next=transition(rows,{type:'add',snapshot,name,note});if(!write(next))return false;refresh();showToast('完整进度已保存，不含 API 密钥','success');return true;}catch(e){showToast('无法存档：'+e.message,'error');return false;}
@@ -306,5 +352,5 @@
  function open(){ui={search:'',tab:'all',sort:'recent'};showModal('<section class="save-library"><header><span>山河留卷 · SAVE LIBRARY</span><h2>存档管理</h2><p>留住此刻，也为下一段人生留一条归路。</p></header><div class="save-library-top"><button class="save-action-btn primary" onclick="createSave()">＋ 新建完整存档</button><button class="save-action-btn" onclick="document.getElementById(\'save-import-file\').click()">导入 JSON</button><input id="save-import-file" type="file" accept=".json" hidden onchange="importSave(this.files[0]);this.value=\'\'"></div><details class="save-new-options"><summary>新存档名称与备注（可选）</summary><label>名称<input id="save-new-name" maxlength="60" placeholder="默认使用角色名"></label><label>备注<textarea id="save-new-note" maxlength="300" placeholder="例如：进入魔兽山脉之前"></textarea></label></details>'+controls()+'<p id="save-library-status" class="save-library-status"></p><div id="save-list-container" class="save-library-grid"></div><p class="save-library-help">移入回收站后可恢复；覆盖保留上一版。读取前保留最近一次恢复点，置顶可保留旧恢复点。导出文件包含聊天与角色资料，不含 API 密钥。</p></section>');refresh();}
  function refresh(){const container=document.getElementById('save-list-container');if(!container)return;try{const rows=read();container.innerHTML=cards(rows);const status=document.getElementById('save-library-status');if(status)status.textContent=(busy?'正在读取存档… · ':'')+'显示 '+rowsFiltered(rows).length+' 份 · 本机 '+rows.filter(s=>!s?.deletedAt).length+' 份存档 · 回收站 '+rows.filter(s=>s?.deletedAt).length+' 份 · 存档库约 '+size(rows);}catch(e){container.innerHTML='<div class="save-library-empty"><h3>存档库暂时无法读取</h3><p>'+esc(e.message)+'</p><p>原数据未被覆盖，请保留浏览器数据并检查备份。</p></div>';}}
  function filter(key,value){if(key==='search')ui.search=text(value,120);else if(key==='tab'&&['all','pinned','recovery','trash'].includes(value))ui.tab=value;else if(key==='sort'&&['recent','oldest','name'].includes(value))ui.sort=value;refresh();}
- return {validateShape,rewindRecord,loadRewind,persistRewind,pack,serialize,parseBackup,checkPrefixes,restorePoints,read,write,transition,rowsFiltered,summary,cards,create,act,edit,captureRestoreGuard,assertRestoreGuard,restore,load,exportOne,importFile,open,refresh,filter,isBusy:()=>busy};
+ return {validateShape,rewindRecord,loadRewind,persistRewind,pack,serialize,parseBackup,checkPrefixes,restorePoints,read,write,transition,rowsFiltered,summary,cards,create,saveProgress,act,edit,captureRestoreGuard,assertRestoreGuard,restore,load,exportOne,importFile,open,refresh,filter,isBusy:()=>busy};
 });

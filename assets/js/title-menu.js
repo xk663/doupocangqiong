@@ -50,5 +50,14 @@
     render();new MutationObserver(()=>{if(host.classList.contains('active'))render();}).observe(host,{attributes:true,attributeFilter:['class']});
     window.addEventListener('storage',e=>{if(['doupo_runtime','doupo_player','doupo_saves'].includes(e.key)||e.key===null)render();});
   }
-  return {latestSave,describe,render,init};
+  // Offline manifest. Keep verified source revisions separate from deployment versions.
+  const releases=[
+    {version:'开发版 8e251cf',date:'2026-12-26',
+     changes:['偏好设置新增引擎检查器，可预览请求并检查模型回复。','独立调试页支持模拟推演和中途停止。'],
+     saves:'检查器的调试会话独立保存，不会写入本次人生。'},
+    {version:'开发版 47ea8f3',date:'2026-12-26',
+     changes:['更新地图交互和明暗主题，调整小屏阅读布局。','推演中断后可保留已保存的行动，稍后重演。'],
+     saves:'继续支持 v1 至 v3 手动存档。旧回合若缺少重演记录，可通过回溯或新行动继续。'}
+  ];
+  return {latestSave,describe,render,init,releases};
 });

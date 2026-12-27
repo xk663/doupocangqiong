@@ -74,6 +74,41 @@
     return url.href;
   }
   function abortError() { var error = new Error('推演已阻断'); error.name = 'AbortError'; return error; }
+  // Select the same channel and provider defaults for previews, preflight and transport.
+  function apiFor(settings, options = {}) {
+    const enabled = (settings.apis || []).filter(api => api && api.enabled !== false);
+    if (options.apiId) return enabled.find(api => api.id === options.apiId) || null;
+    const preferred = options.purpose === 'secondary' ? settings.activeSecondaryApi : settings.activeApi;
+    return enabled.find(api => api.id === preferred) || enabled[0] || null;
+  }
+  function modelFor(api, options = {}) {
+    const model = [options.model, api.model].find(value => typeof value === 'string' && value.trim());
+    if (model) return model.trim();
+    if (api.backend === 'gemini') return 'gemini-3.8-flash';
+    const url = String(api.url || '').toLowerCase();
+    if (url.includes('deepseek')) return 'deepseek-chat';
+    if (url.includes('anthropic') || url.includes('claude')) return 'claude-sonnet-4-6';
+    return 'gpt-4o-mini';
+  }
+  function connection(settings, options = {}) {
+    const api = apiFor(settings, options);
+    if (!api) throw Error(options.apiId ? '指定接口已停用或移除，请检查预设或场景设置。' : '尚未配置可用接口，请添加并启用接口。');
+    if (typeof api.url !== 'string' || !api.url.trim()) throw Error('尚未填写接口地址。');
+    const model = modelFor(api, options);
+    let address;
+    try { address = endpoint(api.url, api.backend || 'openai', model, options.stream); }
+    catch (error) {
+      if (error instanceof TypeError) throw Error('接口地址无效，请填写完整的 HTTP 或 HTTPS 地址。');
+      throw error;
+    }
+    transportURL(api, address);
+    // Only require credentials where the destination is unambiguous. Local
+    // servers and custom compatible gateways can accept anonymous requests.
+    const host = new URL(address).hostname;
+    if (['api.openai.com','api.deepseek.com','api.anthropic.com','generativelanguage.googleapis.com'].includes(host)
+        && !String(api.apiKey || api.key || '').trim()) throw Error('尚未填写所选服务的 API Key。');
+    return {api, model};
+  }
   function authHeaders(api) {
     const key = String(api.apiKey || api.key || '').trim();
     if (!key) return {};
@@ -586,13 +621,17 @@
     });
     return next;
   }
-  function regeneration(chat) {
+  function replaySource(chat) {
     var last = chat.messages.length - 1;
     if (last < 0) throw new Error('暂无可重演的回合');
     if (chat.messages[last].role === 'assistant') last--;
     if (last < 0 || chat.messages[last].role !== 'user') throw new Error('找不到本轮玩家输入');
     var user = chat.messages[last], before = user.turnBefore || (chat.messages[last + 1] || {}).turnBefore;
     if (!before) throw new Error('该旧回合没有状态快照，请通过时空回溯或新回合继续');
+    return {last,user,before};
+  }
+  function regeneration(chat) {
+    const {last,user,before} = replaySource(chat);
     return {content:user.content, messages:clone(chat.messages.slice(0,last + 1)), before:clone(before)};
   }
   function parseJSON(text, limit = 20 * 1024 * 1024) {
@@ -633,5 +672,5 @@
     ['personality','scenario','firstMessage'].forEach(function(k) { if (card[k] != null && typeof card[k] !== 'string') throw new Error('角色卡字段类型错误：' + k); });
     return card;
   }
-  return {cleanAddress:cleanAddress,presetOptions:function(p){return PresetCore.options(p);}, presetReport:function(p,b){return PresetCore.report(p,b);}, requestBody:requestBody, clone:clone, redact:function(v) { return clone(v,true); }, escapeHtml:escapeHtml, handlerArg:handlerArg, estimateTokens:estimateTokens, endpoint:endpoint, authHeaders, httpHint, checkToolCalls, transportURL:transportURL, abortError:abortError, checkAbort:checkAbort, matchLorebooks:matchLorebooks, evaluateLorebooks:evaluateLorebooks, promptPlan:promptPlan, composePrompt:composePrompt, parseOutput:parseOutput, proseText:proseText, streamParser:streamParser, visibleBranches:visibleBranches, visibleUpstore:visibleUpstore, request:request, readStream:readStream, applyOperations:applyOperations, regeneration:regeneration, parseJSON:parseJSON, importCard:importCard, importPngMetadata:importPngMetadata};
+  return {apiFor, modelFor, connection, replaySource, cleanAddress:cleanAddress,presetOptions:function(p){return PresetCore.options(p);}, presetReport:function(p,b){return PresetCore.report(p,b);}, requestBody:requestBody, clone:clone, redact:function(v) { return clone(v,true); }, escapeHtml:escapeHtml, handlerArg:handlerArg, estimateTokens:estimateTokens, endpoint:endpoint, authHeaders, httpHint, checkToolCalls, transportURL:transportURL, abortError:abortError, checkAbort:checkAbort, matchLorebooks:matchLorebooks, evaluateLorebooks:evaluateLorebooks, promptPlan:promptPlan, composePrompt:composePrompt, parseOutput:parseOutput, proseText:proseText, streamParser:streamParser, visibleBranches:visibleBranches, visibleUpstore:visibleUpstore, request:request, readStream:readStream, applyOperations:applyOperations, regeneration:regeneration, parseJSON:parseJSON, importCard:importCard, importPngMetadata:importPngMetadata};
 });

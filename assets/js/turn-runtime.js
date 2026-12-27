@@ -10,6 +10,73 @@ var TurnRuntime = (function () {
   const message = (role, text) => createChatMessage(role, text);
   const enabled = key => typeof FeatureRuntime === 'undefined' || FeatureRuntime.enabled(key);
 
+  function openingPreset() {
+    const id = tavernState.tavernSettings?.activePresetId || GameState.settings.tavernActivePresetId;
+    return tavernState.presets.find(p => p.id === id) || tavernState.presets[0];
+  }
+
+  // Drafts belong to one life and one chat, even when the view is rebuilt in place.
+  const drafts = new Map();
+  let life;
+  function bindComposer(input, previous) {
+    const currentLife = GameState.player.lifeId || '';
+    if (life !== currentLife) { drafts.clear(); life = currentLife; }
+    const owner = JSON.stringify([life,tavernState.activeChatId || '']);
+    if (input === previous && input.draftOwner === owner) return;
+    const prior = previous?.draftOwner;
+    const unbound = JSON.stringify([life,'']);
+    if (prior && prior !== owner && prior !== unbound && previous.value && previous.draftLife === life) {
+      drafts.set(prior, {value:previous.value, sceneDraft:previous.sceneDraft});
+    }
+    const saved = prior === owner || prior === unbound ? previous : drafts.get(owner);
+    input.draftOwner = owner;
+    input.draftLife = life;
+    input.value = saved?.value || '';
+    input.sceneDraft = saved?.sceneDraft;
+    input.retryTarget = null;
+    drafts.delete(owner);
+    if (typeof SceneDialogue !== 'undefined') SceneDialogue.showBinding();
+  }
+
+  function connectionIssue(chat, sceneTarget) {
+    try {
+      const preset = TavernWiring.presetFor(chat, tavernState.presets, tavernState.tavernSettings);
+      const options = TavernCore.presetOptions(preset);
+      if (sceneTarget && typeof SceneDialogue !== 'undefined') SceneDialogue.route(options, {target:sceneTarget});
+      TavernCore.connection(GameState.settings, options);
+      return '';
+    } catch (error) { return error.message; }
+  }
+
+  function showConnection(issue, attempted) {
+    const bar = element('tavern-connection');
+    const label = bar?.querySelector?.('span');
+    if (!label) return;
+    bar.hidden = !issue;
+    label.textContent = !issue ? '' : attempted ? issue + ' 行动尚未发送。' :
+      '可先浏览开场。继续推演需要连接模型。';
+  }
+
+  function refreshConnection() {
+    const input = element('tavern-input');
+    if (!input || !element('tavern-connection')) return;
+    const target = input.sceneDraft || input.retryTarget;
+    showConnection(connectionIssue(getActiveChat(), target), false);
+  }
+
+  function preflight(chat, target, regenerate) {
+    if (regenerate) {
+      try { target = TavernCore.replaySource(chat).before.scene?.target; }
+      catch (error) { showToast(error.message, 'info'); return false; }
+    }
+    const issue = connectionIssue(chat, target);
+    const input = element('tavern-input');
+    if (input) input.retryTarget = issue && regenerate ? target : null;
+    showConnection(issue, true);
+    if (issue) showToast(issue, 'info');
+    return !issue;
+  }
+
   function capture() {
     return {
       chat:getActiveChat(), player:clone(GameState.player), openWorldState:clone(GameState.openWorldState || {}),
@@ -121,20 +188,33 @@ var TurnRuntime = (function () {
     return TurnModules.standard.visible(text, controls());
   }
 
+  function nearEnd(list) {
+    return list && list.scrollHeight - list.clientHeight - list.scrollTop <= 48;
+  }
+
+  function scrollEnd(list) {
+    const behavior = list.style.scrollBehavior;
+    list.style.scrollBehavior = 'auto';
+    list.scrollTop = list.scrollHeight;
+    list.style.scrollBehavior = behavior;
+  }
+
+  // Measure before *each* layout change, including the initial waiting placeholder.
+  // Synchronous writes leave later user scrolling and source navigation in control.
+  function updatePreview(list, update) {
+    const follow = nearEnd(list);
+    update();
+    if (follow) scrollEnd(list);
+  }
+
   function paint(tag, text) {
     if (tag !== 'maintext') return;
     const node = element('tavern-typing');
     if (!node) return;
-    const list = node.parentElement;
-    const follow = list && list.scrollHeight - list.clientHeight - list.scrollTop <= 48;
     const body = TavernCore.visibleUpstore(visible(text), true);
-    node.textContent = TavernCore.proseText(TavernCore.visibleBranches(body, true), true);
-    if (follow) {
-      const behavior = list.style.scrollBehavior;
-      list.style.scrollBehavior = 'auto';
-      list.scrollTop = list.scrollHeight;
-      list.style.scrollBehavior = behavior;
-    }
+    updatePreview(node.parentElement, () => {
+      node.textContent = TavernCore.proseText(TavernCore.visibleBranches(body, true), true);
+    });
   }
 
   function startPreview(prepared) {
@@ -147,7 +227,7 @@ var TurnRuntime = (function () {
       typing.id = 'tavern-typing';
       typing.className = 'msg-maintext typing';
       typing.textContent = '正在等待模型响应…';
-      messages.appendChild(typing);
+      updatePreview(messages, () => messages.appendChild(typing));
     }
     const parser = StreamParser();
     parser.onTag(paint);
@@ -195,8 +275,21 @@ var TurnRuntime = (function () {
     tavernState.streamAbortController = null;
     tavernState.isSending = false;
     setTavernSendingUI(false);
+    const list = element('tavern-messages');
+    const here = request.chatId === tavernState.activeChatId && request.lifeId === GameState.player.lifeId;
+    const reading = here && request.failed && list && !nearEnd(list);
     renderTavernMessages();
     updateTavernInfo();
+    const jump = element('tavern-failure-jump');
+    if (reading && jump && list.querySelector?.('.msg-request-error')) {
+      jump.hidden = false;
+      jump.onclick = () => {
+        jump.hidden = true;
+        if (request.chatId !== tavernState.activeChatId || list !== element('tavern-messages')) return;
+        scrollEnd(list);
+        list.querySelector('.failure-reason')?.focus({preventScroll:true});
+      };
+    }
     if (request.committed && ['conflict','mismatch'].includes(request.modelAudit?.status) &&
         request.chatId === tavernState.activeChatId && typeof ModelRouteUI !== 'undefined') {
       ModelRouteUI.notify(request.modelAudit);
@@ -207,6 +300,8 @@ var TurnRuntime = (function () {
   function emit(event, request) {
     if (event.type === 'start') {
       request.lifeId = GameState.player.lifeId;
+      const jump = element('tavern-failure-jump');
+      if (jump) jump.hidden = true;
       tavernState.activeRequest = request;
       tavernState.streamAbortController = request.controller;
       tavernState.isSending = true;
@@ -222,7 +317,7 @@ var TurnRuntime = (function () {
       case 'prepared': preview = startPreview(event.prepared); break;
       case 'connected': {
         const node = element('tavern-typing');
-        if (node) node.textContent = '已连接，等待正文…';
+        if (node) updatePreview(node.parentElement, () => { node.textContent = '已连接，等待正文…'; });
         break;
       }
       case 'received': failures?.capture(request, event.value); break;
@@ -234,6 +329,17 @@ var TurnRuntime = (function () {
         showToast(request.inputSaved ? '推演已阻断，可用重演天机重试本轮' : '推演已阻断，本次输入尚未保存，可重新发送','info');
         break;
       case 'failed': {
+        request.failed = true;
+        const chat = getActiveChat();
+        if (request.inputSaved && chat?.replayStamp) {
+          // A failed regeneration still has the previous assistant reply at the tail.
+          const last = chat.messages.at(-1);
+          const user = last?.role === 'assistant' ? chat.messages.at(-2) : last;
+          if (user?.role === 'user') {
+            request.inputId = user.id;
+            request.replayStamp = chat.replayStamp;
+          }
+        }
         const failure = failures?.record(request, event.error);
         showToast('推演失败：' + (failure?.message || event.error.message), 'error');
         break;
@@ -276,5 +382,5 @@ var TurnRuntime = (function () {
     if (!engine.isBusy()) draft = composer ? {owner:composer.draftOwner, value:composer.value} : null;
     return engine.run(command);
   }
-  return {run, stop:() => engine?.stop(), isBusy:() => !!engine?.isBusy(), promptContext, visible, paint};
+  return {openingPreset, bindComposer, connectionIssue, preflight, refreshConnection, run, stop:() => engine?.stop(), isBusy:() => !!engine?.isBusy(), promptContext, visible, paint};
 })();

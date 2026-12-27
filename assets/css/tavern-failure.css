@@ -1,3 +1,14 @@
-.msg-request-error{margin:16px 0 24px;padding:20px 24px;border:1px solid var(--border-danger);border-left:4px solid var(--danger-ink);border-radius:var(--radius-card);background:var(--surface-danger);color:var(--danger-ink);font:16px/1.8 var(--font-sans,system-ui,sans-serif);overflow-wrap:anywhere}
-.msg-request-error strong{display:block;font-size:18px}.msg-request-error p{margin:10px 0}.msg-request-error summary{padding:10px 0;min-height:44px;cursor:pointer;font-weight:600}.msg-request-error pre{font:16px/1.9 var(--font-sans,system-ui,sans-serif);white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow:auto;padding:16px;border:1px solid var(--border-soft);border-radius:var(--radius-control);background:var(--surface-raised);color:var(--ink)}
+.tavern-connection:not([hidden]), #creation-connection:not([hidden]) {
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  background:var(--paper-tint); color:var(--ink); border:1px solid var(--line);
+  border-radius:var(--radius-control); padding:4px 12px; font-size:var(--fs-small); line-height:1.6;
+}
+.tavern-connection { margin:0 var(--page-edge) 8px }
+.tavern-connection button, #creation-connection button { flex:none; min-height:44px }
+#creation-connection[hidden], #tavern-failure-jump[hidden] { display:none }
+#tavern-failure-jump { margin:4px auto 8px; color:var(--danger-ink); min-height:44px }
+.msg-request-error .failure-reason { max-height:16vh; overflow:auto; font-weight:600 }
+.msg-request-error .text-btn { min-height:44px }
+.msg-request-error{margin:12px 0;padding:16px 20px;border:1px solid var(--border-danger);border-left:4px solid var(--danger-ink);border-radius:var(--radius-card);background:var(--surface-danger);color:var(--danger-ink);font:16px/1.8 var(--font-sans,system-ui,sans-serif);overflow-wrap:anywhere}
+.msg-request-error strong{display:block;font-size:18px}.msg-request-error p{margin:6px 0;font-size:15px;line-height:1.6}.msg-request-error summary{padding:10px 0;min-height:44px;cursor:pointer;font-weight:600}.msg-request-error pre{font:16px/1.9 var(--font-sans,system-ui,sans-serif);white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow:auto;padding:16px;border:1px solid var(--border-soft);border-radius:var(--radius-control);background:var(--surface-raised);color:var(--ink)}
 @media(max-width:700px){.msg-request-error{padding:16px}.msg-request-error strong{font-size:17px}}

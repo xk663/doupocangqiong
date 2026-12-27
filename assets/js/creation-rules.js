@@ -62,23 +62,24 @@
     return result;
   }
   function validate(p,catalog,step){
-    const errors=[];const fail=(at,message)=>{if(step===undefined||step===at)errors.push({step:at,message});};
-    if(!p.name?.trim()||p.name.trim().length>20||/[\u0000-\u001f]/.test(p.name))fail(0,'请填写1—20字的单行姓名');
-    if(!['canon','free'].includes(p.worldMode))fail(0,'请选择有效的故事模式');
-    if(!['male','female','futa'].includes(p.gender))fail(0,'请选择性别');
-    if(!Number.isInteger(p.age)||p.age<18||p.age>9999)fail(0,'请填写18—9999之间的整数年龄');
+    const errors=[];const fail=(at,control,message)=>{if(step===undefined||step===at)errors.push({step:at,control,message});};
+    if(!p.name?.trim()||p.name.trim().length>20||/[\u0000-\u001f]/.test(p.name))fail(0,'#input-name','请填写1—20字的单行姓名');
+    if(!['canon','free'].includes(p.worldMode))fail(0,'.creation-mode-options button','请选择有效的故事模式');
+    if(!['male','female','futa'].includes(p.gender))fail(0,'#gender-group button','请选择性别');
+    if(!Number.isInteger(p.age)||p.age<18||p.age>9999)fail(0,'#input-age','请填写18—9999之间的整数年龄');
     const difficulty=catalog.difficulties.find(d=>d.id===p.difficulty);
-    if(!difficulty||p.points!==difficulty.points)fail(0,'请选择有效的难度');
-    if(!catalog.races.some(r=>r.id===p.race)||!allowedRace(p,p.race))fail(1,'请选择当前模式下的种族');
-    if(!catalog.identities.some(i=>i.id===p.identity)||!allowedIdentity(p,p.identity))fail(2,'请选择当前模式下的身份');
-    if(Object.keys(p.baseStats||{}).length!==6||Object.values(p.baseStats||{}).some(v=>!Number.isInteger(v)||v<0||v>20))fail(3,'基础属性必须是0—20的整数');
-    if(!Array.isArray(p.talents)||new Set(p.talents).size!==p.talents.length||p.talents.some(id=>!allowedTalent(p,id)||!catalog.tiers.some(t=>catalog.talents[t.key].some(x=>x.id===id))))fail(4,'天赋选择无效');
-    if(p.talents.includes('poison-body')&&p.talents.includes('c8'))fail(4,'厄难毒体与强健抗病不能同时选择');
-    if(!Array.isArray(p.douqiAttributes)||p.douqiAttributes.length<1||p.douqiAttributes.length>(isFree(p)?2:1)||new Set(p.douqiAttributes).size!==p.douqiAttributes.length||p.douqiAttributes.some(id=>!allowedAttr(p,id)||!catalog.attrs.some(a=>a.id===id)))fail(4,'请选择有效的斗气属性');
-    if(isAlchemy(p)&&!hasAlchemy(p))fail(4,'炼药身份需要火属性中夹带木气，请选择「炼药资质」');
-    if(!places.some(x=>x.id===p.startLocation)||!kits.some(x=>x.id===p.starterKit))fail(5,'请选择出发地点与初始行囊');
-    if(difficulty&&spent(p,catalog)>difficulty.points&&(step===undefined||step>=1))errors.push({step:step===undefined?3:step,message:'点数不足，请调整种族、身份、数值或天赋'});
-    return errors;
+    if(!difficulty||p.points!==difficulty.points)fail(0,'.creation-difficulty button','请选择有效的难度');
+    if(!catalog.races.some(r=>r.id===p.race)||!allowedRace(p,p.race))fail(1,'.creation-grid button','请选择当前模式下的种族');
+    if(!catalog.identities.some(i=>i.id===p.identity)||!allowedIdentity(p,p.identity))fail(2,'.creation-grid button','请选择当前模式下的身份');
+    if(Object.keys(p.baseStats||{}).length!==6||Object.values(p.baseStats||{}).some(v=>!Number.isInteger(v)||v<0||v>20))fail(3,'.creation-stat input','基础属性必须是0—20的整数');
+    if(!Array.isArray(p.talents)||new Set(p.talents).size!==p.talents.length||p.talents.some(id=>!allowedTalent(p,id)||!catalog.tiers.some(t=>catalog.talents[t.key].some(x=>x.id===id))))fail(4,'.creation-tabs button','天赋选择无效');
+    if(p.talents.includes('poison-body')&&p.talents.includes('c8'))fail(4,'.creation-tabs button','厄难毒体与强健抗病不能同时选择');
+    if(!Array.isArray(p.douqiAttributes)||p.douqiAttributes.length<1||p.douqiAttributes.length>(isFree(p)?2:1)||new Set(p.douqiAttributes).size!==p.douqiAttributes.length||p.douqiAttributes.some(id=>!allowedAttr(p,id)||!catalog.attrs.some(a=>a.id===id)))fail(4,'.creation-attr-grid','请在第 05 步选择斗气主属性');
+    if(isAlchemy(p)&&!hasAlchemy(p))fail(4,'.creation-alchemy-button','炼药身份需要火属性中夹带木气，请选择「切换为火属性并附木气」');
+    if(!places.some(x=>x.id===p.startLocation))fail(5,'#creation-places button','请选择出发地点');
+    if(!kits.some(x=>x.id===p.starterKit))fail(5,'#creation-kits button','请选择初始行囊');
+    if(difficulty&&spent(p,catalog)>difficulty.points&&(step===undefined||step>=1))errors.push({step:3,control:'.creation-stat input',message:'点数不足，请调整种族、身份、数值或天赋'});
+    return errors.sort((a,b)=>a.step-b.step);
   }
   function initialState(p){
     const place=places.find(x=>x.id===p.startLocation)||places[0],kit=kits.find(x=>x.id===p.starterKit)||kits[0];

@@ -168,6 +168,13 @@ var GameStore = (function () {
     for (const key of ['gameTime','worldState','economy','studioState','questSystem']) {
       if (source[key] && state[key]) Object.assign(state[key], TavernCore.clone(source[key]));
     }
+    // Creation saves can omit optional prompt labels. Injecting their display
+    // defaults here would change a saved turn's replay stamp on every reload.
+    if (source.worldState && state.worldState) {
+      for (const key of ['spaceLayer','timeline']) {
+        if (!Object.hasOwn(source.worldState,key)) delete state.worldState[key];
+      }
+    }
     GameState.openWorldState = TavernCore.clone(source.openWorldState || {});
   }
 

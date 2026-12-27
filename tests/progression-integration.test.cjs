@@ -51,7 +51,7 @@ function game(mode='rules'){
   TavernWiring:require('../assets/js/tavern-wiring.js'),PresetCore:require('../assets/js/preset-core.js'),
   ReplayGuard:require('../assets/js/replay-guard.js'),
   console,AbortController,crypto:webcrypto,URL,FormData,Blob,Date,Set,setTimeout,clearTimeout,db,
-  GameState:{phase:'game',player:copy(settled.player),settings:{apis:[]},openWorldState:{facts:[]}},
+  GameState:{phase:'game',player:copy(settled.player),settings:{apis:[{id:'fixture',url:'https://progression.invalid/v1'}]},openWorldState:{facts:[]}},
   GameTime:copy(settled.gameTime),WorldState:copy(settled.worldState),Economy:copy(settled.economy),StudioState:{},QuestSystem:{quests:[]},
   TimeRewind:{snapshots:[],maxSnapshots:20},GameTabs:{canWrite:()=>true},
   tavernState:{isLoading:false,isSending:false,chats:[chat],activeChatId:chat.id,

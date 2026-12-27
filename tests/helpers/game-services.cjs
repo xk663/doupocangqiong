@@ -11,6 +11,7 @@ const services = ['game-state','game-storage','game-transactions',
 module.exports = function installGameServices(context) {
   if (!vm.isContext(context)) vm.createContext(context);
   context.TavernCore ??= require('../../assets/js/tavern-core.js');
+  context.TavernWiring ??= require('../../assets/js/tavern-wiring.js');
   for (const script of services) script.runInContext(context);
   return context;
 };
