@@ -1,11 +1,9 @@
 var WutanJourneyUI = (function() {
   'use strict';
   let host = null, saving = false;
-  const enabled = () => typeof FeatureRuntime === 'undefined' || FeatureRuntime.enabled('progression');
   const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   function read() { return {player:GameState.player,economy:Economy,gameTime:GameTime,worldState:WorldState}; }
   function blocked() {
-    if (!enabled()) return '委托与规则修炼已关闭，可在偏好设置中重新开启';
     if (saving) return '委托正在保存';
     if (typeof GameTabs !== 'undefined' && !GameTabs.canWrite()) return '此页面只读，请先接管游戏';
     if (GameState.phase !== 'game') return '请先进入当前人生';
@@ -23,7 +21,6 @@ var WutanJourneyUI = (function() {
       (disabled ? ' disabled' : '') + '><strong>' + escape(label) + '</strong>' + (hint ? '<small>' + escape(hint) + '</small>' : '') + '</button>';
   }
   function render(target) {
-    if (!enabled()) return;
     if (target) host = typeof target === 'string' ? document.getElementById(target) : target;
     if (!host || host.isConnected === false) host = document.getElementById('wutan-journey-panel');
     if (!host) return;

@@ -21,7 +21,7 @@
   const state={version:1,avatarId:Nav.avatar(gender).id,movementMode:'walk',caravanCredit:0,roamMinutes:0,seed:String(seed).slice(0,80),locationId:id,scene:data.scenes.some(s=>s.id===root)?root:'world',discovered:unique(known.concat(id)),visited:[id],visitCounts:{[id]:1},explored:{},vigor:100,minutes:0,turn:0,trust:Object.fromEntries(data.npcs.map(n=>[n.id,0])),quests:[],journal:[],flags:{}};state.pose=Nav.position(data,state);return state;
  }
  function normalize(data,s,player={},world={}){
-  if(!s){const created=initial(data,inferLocation(data,player,world),player.name||'journey');created.avatarId=Nav.avatar(player.gender).id;created.movementMode='walk';return created;}
+  if(!s){const created=initial(data,node(data,player.startLocation)?player.startLocation:inferLocation(data,player,world),player.name||'journey');created.avatarId=Nav.avatar(player.gender,player.mapAvatarId).id;created.movementMode='walk';return created;}
   if(s.version!==1)throw Error('地图存档版本不受支持，请先导出原存档');
   const allowed=new Set(data.nodes.map(n=>n.id));const base=initial(data,allowed.has(s.locationId)?s.locationId:inferLocation(data,player,world),s.seed||player.name,player.gender);
   base.scene=data.scenes.some(x=>x.id===s.scene)?s.scene:'world';

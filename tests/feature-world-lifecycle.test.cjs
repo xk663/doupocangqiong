@@ -7,7 +7,6 @@ const nav=require('../assets/js/world-navigation.js');
 const core=require('../assets/js/world-core.js');
 const deferred=()=>{let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no;});return {promise,resolve,reject};};
 const flush=async()=>{for(let i=0;i<12;i++)await Promise.resolve();};
-const configuration=value=>({featureModules:{version:1,enabled:{world:value,residence:false,atlas:false,progression:false}}});
 
 function harness({sceneGate,initGates=[],actorMissing=false}={}){
  const nodes=[],renderers=[],scripts=[],subscriptions=new Set(),models=[];
@@ -44,12 +43,11 @@ function harness({sceneGate,initGates=[],actorMissing=false}={}){
   ...(sceneGate?{loadGameScenes:()=>sceneGate.promise}:{}),...(actorMissing?{}:{WorldActor:class {}})};
  vm.createContext(s);
  for(const file of ['feature-modules.js','feature-runtime.js','world-bridge.js','world-ui.js'])vm.runInContext(fs.readFileSync('assets/js/'+file,'utf8'),s);
- s.FeatureRuntime.init(configuration(true));
  s.WorldMapBridge.configure({read:()=>ctx,commit(next){commits++;ctx=next;},isBusy:()=>false,toast(){}});
  const subscribe=s.WorldMapBridge.subscribe;
  s.WorldMapBridge.subscribe=listener=>{subscriptions.add(listener);const remove=subscribe(listener);return()=>{subscriptions.delete(listener);remove();};};
  return {s,host,nodes,renderers,scripts,subscriptions,models,get commits(){return commits;},get ctx(){return ctx;},
-  set renderGate(value){renderGate=value;},enabled(value){s.FeatureRuntime.sync(configuration(value));},
+  set renderGate(value){renderGate=value;},suspend(){s.WorldMapUI.suspend(host);},
   click(action,id){const target={disabled:false,dataset:{mapAction:action,id},closest(){return this;}};host.fire('click',target);},
   listenerCount:()=>nodes.reduce((sum,node)=>sum+[...node.listeners.values()].reduce((n,set)=>n+set.size,0),0)};
 }
@@ -93,14 +91,14 @@ test('global route preview reuses the rule path without changing saved map state
  h.s.WorldMapUI.suspend(h.host);
 });
 
-test('closing and reopening the world module disposes the old view and binds each control once',async()=>{
+test('suspending and reopening the world view disposes the old view and binds each control once',async()=>{
  const h=harness(),first=await h.s.WorldMapUI.mount(h.host);await first.renderPromise;
  assert.equal(h.host.listeners.get('click').size,1);assert.equal(h.subscriptions.size,1);
- const before=JSON.stringify(h.ctx);h.enabled(false);
+ const before=JSON.stringify(h.ctx);h.suspend();
  assert.equal(h.host.innerHTML,'');assert.equal(h.listenerCount(),0);assert.equal(h.subscriptions.size,0);
  assert.equal(h.renderers[0].destroyCount,1);assert.equal(first.destroyed,true);
  assert.equal(JSON.stringify(h.ctx),before,'closing preserves all saved map state');
- h.enabled(true);const reopened=await h.s.WorldMapUI.mount(h.host);await reopened.renderPromise;
+ const reopened=await h.s.WorldMapUI.mount(h.host);await reopened.renderPromise;
  assert.notEqual(reopened,first);assert.equal(h.host.listeners.get('click').size,1);assert.equal(h.host.listeners.get('change').size,2);assert.equal(h.subscriptions.size,1);
  h.click('appearance','xiaoyixian');assert.equal(h.commits,1);
  first.action('appearance',{id:'xuner'});assert.equal(h.commits,1,'retained references to the old view cannot execute actions');
@@ -119,21 +117,21 @@ test('concurrent mounts share the pending view and never duplicate its renderer 
 
 test('closing while scene metadata is pending prevents the late mount from rebuilding the host',async()=>{
  const gate=deferred(),h=harness({sceneGate:gate});const pending=h.s.WorldMapUI.mount(h.host);
- h.enabled(false);gate.resolve();assert.equal(await pending,null);
+ h.suspend();gate.resolve();assert.equal(await pending,null);
  assert.equal(h.host.innerHTML,'');assert.equal(h.renderers.length,0);assert.equal(h.listenerCount(),0);assert.equal(h.subscriptions.size,0);
 });
 
 test('closing while a dependency script is pending prevents late renderer initialization',async()=>{
  const h=harness({actorMissing:true}),pending=h.s.WorldMapUI.mount(h.host);await flush();
  assert.equal(h.scripts.length,1);assert.match(h.scripts[0].src,/world-actor\.js$/);
- h.enabled(false);h.s.WorldActor=class {};h.scripts[0].onload();
+ h.suspend();h.s.WorldActor=class {};h.scripts[0].onload();
  assert.equal(await pending,null);assert.equal(h.renderers.length,0);assert.equal(h.host.innerHTML,'');
  assert.equal(h.listenerCount(),0);assert.equal(h.subscriptions.size,0);
 });
 
 test('a renderer finishing after suspension is disposed without clearing or drawing over the reopened view',async()=>{
  const gate=deferred(),h=harness({initGates:[gate]});const pending=h.s.WorldMapUI.mount(h.host);await flush();
- assert.equal(h.renderers.length,1);h.enabled(false);h.enabled(true);
+ assert.equal(h.renderers.length,1);h.suspend();
  const reopened=await h.s.WorldMapUI.mount(h.host);await reopened.renderPromise;
  const visible=h.host.innerHTML,models=h.models.length,canvas=reopened.renderer.host;
  gate.resolve();assert.equal(await pending,null);
@@ -152,16 +150,16 @@ test('failed initialization disposes the partial renderer and leaves the next mo
  h.s.WorldMapUI.suspend(h.host);
 });
 
-test('a movement waiting for its render cannot spend resources or restore UI after the module closes',async()=>{
+test('a movement waiting for its render cannot spend resources or restore UI after the view closes',async()=>{
  const h=harness(),view=await h.s.WorldMapUI.mount(h.host);await view.renderPromise;
  const gate=deferred();h.renderGate=gate;view.fog=true;view.update();const before=JSON.stringify(h.ctx);
- const moving=view.move({point:{x:60,y:40},sceneId:view.scene});h.enabled(false);gate.resolve(true);await moving;
+ const moving=view.move({point:{x:60,y:40},sceneId:view.scene});h.suspend();gate.resolve(true);await moving;
  assert.equal(h.commits,0);assert.equal(JSON.stringify(h.ctx),before);assert.equal(h.s.WorldMapBridge.isMoving(),false);
  assert.equal(h.host.innerHTML,'');assert.equal(h.listenerCount(),0);
 });
 
-test('disabled modules refuse direct mounts without loading metadata or renderer resources',async()=>{
- const gate=deferred(),h=harness({sceneGate:gate});h.enabled(false);
+test('disconnected hosts refuse direct mounts without loading metadata or renderer resources',async()=>{
+ const gate=deferred(),h=harness({sceneGate:gate});h.host.disconnect();
  assert.equal(await h.s.WorldMapUI.mount(h.host),null);
  assert.equal(h.renderers.length,0);assert.equal(h.scripts.length,0);assert.equal(h.host.innerHTML,'');
 });

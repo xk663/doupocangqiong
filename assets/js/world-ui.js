@@ -2,7 +2,6 @@ var WorldMapUI=(function(){
  'use strict';
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  let loading;const instances=new WeakMap();
- const enabled=()=>typeof FeatureRuntime==='undefined'||FeatureRuntime.enabled('world');
  function script(src){return new Promise((resolve,reject)=>{const el=document.createElement('script');el.src=src;el.onload=resolve;el.onerror=()=>{el.remove();reject(Error('地图组件载入失败，请重试'));};document.head.append(el);});}
  function dependencies(){if(!loading)loading=(async()=>{if(typeof PIXI==='undefined'&&globalThis.location?.protocol!=='file:')await script('assets/vendor/pixi-8.22.0.min.js').catch(()=>{});if(typeof WorldActor==='undefined')await script('assets/js/world-actor.js');if(typeof WorldRenderer==='undefined')await script('assets/js/world-renderer.js');})().catch(e=>{loading=null;throw e;});return loading;}
  const button=(action,text,extra='',disabled=false)=>'<button type="button" data-map-action="'+action+'" '+extra+(disabled?' disabled':'')+'>'+text+'</button>';
@@ -17,7 +16,7 @@ var WorldMapUI=(function(){
  const tool=(action,icon,label)=>button(action,glyph(icon),`class="world-tool" aria-label="${label}" title="${label}"`);
  class MapView{
   constructor(host){this.host=host;this.data=WorldMapBridge.data();this.scene=null;this.selected=null;this.mode='walk';this.filter='all';this.query='';this.expanded=false;this.fog=false;this.follow=true;this.running=false;this.renderRequest=0;this.renderSignature=null;this.motion=!matchMedia('(prefers-reduced-motion: reduce)').matches;this.events=typeof AbortController==='undefined'?null:new AbortController();this.cleanups=[];}
-  active(){return !this.destroyed&&this.host.isConnected!==false&&enabled()&&instances.get(this.host)===this;}
+  active(){return !this.destroyed&&this.host.isConnected!==false&&instances.get(this.host)===this;}
   bind(target,type,callback){const listener=event=>{if(this.active())callback(event);};target.addEventListener(type,listener,this.events?{signal:this.events.signal}:undefined);this.cleanups.push(()=>target.removeEventListener?.(type,listener));}
   async init(){
    if(typeof loadGameScenes==='function')await loadGameScenes();
@@ -406,7 +405,7 @@ var WorldMapUI=(function(){
  function clear(host){if(host.replaceChildren)host.replaceChildren();else host.innerHTML='';host.classList.remove?.('world-map-root');}
  function suspend(host=document.getElementById('game-view-worldmap')){if(!host)return;instances.get(host)?.destroy();clear(host);}
  async function mount(host){
-  if(!host||host.isConnected===false||!enabled())return null;
+  if(!host||host.isConnected===false)return null;
   const existing=instances.get(host);
   if(existing){await existing.ready;if(!existing.active())return null;existing.update();existing.renderer?.resize();return existing;}
   const view=new MapView(host);instances.set(host,view);
@@ -414,5 +413,5 @@ var WorldMapUI=(function(){
   try{await view.ready;if(!view.active()){view.destroy();return null;}return view;}
   catch(error){const current=instances.get(host)===view;view.destroy();if(current)clear(host);throw error;}
  }
- return {mount,suspend,async focus(host,id){const view=await mount(host);if(!view)throw Error('地图容器不存在或玩法已关闭');const ctx=view.ctx(),node=view.data.nodes.find(n=>n.id===id);if(!node||!ctx.state.discovered.includes(id))throw Error('地点尚未发现');view.scene=node.scene||'world';view.selected=id;view.query='';view.filter='all';view.host.querySelector('input[type=search]').value='';view.host.querySelector('select[aria-label="地点层级"]').value='all';view.selectPoint(id,null,true);view.status('已查看线索地点，尚未开始旅行。');return true;}};
+ return {mount,suspend,async focus(host,id){const view=await mount(host);if(!view)throw Error('地图页面已离开，请重新打开');const ctx=view.ctx(),node=view.data.nodes.find(n=>n.id===id);if(!node||!ctx.state.discovered.includes(id))throw Error('地点尚未发现');view.scene=node.scene||'world';view.selected=id;view.query='';view.filter='all';view.host.querySelector('input[type=search]').value='';view.host.querySelector('select[aria-label="地点层级"]').value='all';view.selectPoint(id,null,true);view.status('已查看线索地点，尚未开始旅行。');return true;}};
 })();

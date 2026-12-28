@@ -34,12 +34,16 @@ async function exercise(width, height, mapFirst) {
   targets('#title-menu button');
   check($('#view-title').classList.contains('motion-paused'), 'title should respect reduced motion');
   startNewGame();
-  for (let step = 0; step < 6; step++) {
-    CreationUI.go(step, true);
-    check(Number($('#creation-steps [aria-current=step]').dataset.step) === step, 'incorrect step');
-    check(document.querySelectorAll('#creation-steps .done').length === step, 'incorrect completed steps');
+  for (let step = 0; step < CreationRules.chapters.length; step++) {
+    CreationUI.go(CreationRules.chapterId(step), true);
+    check($('#creation-steps [aria-current=step]').dataset.chapter === CreationRules.chapterId(step), 'incorrect step');
+    check(document.querySelectorAll('#creation-steps .done').length === step - Number(step>0) - Number(step>5), 'incorrect completed steps');
     fits('.creation-masthead,#creation-content,#creation-steps,#creation-nav');
     targets('#creation-steps button,#creation-nav button');
+    if(step===5)fits('.creation-attribute-panel,.creation-spirit-orb,#creation-body,#creation-effect-summary');
+    if(step===7){fits('#creation-past,.past-text');targets('#creation-past button');}
+    if(step===8){fits('#creation-opportunity,.keepsake-body');targets('#creation-opportunity button');}
+    if(step===9){fits('.birth-map,.birth-info');targets('#creation-places button,#creation-confirm-place');}
     const back = $('.creation-rail-back');
     const rect = back.getBoundingClientRect();
     check(back.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)),
@@ -47,6 +51,10 @@ async function exercise(width, height, mapFirst) {
     targets('.creation-rail-back');
     check(rect.right <= $('.creation-masthead-title').getBoundingClientRect().left, 'back button overlaps title');
   }
+  CreationUI.go('family', true);
+  check(CreationUI.currentChapter() === 'family','stable chapter navigation');
+  check($('#creation-steps [aria-current=step]').dataset.chapter === 'family','stable chapter indicator');
+  check(!$('#creation-steps [data-chapter=destiny]').classList.contains('done') && $('#creation-steps [data-chapter=bloodline]').classList.contains('done'),'stable chapter progress');
   $('.creation-rail-back').click();
   check($('#view-title').classList.contains('active'), 'return from creation');
   GameState.phase = 'game';
@@ -55,7 +63,6 @@ async function exercise(width, height, mapFirst) {
   showView('view-game');
   initGameWorld();
   if (!getActiveChat()) await createNewTavernChat();
-  for (const key of ['world','residence','atlas','progression']) await FeatureRuntime.toggle(key,true);
   const chat = getActiveChat();
   chat.messages = [
     {role:'user',content:'沿石阶去往山门。'},

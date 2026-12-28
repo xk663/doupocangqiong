@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-async function exercise() {
+async function exercise(baseline) {
   const files = () => Array.from(document.querySelectorAll('[data-feature-resource]'), x=>x.dataset.featureResource);
   const initial = [typeof SummaryUI, typeof PersonnelUI, typeof BeautyArt];
   GameState.phase='game';
@@ -11,7 +11,23 @@ async function exercise() {
   initGameWorld();
   await createNewTavernChat();
   const hiddenSummary = !!document.getElementById('summary-body');
-  for (const key of ['world','residence','atlas','progression']) await FeatureRuntime.toggle(key,true);
+  const visible = id => {
+    const button=document.querySelector('#game-sidebar [data-view="'+id+'"]');
+    return !!button && !button.hidden && !!button.getClientRects().length && button.getAttribute('aria-hidden')!=='true';
+  };
+  if (baseline && typeof FeatureRuntime.toggle==='function') {
+    // Historical measurement only. These releases hid the navigation on first use.
+    for (const id of ['world','residence','atlas','progression']) await FeatureRuntime.toggle(id,true);
+  } else {
+    for(const id of ['worldmap','studio','flames','summary','quests']){
+      if(!visible(id))throw Error('missing built-in navigation on a fresh profile: '+id);
+    }
+    openSettings();
+    const panel=document.getElementById('settings-panel');
+    if(panel.querySelector('[onclick*="features"],[data-feature-toggle]')||panel.textContent.includes('扩展玩法'))
+      throw Error('retired gameplay controls are still visible');
+    closeSettings();
+  }
   const start = files();
   const before = JSON.stringify(GameState.player);
   const preview = () => prepareTavernRequest(getActiveChat(),'观察周围',[],true);
@@ -36,13 +52,17 @@ async function exercise() {
   const host = document.getElementById('game-view-worldmap');
   const map = await WorldMapUI.mount(host);
   if (!map?.renderer || !host.querySelector('.world-canvas')) throw Error('map did not mount');
-  await FeatureRuntime.toggle('world',false);
+  WorldMapUI.suspend(host);
   if (host.querySelector('.world-canvas')) throw Error('map did not suspend');
-  await FeatureRuntime.toggle('world',true);
+  await switchGameView('worldmap');
+  const reopened=await WorldMapUI.mount(host);
+  if(!reopened?.renderer||reopened===map)throw Error('map did not remount');
   await switchGameView('studio');
   if (!document.querySelector('#game-view-studio')?.textContent.includes('数息收气')) throw Error('missing practice UI');
   await switchGameView('summary');
   if (!document.querySelector('.summary-dashboard')) throw Error('missing summary UI');
+  await switchGameView('quests');
+  if(!document.getElementById('wutan-journey-panel'))throw Error('missing commission board');
   await switchGameView('personnel');
   if (!document.querySelector('.people-grid')) throw Error('missing personnel UI');
   await switchGameView('beauties');
@@ -56,7 +76,8 @@ async function exercise() {
 }
 
 module.exports = async function ({a, root}) {
-  const result = await a.run('('+exercise.toString()+')()');
+  const baseline = process.argv.includes('--baseline');
+  const result = await a.run('('+exercise.toString()+')('+baseline+')');
   const {initial,hiddenSummary,start,cold,warm,ready,views} = result;
   const bytes = list => list.reduce((n,file)=>n+fs.statSync(path.join(root,file)).size,0);
   const manifest = path.join(root,'release-manifest.json');
@@ -69,7 +90,7 @@ module.exports = async function ({a, root}) {
   assert.deepEqual(warm,cold);
   assert.equal(new Set(views).size,views.length);
   assert.deepEqual(result.coldNetwork.sort(),cold.map(p=>'/'+p).sort());
-  if (process.argv.includes('--baseline')) return;
+  if (baseline) return;
   assert.deepEqual(initial,['undefined','undefined','undefined']);
   assert.deepEqual(result.uiBeforeViews,Array(5).fill('undefined'));
   assert.equal(hiddenSummary,false);

@@ -8,7 +8,7 @@ const source = appSource();
 const marker = `O'Brian"><img src=x onerror=alert(1)>`;
 
 function setup(player, functions, extra = {}) {
-  const context = vm.createContext({ GameState: { player }, escapeHtml: core.escapeHtml, ...extra });
+  const context = vm.createContext({ CreationRules:require('../assets/js/creation-rules.js'), GameState: { player }, escapeHtml: core.escapeHtml, ...extra });
   for (const name of ['summaryNumber', ...functions]) {
     const code = source.match(new RegExp('function ' + name + '\\([^]*?\\n\\}'))[0];
     vm.runInContext(code, context);
@@ -39,6 +39,7 @@ test('inventory keeps labels inert and dispatches clicks with the original item 
 test('summary renders free text as text and restricts inline progress widths to numbers', () => {
   const details = { lastPartner: marker, currentState: marker, normalState: marker };
   const player = {
+    gender:'female', age:20,
     equipment: { weapon: { name: marker, desc: marker } },
     skills: [{ name: marker, desc: marker, type: marker, grade: marker, mastery: marker }],
     relationships: [{ name: marker, status: marker, affinity: marker }],

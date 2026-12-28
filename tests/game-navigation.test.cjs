@@ -13,22 +13,24 @@ function setup(features){
 test('view switching keeps exactly one visible view and selects its own navigation button',()=>{const s=setup();for(const id of ['worldmap','personnel','studio','summary','flames','quests','tavern']){s.switchView(id,s.buttons.worldmap);assert.deepEqual(Object.keys(s.views).filter(k=>s.views[k].classes.has('active')),[id]);assert.deepEqual(Object.keys(s.buttons).filter(k=>s.buttons[k].attrs['aria-current']==='page'),[id]);assert.deepEqual(Object.keys(s.buttons).filter(k=>s.buttons[k].classes.has('active')),[id]);assert.equal(s.rendered.at(-1),id);}});
 test('clicking the current view does not restart its visibility and an unknown view cannot blank the UI',()=>{const s=setup();s.switchView('tavern',s.buttons.tavern);assert.equal(s.views.tavern.changes,0);s.switchView('missing');assert.equal(s.views.tavern.changes,0);assert.equal(s.buttons.tavern.attrs['aria-current'],'page');assert.equal(s.views.tavern.classes.has('active'),true);});
 
-test('slow optional loading cannot steal navigation from a later chat selection',async()=>{
+test('slow panel loading cannot steal navigation from a later chat selection',async()=>{
  let finish;const pending=new Promise(resolve=>{finish=resolve;});
- const s=setup({forView:id=>id==='worldmap'?'world':null,enabled:()=>true,ensureView:id=>id==='worldmap'?pending:Promise.resolve()});
+ const s=setup({forView:id=>id==='worldmap'?'world':null,ensureView:id=>id==='worldmap'?pending:Promise.resolve()});
  const map=s.switchView('worldmap');assert.ok(s.views.tavern.classes.has('active'));
  await s.switchView('personnel');finish();assert.equal(await map,false);
  assert.ok(s.views.personnel.classes.has('active'));assert.ok(!s.rendered.includes('worldmap'));
 });
-test('disabled optional navigation and failed loads keep the previous view and allow retry',async()=>{
- let enabled=false,fail=true,loads=0;
- const s=setup({forView:id=>id==='studio'?'residence':null,enabled:()=>enabled,async ensureView(){loads++;if(fail)throw Error('离线');}});
- assert.equal(await s.switchView('studio'),false);assert.equal(loads,0);assert.ok(s.views.tavern.classes.has('active'));
- enabled=true;assert.equal(await s.switchView('studio'),false);assert.match(s.notices.at(-1),/重试/);assert.ok(s.views.tavern.classes.has('active'));
+test('a failed panel load keeps the previous view and allows retry without settings',async()=>{
+ let fail=true,loads=0;
+ const s=setup({forView:id=>id==='studio'?'residence':null,async ensureView(){loads++;if(fail)throw Error('离线');}});
+ assert.equal(await s.switchView('studio'),false);assert.match(s.notices.at(-1),/重试/);assert.ok(s.views.tavern.classes.has('active'));
  fail=false;assert.equal(await s.switchView('studio'),true);assert.ok(s.views.studio.classes.has('active'));assert.equal(loads,2);
 });
-test('disabling a module while a navigation is waiting cannot open its stale view',async()=>{
- let enabled=true,finish;const pending=new Promise(resolve=>{finish=resolve;});
- const s=setup({forView:()=> 'world',enabled:()=>enabled,ensureView:()=>pending});
- const map=s.switchView('worldmap');enabled=false;finish();assert.equal(await map,false);assert.ok(s.views.tavern.classes.has('active'));
+test('a late download error after returning to chat cannot reopen a view or notify the player',async()=>{
+ let fail;const pending=new Promise((_,reject)=>{fail=reject;});
+ const s=setup({forView:id=>id==='worldmap'?'world':null,ensureView:()=>pending});
+ const map=s.switchView('worldmap');const chat=s.switchView('tavern');
+ assert.deepEqual(s.rendered,['tavern'],'chat stays synchronous for draft actions');
+ fail(Error('stale error'));assert.equal(await map,false);assert.equal(await chat,true);
+ assert.ok(s.views.tavern.classes.has('active'));assert.deepEqual(s.notices,[]);
 });

@@ -4,28 +4,23 @@ var SceneDialogue = (() => {
   const kinds = {visit:'人物约定', affair:'驻地事务', facility:'设施状况'};
   const states = {open:'待跟进', done:'已完成', cancelled:'已取消'};
   const short = (v,n) => typeof v === 'string' ? v.trim().slice(0,n) : '';
-  const feature = id => typeof FeatureRuntime === 'undefined' || FeatureRuntime.enabled(id);
-  const enabled = source => GameState.settings.sceneDialogue?.enabled !== false &&
-    (source === 'map' ? feature('world') : source === 'residence' ? feature('residence') : feature('world') || feature('residence'));
+  const enabled = () => GameState.settings.sceneDialogue?.enabled !== false;
   const place = () => ({location:short(WorldState.location,120),specificSpot:short(WorldState.specificSpot,120)});
   const composer = () => document.getElementById('tavern-input');
 
   function draft(text, source, npc) {
-    if ((source === 'map' && !feature('world')) || (source === 'residence' && !feature('residence'))) {
-      showToast('该玩法已关闭，可在偏好设置中重新开启。','info'); return false;
-    }
     if (composer()?.value.trim()) { showToast('聊天已有草稿，请先发送或整理。','info'); return false; }
     switchGameView('tavern',document.getElementById('sidebar-tavern'));
     const input = composer();
     if (!input) return false;
     input.value = text;
-    if (enabled(source)) input.sceneDraft = {source, npcId:npc?.id || '', name:npc?.name || '',
+    if (enabled()) input.sceneDraft = {source, npcId:npc?.id || '', name:npc?.name || '',
       chatId:tavernState.activeChatId || '', lifeId:GameState.player.lifeId || '', placeId:ResidenceCore.key(place()),
       anchor:source === 'map' ? text.split('交谈，')[0] : text.split('\n')[0]};
     else delete input.sceneDraft;
     showBinding();
     input.focus();
-    showToast(enabled(source)?'草稿已就绪。发送后通过'+(source === 'map'?'地图':'驻地')+'场景的聊天接口推演。':'草稿已就绪。发送后由主聊天推演。','info');
+    showToast(enabled()?'草稿已就绪。发送后通过'+(source === 'map'?'地图':'驻地')+'场景的聊天接口推演。':'草稿已就绪。发送后由主聊天推演。','info');
     return true;
   }
 
@@ -33,7 +28,7 @@ var SceneDialogue = (() => {
     const holder=document.getElementById('scene-draft-label');
     if (!holder) return;
     const bound=composer()?.sceneDraft;
-    holder.hidden=!bound || !enabled(bound.source);
+    holder.hidden=!bound || !enabled();
     if (!holder.hidden) {
       const label=holder.querySelector?.('span');
       if (label) label.textContent=bound.source === 'map' ? '地图交谈 · '+bound.name : '驻地行动';
@@ -49,7 +44,7 @@ var SceneDialogue = (() => {
   }
   function intent(content) {
     const binding = composer()?.sceneDraft;
-    if (!binding || !enabled(binding.source)) return null;
+    if (!binding || !enabled()) return null;
     if (binding.chatId !== (tavernState.activeChatId || '') || binding.lifeId !== (GameState.player.lifeId || '') ||
         binding.placeId !== ResidenceCore.key(place()) || !(content.startsWith(binding.anchor) || (content && content === binding.edit)))
       throw Error('草稿的对象、地点或会话已变。请重新拟定，或再次发送作为普通聊天。');
@@ -77,17 +72,17 @@ var SceneDialogue = (() => {
     return Number.isFinite(Number(time.year)) ? `${time.year}年${time.month || '?'}月${time.day || '?'}日 ${String(time.hour ?? 0).padStart(2,'0')}:${String(time.minute ?? 0).padStart(2,'0')}` : '正文时间尚未明确';
   }
   function capture(target) {
-    return {version:1, target:target && enabled(target.source) ? target : null, world:place(), time:clock(),
-      mapFacts:feature('world') && typeof WorldMapBridge !== 'undefined' ? WorldMapBridge.promptContext() : ''};
+    return {version:1, target:target && enabled() ? target : null, world:place(), time:clock(),
+      mapFacts:typeof WorldMapBridge !== 'undefined' ? WorldMapBridge.promptContext() : ''};
   }
 
   function route(options, scene) {
     const source = scene?.target?.source;
-    if (!['map','residence'].includes(source) || !enabled(source)) return;
+    if (!['map','residence'].includes(source) || !enabled()) return;
     const id = GameState.settings.sceneDialogue?.[source];
     if (!id) return;
     if (!(GameState.settings.apis || []).some(api => api.id === id && api.enabled !== false))
-      throw Error('所选场景 API 已停用或移除，请在偏好设置的玩法页重新选择。');
+      throw Error('所选场景 API 已停用或移除，请在偏好设置 → 破甲 → 地图与驻地聊天 API 重新选择。');
     options.apiId = id;
     delete options.model; // Use the selected channel's model, including its provider default.
   }
@@ -101,7 +96,7 @@ var SceneDialogue = (() => {
       (npcId && row.npcId ? row.npcId === npcId : row.placeId === placeId));
   }
   function context(value, scene, history=[], compact=false) {
-    if (!enabled(scene?.target?.source || 'residence')) return '';
+    if (!enabled()) return '';
     const rows = relevant(value,scene);
     const selected = rows.filter(r => r.status === 'open').slice(-8).concat(rows.filter(r => r.status !== 'open').slice(-2));
     if (!scene.target && !selected.length) return '';

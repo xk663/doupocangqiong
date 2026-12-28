@@ -1,16 +1,10 @@
-/* Optional reading case and guided practice. Notebook choices belong to this life. */
+/* Reading case and guided practice. Notebook choices belong to this life. */
 var JourneyNotes = (() => {
   'use strict';
-  const enabled = id => typeof FeatureRuntime === 'undefined' || FeatureRuntime.enabled(id);
-  function available(id) {
-    if (enabled(id)) return true;
-    showToast('该玩法已关闭，可在偏好设置中重新开启。','info'); return false;
-  }
   function caseBlocked() {
     if(typeof GameTabs!=='undefined'&&!GameTabs.canWrite())return true;
     if(typeof tavernState!=='undefined'&&(tavernState.isLoading||tavernState.isSending||tavernState.isEditingMemory||tavernState.isEditingLore))return true;
     const transactions=[
-      typeof FeatureRuntime==='undefined'?null:FeatureRuntime,
       typeof SaveManager==='undefined'?null:SaveManager,
       typeof WorldMapBridge==='undefined'?null:WorldMapBridge,
       typeof BattleBridge==='undefined'?null:BattleBridge,
@@ -35,7 +29,6 @@ var JourneyNotes = (() => {
     ['两处可能看见同一束反光','两份口述不必有一份是假话。风孔和时差支持反光的解释。这宗旧案能排除“见光即有火”，还不能证明青莲地心火在此。']
   ];
   function cluePanel(){
-    if(!enabled('atlas'))return '';
     const note=GameState.player.flameCase||{}, seen=Array.isArray(note.seen)?note.seen:[];
     return '<section class="fire-section"><h3>沙井青光 · 旧案校读</h3><p>一份商旅抄本把两处青光都归作青莲地心火。翻查抄本，判断它究竟能证明什么。</p>'+
       exhibits.map(([title,body],i)=>seen.includes(i)?'<details open><summary>'+title+'</summary><p>'+body+'</p></details>':'<button class="text-btn" onclick="JourneyNotes.clue('+i+')">翻查'+title+'</button>').join('')+
@@ -44,7 +37,6 @@ var JourneyNotes = (() => {
       (note.answer===2?'<button class="text-btn" onclick="FlameUI.draft(\'verifyCase\')">把待核实的问题带入正文 ↗</button>':'')+'</section>';
   }
   function updateCase(change){
-    if(!available('atlas'))return;
     if(caseBlocked()){showToast('请先结束当前操作并确认此页面可写，再记入调查手记','info');return;}
     const next=TavernCore.clone(GameState.player);
     next.flameCase=change(next.flameCase||{seen:[]});
@@ -55,7 +47,7 @@ var JourneyNotes = (() => {
   function clue(i){if(Number.isInteger(i)&&exhibits[i])updateCase(n=>({...n,seen:[...new Set([...(n.seen||[]),i])]}));}
   function conclude(i){if(Number.isInteger(i)&&conclusions[i])updateCase(n=>[0,1,2].every(k=>n.seen.includes(k))?{...n,answer:i}:n);}
   function practicePanel(){
-    if(!enabled('residence') || typeof PracticeCore==='undefined')return '';
+    if(typeof PracticeCore==='undefined')return '';
     const {methods}=PracticeCore;
     const log=GameState.player.breathPractice||[],esc=TavernCore.escapeHtml;
     return '<section class="res-proposal"><div><h3>静修课 · 稳住一个周天</h3><p>引得气来，却未必留得住。选一种方法，只改变一个条件，再看散气发生在哪里。</p>'+
@@ -63,7 +55,7 @@ var JourneyNotes = (() => {
       Object.entries(methods).filter(([id])=>id!=='verify'||log.length).map(([id,[title]])=>'<button class="res-text-button" onclick="JourneyNotes.practice(\''+id+'\')">'+title+' ↗</button>').join('')+'</div></section>';
   }
   function practice(id){
-    if(!available('residence') || typeof PracticeCore==='undefined')return;
+    if(typeof PracticeCore==='undefined')return;
     const {methods}=PracticeCore;
     if(!Object.hasOwn(methods,id))return;
     if(id==='verify'&&!GameState.player.breathPractice?.length)return;
@@ -75,7 +67,7 @@ var JourneyNotes = (() => {
     if(typeof SceneDialogue!=='undefined')return SceneDialogue.draft(text,'residence');
   }
   function recordPractice(player,user,body){
-    if(enabled('residence') && typeof PracticeCore!=='undefined')PracticeCore.recordPractice(player,user,body,TavernCore);
+    if(typeof PracticeCore!=='undefined')PracticeCore.recordPractice(player,user,body,TavernCore);
   }
   return {cluePanel,clue,conclude,practicePanel,practice,recordPractice};
 })();

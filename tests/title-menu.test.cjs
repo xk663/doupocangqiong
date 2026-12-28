@@ -17,9 +17,9 @@ test('saved slot summary follows Continue ordering and ignores the recycle bin',
   ]);
   assert.equal(x.source,'save');assert.equal(x.name,'最新存档');assert.equal(x.details,'斗者 · 石漠城');
 });
-test('unfinished creation resumes as creation without inventing strength or location',()=>{
-  const x=describe({phase:'creation',player:{worldMode:'canon',creationStep:3,name:'新角色'}},{},()=>{throw Error('must not read slots');});
-  assert.equal(x.available,true);assert.equal(x.label,'继续创角');assert.equal(x.details,'创角进度 · 第 4 步');
+test('unfinished creation is never offered as a continuation',()=>{
+  const x=describe({phase:'creation',player:{worldMode:'canon',creationStep:3,name:'新角色'}},{},()=>[]);
+  assert.equal(x.available,false);assert.equal(x.source,'empty');assert.equal(x.label,'继续人生');
 });
 test('unreadable slots yield an actionable status without changing data',()=>{
   const state={player:{},settings:{}};const before=JSON.stringify(state);

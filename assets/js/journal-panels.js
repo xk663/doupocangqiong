@@ -149,7 +149,6 @@ var DoupoPanels = (() => {
  function personnel(){if(typeof PersonnelUI!=='undefined')return PersonnelUI.render();const p=GameState.player,rels=p.relationships||[];mount('personnel',header('贰','此间相识','只记录当前人生中真正建立的关系。',badge(rels.length,'已记录关系'))+`<div class="journal-grid"><article class="journal-card self-card"><span class="journal-tag">你的人生</span><h2>${esc(p.name||'修炼者')}</h2><p>${esc(p.realm||'境界未记录')} · 灵魂 ${esc(p.soulRealm||'未记录')}</p><p>${esc((p.skills||[]).map(s=>s.name).join('、')||'尚未记录功法斗技')}</p></article>`+rels.map((r,i)=>`<article class="journal-card"><span class="journal-tag">${esc(r.relation||r.type||'相识')}</span><h3>${esc(r.name)}</h3><p>${esc(r.realm||'境界未知')}</p><p>${esc(r.desc||r.description||'尚无更多经历记录')}</p><dl><dt>关系值</dt><dd>${esc(r.affinity??'未记录')}</dd></dl><button class="journal-button" onclick="DoupoPanels.person(${i})">查看档案 ↗</button></article>`).join('')+'</div>'+(!rels.length?empty('缘分尚未落笔','在大世界靠近人物交谈，或在故事中结识他人后，此处会留下记录。'):'')+'<details class="journal-guide"><summary>原著人物索引 · 全书线索</summary><div class="journal-grid">'+people.map(p=>card(p[0]+' · '+p[1],p[3]+' '+p[4])).join('')+'</div></details>');}
  function person(i){if(typeof PersonnelUI!=='undefined'){const r=GameState.player.relationships?.[i];if(r)PersonnelUI.editor(r.name);return;}const r=(GameState.player.relationships||[])[i];if(!r)return;showModal(`<h2>${esc(r.name)}</h2><p>${esc(r.desc||r.description||'当前关系档案')}</p><div class="journal-card"><dl>${[['境界',r.realm],['灵魂',r.soul],['功法',r.skill],['异火',r.fire],['关系值',r.affinity]].map(([k,v])=>`<dt>${k}</dt><dd>${esc(v??'尚未记录')}</dd>`).join('')}</dl></div>`);}
  function draft(kind){
-  if(typeof FeatureRuntime!=='undefined'&&!FeatureRuntime.enabled('residence')){showToast('请先在设置 → 扩展玩法中开启驻地与场景','info');return;}
   if(typeof ResidenceUI!=='undefined'&&['rest','meditation','alchemy','martial','expand'].includes(kind))return ResidenceUI.prepare(kind);
   if(typeof WorldMapBridge!=='undefined'&&WorldMapBridge.isBusy()){showToast('请先结束当前移动或推演','info');return;}
   const texts={meditation:'我想在当前所在地寻找适合静修的环境，依据我的实际境界、功法与身体状态安排一次修炼。先说明时间、条件和风险，不直接突破。',alchemy:'我想准备炼药。请先核对我的火属性夹带木气、灵魂感知、药方、药鼎与实际药材，再说明能尝试的丹药和耗材；条件不足时先给准备方案。',martial:'我想研习当前档案中已掌握的功法斗技，先根据传承、境界、熟练度与环境制定计划，不赠送未获得的秘法。',expand:'我想在当前驻足地点筹备长期修炼驻地，请先核实产权、当地势力、金币与材料来源，给出可行方案，不自动获得房产。'};
@@ -161,8 +160,6 @@ var DoupoPanels = (() => {
  ['martial','研习','传承 · 熟练 · 运用','功法与斗技分天地玄黄，每阶低中高三级；学习需要来源。','研习实际已获得的法门']
  ].map(([id,title,sub,text,req],i)=>`<article class="journal-card studio-card"><span class="studio-glyph" aria-hidden="true">${['修','丹','技'][i]}</span><span class="journal-eyebrow">${sub}</span><h2>${title}</h2><p>${text}</p><div class="journal-note">${req}</div><button class="journal-button" onclick="DoupoPanels.draft('${id}')">拟定${title}计划 ↗</button></article>`).join('')+`</div><div class="journal-note">计划写入聊天草稿，由你发送；不会直接扣资源、增加修为或获得丹药。</div><details class="journal-guide"><summary>驻地筹备与修行记录</summary><button class="journal-button" onclick="DoupoPanels.draft('expand')">筹备长期驻地 ↗</button>${(StudioState.logs||[]).slice(-12).reverse().map(l=>`<p>${esc(l.time)} · ${esc(l.text)}</p>`).join('')||'<p>暂无驻地记录。</p>'}</details>`);}
  function quests(){
-  const progression=typeof FeatureRuntime==='undefined'||FeatureRuntime.enabled('progression');
-  const world=typeof FeatureRuntime==='undefined'||FeatureRuntime.enabled('world');
   const story=typeof StoryQuests==='undefined'?{active:[],completed:[],failed:[]}:StoryQuests.ledger(GameState.player.storyQuests);
   const local=typeof WutanJourneyCore==='undefined'?{active:[],completed:[],failed:[],counts:{active:0,completed:0,failed:0}}:WutanJourneyCore.tasks(GameState.player);
   const groups=[
@@ -174,8 +171,7 @@ var DoupoPanels = (() => {
     const grade=typeof StoryQuests==='undefined'?'黄':StoryQuests.grade(q),map=String(q.id).startsWith('map-'),rule=q.source==='wutan-journey';
     let action='';
     if(index===0){
-      if((rule&&!progression)||(map&&!world))action='<p>相关玩法已暂停，委托进度已保留。</p><button class="journal-button" onclick="openSettings();switchSettingsTab(\'features\')">开启扩展玩法 ↗</button>';
-      else if(rule)action='<p>此单由乌坦行旅面板结算，正文不会代领报酬。</p><button class="journal-button" onclick="document.getElementById(\'wutan-journey-panel\')?.scrollIntoView({block:\'start\'})">办理乌坦委托 ↑</button>';
+      if(rule)action='<p>此单由乌坦行旅面板结算，正文不会代领报酬。</p><button class="journal-button" onclick="document.getElementById(\'wutan-journey-panel\')?.scrollIntoView({block:\'start\'})">办理乌坦委托 ↑</button>';
       else if(map)action='<p>地图委托需完成条件后向委托人交付。</p><button class="journal-button" onclick="switchGameView(\'worldmap\',document.getElementById(\'sidebar-worldmap\'))">前往大世界 ↗</button>';
       else action='<p>随正文记录进展与完成证据；奖励按实际事件结算。</p><button class="journal-button" onclick="switchGameView(\'tavern\',document.getElementById(\'sidebar-tavern\'))">继续故事 ↗</button>';
     }else action='<small>'+esc(q.completedAt||q.failedAt||q.evidence||'')+'</small>';

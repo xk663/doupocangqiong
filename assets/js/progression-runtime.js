@@ -2,7 +2,6 @@
 var ProgressionRuntime = (function () {
   'use strict';
   let saving = false;
-  const enabled = () => typeof FeatureRuntime === 'undefined' || FeatureRuntime.enabled('progression');
   const clone = value => TavernCore.clone(value);
   function fingerprint() {
     return JSON.stringify([GameState.phase, GameState.player, Economy, GameTime, WorldState,
@@ -13,7 +12,6 @@ var ProgressionRuntime = (function () {
       worldState:WorldState, fingerprint:fingerprint()};
   }
   function blocked() {
-    if (!enabled()) return '委托与规则修炼已关闭，可在偏好设置中重新开启';
     if (saving) return '修行记录正在保存';
     if (typeof GameTabs !== 'undefined' && !GameTabs.canWrite()) return '此页面只读，请先接管游戏';
     if (GameState.phase !== 'game') return '请先进入当前人生，再选择修炼方式';
@@ -53,7 +51,7 @@ var ProgressionRuntime = (function () {
     } catch (error) { console.warn('修行已保存，界面刷新未完成：' + error.message); }
   }
   function mount(body) {
-    if (!enabled() || typeof CultivationUI === 'undefined') return;
+    if (typeof CultivationUI === 'undefined') return;
     configure();
     const caption = body.querySelector('.sum-caption');
     if (!caption) return;
@@ -69,7 +67,7 @@ var ProgressionRuntime = (function () {
     CultivationUI.render(panel);
   }
   function mountQuests() {
-    if (!enabled() || typeof WutanJourneyUI === 'undefined') return;
+    if (typeof WutanJourneyUI === 'undefined') return;
     const page = document.querySelector('#game-view-quests .journal-page');
     if (!page) return;
     let host = document.getElementById('wutan-journey-panel');
@@ -88,7 +86,6 @@ var ProgressionRuntime = (function () {
     }
   }
   function mountSettings(body) {
-    if (!enabled()) return;
     const column = body.querySelector('.core-settings-grid > section');
     if (!column) return;
     const section = document.createElement('section');
@@ -106,12 +103,10 @@ var ProgressionRuntime = (function () {
     column.appendChild(section);
   }
   function openSummary() {
-    if (!enabled()) return;
     switchGameView('summary', document.querySelector('[data-view="summary"]'));
     switchSummaryTab('basic');
   }
   function openQuests() {
-    if (!enabled()) return;
     switchGameView('quests', document.querySelector('[data-view="quests"]'));
   }
   function configure() {

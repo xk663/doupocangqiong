@@ -54,7 +54,7 @@ function fighter(p){
  return {...rules,name:text(p.name,40)||'修炼者',realm:text(p.realm,40)||'斗之气',
   hp:v?Math.round(rules.maxHp*num(v.hpRatio,1,0,1)):rules.maxHp,
   qi:v?Math.round(rules.maxQi*num(v.qiRatio,1,0,1)):rules.maxQi,
-  hit:.9,dodge:.08,behavior:p.behavior||'cautious',
+  hit:rules.hit,dodge:.08,behavior:p.behavior||'cautious',
   skills:(p.battleSkills||[]).map(skill).filter(Boolean).slice(0,60)};
 }
 function begin(offer,player,rng){if(offer?.status!=='offered')throw Error('遭遇已处理');const p=fighter(player),seed=offer.seed||('battle-seed-'+offer.id);if(p.hp<=0)throw Error('当前气血不足，请先在正文中恢复');const enemy=fighter({name:offer.enemyName,realm:offer.realm,behavior:offer.behavior||'cautious',baseStats:offer.enemyStats||{}});enemy.skills=(offer.skills||[]).map(skill).filter(Boolean);const s=engine.fresh();s.integrated=true;s.player=p;s.enemy=enemy;s.enemyIntent={type:'attack'};s.kind=offer.kind;s.locationId=offer.locationId||'';s.heroGender=player.gender;s.round=0;s.seed=seed;s.rngIndex=0;const random=rng||BattleRules.createRng(seed);engine.start(s,random);if(Number.isFinite(random.index))s.rngIndex=random.index;return{...clone(offer),status:s.phase==='ended'?'report-pending':'active',state:s,owner:player.name,revision:0,seed};}

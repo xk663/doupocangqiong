@@ -15,6 +15,7 @@ var GameTransactions = (function () {
 
   // The proposal must contain replacements, never changes to live objects.
   function local(changes, {snapshot = false, failure = '浏览器未能保存，本次操作已撤回'} = {}) {
+    if (GameStore.isCreating()) throw Error('请先完成创角或返回首页');
     GameStore.validate(changes);
     begin('local');
     try {
@@ -80,6 +81,7 @@ var GameTransactions = (function () {
   }
 
   function commit({chat, player, openWorldState, check, checkStored, signal}) {
+    if (GameStore.isCreating()) throw Error('请先完成创角或返回首页');
     if (!chat && !player) throw Error('缺少待保存的会话或角色');
     const tables = chat ? [db.chats, db.tavernSettings] : [db.tavernSettings];
     const changes = {};
@@ -116,7 +118,8 @@ var GameTransactions = (function () {
       check();
       await db.tavernSettings.put(main);
     }, {check, publish() {
-      tavernState.chats.unshift(chat);
+      // During creation the pending chat is already rendered in memory.
+      if (!tavernState.chats.includes(chat)) tavernState.chats.unshift(chat);
       tavernState.activeChatId = chat.id;
       tavernState.tavernSettings = main;
     }});

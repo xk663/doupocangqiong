@@ -73,12 +73,24 @@ async function dialogs({a,run,size,key,until}){
 async function creationChecks({a,run,key}){
   await run(()=>{
     document.querySelector('#btn-new-game').click();
+    document.querySelector('#creation-methods .creation-mode:nth-child(2)').click();
+    CreationUI.field('name','快速旅人');CreationUI.field('age','17');CreationUI.pick('gender','female');CreationUI.difficulty('hard');
+    document.querySelector('#creation-quick-builds [data-choice="martial"]').click();
+    if(GameState.player.creationMethod!=='quick'||GameState.player.quickBuildId!=='martial'||GameState.player.name!=='快速旅人'||GameState.player.age!=='17'||GameState.player.gender!=='female'||GameState.player.worldMode!=='free'||GameState.player.difficulty!=='hard')throw Error('quick build or personal choices not applied');
+    if(CreationUI.currentChapter()!=='enter')throw Error('quick build must reach review');
+    CreationUI.go('destiny');
+    document.querySelector('#creation-methods .creation-mode:nth-child(3)').click();
+    CreationUI.field('name','锁定姓名');CreationUI.toggleRandomLock('name');const ask=window.confirm;window.confirm=()=>true;try{CreationUI.randomize();}finally{window.confirm=ask;}
+    if(GameState.player.creationMethod!=='random'||GameState.player.name!=='锁定姓名'||CreationUI.currentChapter()!=='enter')throw Error('random lock not preserved');
+    startNewGame();
     document.querySelector('[data-step="5"]').click();
   });
   assert.deepEqual(await a.run('[creationCurrentStep,document.activeElement.id]'),[0,'input-name']);
   const attr=await run(()=>{
     const name=document.querySelector('#input-name');
     name.value='林舟';name.dispatchEvent(new Event('input'));
+    const age=document.querySelector('#input-age');age.value='18';age.dispatchEvent(new Event('input'));
+    document.querySelector('#gender-group button').click();
     document.querySelector('[data-choice="mortal"]').click();
     document.querySelector('[data-step="5"]').click();
     const box=document.querySelector('#creation-content').getBoundingClientRect();
@@ -88,6 +100,8 @@ async function creationChecks({a,run,key}){
   assert.deepEqual(attr,[4,'creation-attr-grid','林舟',true]);
   await run(()=>{
     document.querySelector('[data-step="3"]').click();
+    if(GameState.player.pointsSpent!==0||document.querySelector('#stat-less-strength').disabled!==true)throw Error('preallocated stats');
+    document.querySelector('.creation-stat-presets button').click();
     document.getElementById('slider-strength').focus();
   });
   assert.equal(await a.run('document.querySelectorAll("[id^=stat-more-]:disabled").length'),6);
@@ -107,13 +121,13 @@ async function creationChecks({a,run,key}){
       if(player.douqiAttributes[0]!=='fire'||!player.woodAffinity)throw Error('missing wood');
       document.querySelector('#alchemy-undo').click();
       if(player.douqiAttributes[0]!=='wind'||player.woodAffinity||player.pointsSpent!==30)throw Error('undo failed');
-      CreationUI.alchemy();CreationUI.attribute('wind');
+      CreationUI.alchemy();CreationUI.attribute('fire');CreationUI.attribute('wind');
       if(player.woodAffinity)throw Error('wood persisted');
       CreationUI.alchemy();
     } finally { window.confirm=ask; }
     document.querySelector('[data-step="5"]').click();
   });
-  assert.deepEqual(await a.run('[creationCurrentStep,document.activeElement.id,document.getElementById("creation-next").textContent]'),[5,'creation-page-title','先看开场']);
+  assert.deepEqual(await a.run('[creationCurrentStep,document.activeElement.id,document.getElementById("creation-next").textContent]'),[5,'creation-page-title','确认创建并离线入场']);
   assert.deepEqual(await run(()=>{
     const review=document.querySelector('.creation-build-review');
     review.querySelector('summary').click();
@@ -196,7 +210,7 @@ async function offline() {
     composer().value='手写草稿';
     await sendTavernMessage();
     await continueTavernStream();
-    if(!document.querySelector('.msg-option-caption').textContent.includes('点击立即推演'))throw Error('missing action warning');
+    if(!document.querySelector('.msg-option-caption').textContent.includes('填入行动草稿'))throw Error('missing action warning');
     const option=document.querySelector('.msg-option-btn');
     option.click();
     document.querySelector('.modal-overlay:not([inert]) [data-keep-draft]').click();
@@ -205,7 +219,7 @@ async function offline() {
     document.querySelector('.modal-overlay:not([inert]) [data-replace-draft]').click();
     buildTavern();
     if(composer().value!=='询问采药队的出发计划'||await state()!==before||calls.length)throw Error('offline replacement');
-    settingsActiveTab='features';
+    settingsActiveTab='lorebook';
     $('tavern-connection').querySelector('button').click();
     if(settingsActiveTab!=='core'||!$('connection-heading')||$('connection-heading').getBoundingClientRect().bottom>innerHeight)
       throw Error('wrong settings destination');
@@ -473,7 +487,7 @@ module.exports = async function ({a,b,send,until,writer}) {
     await confirmReturnToTitle();
     startNewGame();
     GameState.settings.apis=[];
-    CreationUI.field('name','林舟');CreationUI.difficulty('mortal');
+    CreationUI.field('name','林舟');CreationUI.field('age','18');CreationUI.pick('gender','male');CreationUI.difficulty('mortal');
     CreationUI.go(3);CreationUI.preset('martial');CreationUI.go(4);CreationUI.alchemy();
     CreationUI.talent('c1');CreationUI.talent('c4');CreationUI.go(5);
     document.querySelector('.creation-build-review button:last-child').click();

@@ -21,7 +21,11 @@ async function main() {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'doupo-tabs-'));
   // --root <dir> runs the same checks against a built release (for example dist/release-*).
   const rootFlag = process.argv.indexOf('--root');
-  const server = createServer(rootFlag > 0 ? { root: path.resolve(process.argv[rootFlag + 1]) } : {});
+  const current = createServer(rootFlag > 0 ? { root: path.resolve(process.argv[rootFlag + 1]) } : {});
+  const upgradeFlag = process.argv.indexOf('--upgrade-from');
+  const builtins = process.argv.includes('--builtins') ? require('./builtin-gameplay.browser.cjs') : null;
+  const upgrade = builtins && upgradeFlag > 0 ? builtins.upgradeServer(current,process.argv[upgradeFlag + 1]) : null;
+  const server = upgrade?.server || current;
   await new Promise(resolve => server.listen(0,'127.0.0.1',resolve));
   const url = 'http://127.0.0.1:' + server.address().port + '/';
   const child = spawn(binary, ['--headless=new','--no-first-run','--disable-gpu','--disable-extensions','--disable-background-networking',
@@ -85,8 +89,19 @@ async function main() {
       return states.includes('writer') && states.includes('reader') && tabs[states.indexOf('writer')];
     },'simultaneous startup');
     const a=owner, b=tabs.find(t=>t!==owner); await writer(a);
+    if(builtins){
+      await send('Target.closeTarget',{targetId:b.targetId});
+      await builtins.run({a,send,until,writer,upgrade});
+      await send('Browser.close').catch(()=>{});
+      return;
+    }
     if(process.argv.includes('--player-flow')){
       await require('./player-flow.browser.cjs')({a,b,send,until,writer});
+      await send('Browser.close').catch(()=>{});
+      return;
+    }
+    if(process.argv.includes('--creation-specials')){
+      await require('./creation-specials.browser.cjs')({a,send,until});
       await send('Browser.close').catch(()=>{});
       return;
     }
@@ -134,8 +149,6 @@ async function main() {
       const outcome=await a.run(`(async()=>{
         GameState.phase='game';GameState.player.name='合成旅人';showView('view-game');initGameWorld();
         await createNewTavernChat();
-        await FeatureRuntime.toggle('atlas',true);
-        await FeatureRuntime.toggle('residence',true);
         await switchGameView('flames',document.querySelector('[data-view="flames"]'));
         FlameUI.select(19);
         const click=(root,text)=>{const btn=[...document.querySelectorAll(root+' button')].find(b=>b.textContent.includes(text));if(!btn)throw Error('missing '+text);btn.click();};

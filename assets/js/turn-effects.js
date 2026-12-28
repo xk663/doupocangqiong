@@ -50,7 +50,7 @@ var api = (() => {
             return { ...entry, pausedFields: [...entry.pausedFields || []] };
           });
           const prompts = modules.filter((m) => m.context).sort((a, b) => a.contextOrder - b.contextOrder);
-          const active = (m, d) => !m.feature || d.enabled(m.feature);
+          const active = (m, d) => !m.feature || !d.enabled || d.enabled(m.feature);
           function context(input, d) {
             const out = { parts: [], afterFormat: [], scene: null };
             for (const m of prompts) if (active(m, d)) m.context(input, d, out);
@@ -268,6 +268,11 @@ var api = (() => {
           }
         };
         function applyMeters(player, variables) {
+          if (player.gender === "custom" || typeof CreationRules !== "undefined" && CreationRules.isMinor(player)) {
+            delete variables.desireLust;
+            delete variables.desirePleasure;
+            return;
+          }
           for (const key of ["desireLust", "desirePleasure"]) {
             if (variables[key] !== void 0 && Number.isFinite(Number(variables[key]))) {
               player[key] = Math.max(0, Math.min(100, Number(variables[key])));

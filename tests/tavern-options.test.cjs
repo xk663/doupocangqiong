@@ -10,7 +10,7 @@ const html=appSource();
 function setup(){
   function node(tag){return {tag,children:[],style:{},textContent:'',appendChild(child){this.children.push(child);}};}
   const input={value:''},typing=node('div'),sent=[];
-  const state={TavernCore:core,GameState:{player:{name:'旅人'},settings:{}},tavernState:{tavernSettings:{}},
+  const state={TavernCore:core,CreationRules:require('../assets/js/creation-rules.js'),getActiveChat:()=>({}),GameState:{player:{name:'旅人'},settings:{apis:[{id:'local',url:'http://localhost:11434/v1'}],activeApi:'local'}},tavernState:{tavernSettings:{}},
     document:{createDocumentFragment:()=>node('fragment'),createElement:node,getElementById:id=>id==='tavern-input'?input:typing},
     applyRegexScripts:text=>text,sendTavernMessage(){sent.push(input.value);input.value='';},ensureCurrent(){}};
   require('./helpers/game-services.cjs')(state);
@@ -74,10 +74,9 @@ test('actual streaming display callback hides branches across every character bo
   assert.equal(state.parser.flushBuffer(),raw);
 });
 
-test('paused gameplay metadata stays hidden in streams and old messages without editing history',()=>{
+test('built-in gameplay metadata stays hidden in streams and old messages without editing history',()=>{
   const {state,typing}=setup();
   Object.assign(state,{
-    FeatureRuntime:{enabled:()=>false},
     StoryQuests:require('../assets/js/story-quests.js'), ResidenceCore:require('../assets/js/residence-core.js'),
     FlameCore:require('../assets/js/flame-core.js'), SummaryCore:require('../assets/js/summary-core.js'),
     BattleCore:require('../assets/js/battle-core.js')

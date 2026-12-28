@@ -1,5 +1,4 @@
-/* Browser adapters for the turn engine. Optional features are resolved at
- * call time because they can be loaded or paused between turns. */
+/* Browser adapters for the turn engine. Resolve lazy rules at call time. */
 var TurnRuntime = (function () {
   'use strict';
   let engine, draft, preview;
@@ -8,7 +7,6 @@ var TurnRuntime = (function () {
   const id = () => crypto.randomUUID();
   const now = () => Date.now();
   const message = (role, text) => createChatMessage(role, text);
-  const enabled = key => typeof FeatureRuntime === 'undefined' || FeatureRuntime.enabled(key);
 
   function openingPreset() {
     const id = tavernState.tavernSettings?.activePresetId || GameState.settings.tavernActivePresetId;
@@ -61,7 +59,11 @@ var TurnRuntime = (function () {
     const input = element('tavern-input');
     if (!input || !element('tavern-connection')) return;
     const target = input.sceneDraft || input.retryTarget;
-    showConnection(connectionIssue(getActiveChat(), target), false);
+    const issue=connectionIssue(getActiveChat(), target);
+    showConnection(issue, false);
+    for (const label of document.querySelectorAll?.('.msg-option-caption')||[]) {
+      label.textContent=issue?'选择行动 · 填入行动草稿':'选择行动 · 点击立即推演';
+    }
   }
 
   function preflight(chat, target, regenerate) {
@@ -137,7 +139,7 @@ var TurnRuntime = (function () {
 
   function gameplay() {
     return {
-      ...controls(), enabled,
+      ...controls(),
       residenceClock:typeof SceneDialogue === 'undefined' ? null : () => SceneDialogue.clock(),
       scene:typeof SceneDialogue === 'undefined' ? null : SceneDialogue,
       catalog:typeof HEAVENLY_FLAMES === 'undefined' ? [] : HEAVENLY_FLAMES,
@@ -174,7 +176,7 @@ var TurnRuntime = (function () {
       nodes:typeof DoupoWorldData === 'undefined' ? [] : DoupoWorldData.nodes,
       battleEnabled:typeof BattleCore !== 'undefined' && BattleCore.settings(GameState.settings.battle).enabled,
       recordPractice:typeof PracticeCore === 'undefined' ? null : (player, user, text) => {
-        if (enabled('residence')) PracticeCore.recordPractice(player, user, text, TavernCore);
+        PracticeCore.recordPractice(player, user, text, TavernCore);
       },
       completeReport:typeof BattleBridge === 'undefined' ? null : BattleBridge.completeReport,
       clock:typeof BeautyChronicle === 'undefined' ? null : (text, prior) => BeautyChronicle.clock(text, prior),
@@ -360,7 +362,10 @@ var TurnRuntime = (function () {
       async ensureConversation(command, signal) {
         if (typeof FeatureRuntime !== 'undefined') await FeatureRuntime.ensureConversation({signal});
         TavernCore.checkAbort(signal);
-        if (!command.regenerate && typeof WorldMapBridge !== 'undefined' && command.chatId === tavernState.activeChatId) {
+        // Read existing exploration through the bridge's transient context. Only a
+        // new world needs a baseline, and replay must use the original turn as-is.
+        if (!command.regenerate && typeof WorldMapBridge !== 'undefined' &&
+            command.chatId === tavernState.activeChatId && !GameState.player.exploration) {
           WorldMapBridge.ensure();
         }
       },

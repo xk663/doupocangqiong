@@ -1,16 +1,19 @@
-# 聊天核心、斗破内容与可选玩法
+# 聊天核心、斗破内容与内置玩法
 
-主入口正在按三层整理：聊天与保存为基础，斗破静态设定集中成内容包，地图、驻地、名录和本地成长按开关加载。当前仍是以斗破世界观为中心的应用；创角、提示词和回合控制仍有专用逻辑，尚未成为可以直接替换任意世界观的通用平台。
+## 入口与旧存档
 
-## 默认行为与旧存档
+创角完成或继续旧档后，游戏导航直接提供以下入口。
 
-没有旧进度或已保存偏好的新环境中，四项扩展玩法默认关闭。在「偏好设置 → 扩展玩法」可以分别开启大世界地图、驻地与场景、异火与美人名录、委托与规则修炼。聊天、角色创建、概要、任务记录、记忆和存档仍可使用。
+| 入口 | 可用内容 | 玩法条件 |
+| --- | --- | --- |
+| 大世界 | 地图、人物交谈、探索与旅行 | 地点发现、人物距离和路线条件仍由地图规则判断。 |
+| 修炼驻地 | 场景互动、住所记录和静修课 | 可以在当前地点拟定行动。进入页面不会自动获得住所或设施。 |
+| 排行榜 | 异火榜、美人榜、调查手记与人物档案 | 异火记录依赖正文证据。独立人物档案接口仍需玩家自行配置和启用。 |
+| 任务、概要 → 总览 | 乌坦行旅委托、修炼与突破 | 乌坦委托需在乌坦城街区办理。修炼仍检查金币、历练、境界和修炼模式。 |
 
-旧环境和导入存档没有 `featureModules` 字段时，按旧版行为启用四项玩法；已有明确开关时保留原选择。新建人生沿用当前保存的偏好，不会在每次创角时重置开关。战斗继续使用原有独立设置，不属于这四项开关。
+四项玩法无需单独启用。战斗、场景联动和人物档案自动更新保留各自设置。原有的自由叙事或规则修炼模式、委托账本、人物记录、地图进度和回溯点随人生保存。
 
-关闭只暂停对应界面入口、操作和新回合联动，不删除探索位置、住所、异火与人物档案、修炼状态或委托账本。关闭规则修炼入口也不会把已选的 `rules` 模式改成自由叙事；模型仍不能改写规则负责的境界、历练和委托结算。重新开启后从原有记录继续。
-
-开关写入当前设置与自动进度，完整备份携带开关。恢复旧备份时保留兼容默认值，恢复含开关的备份时以该备份为准；设置时间戳用于区分本地自动进度与数据库中的较新偏好。切换与保存失败会撤回设置，不先销毁仍在使用的界面。
+[GameStorage.currentSettings](../../assets/js/game-storage.js) 在读取本地进度、旧版设置、IndexedDB 主记录和恢复备份时，仅从设置副本中去掉旧字段 `featureModules` 与 `featureModulesUpdatedAt`。旧开关值及时间戳不参与进度选择。新建备份和后续正常保存使用当前设置，无需扫描或改写旧手动档。角色恢复仍按[进度提交规则](game-services.md)比较时间戳。
 
 ## 三层边界
 
@@ -18,7 +21,7 @@
 | --- | --- | --- |
 | 聊天与保存基础 | `tavern-core.js`、`tavern-wiring.js`、预设、世界书、记忆、`save-manager.js`、`game-tabs.js`、主入口回合控制 | 请求组装、模型调用、历史显示、回合提交、保存、读档、回溯和多标签写入保护 |
 | 斗破内容 | `doupo-content.js`、`user-flames.js`、`lore-canon.js`、`lore-catalog-*.js`、`content-pack-core.js`、`doupo-content-pack.js` | 创角与界面静态目录、斗破默认规则、用户补充异火、世界书目录和迁移。内容包核心负责可替换的世界观资料注册与生成。 |
-| 可选玩法 | `feature-modules.js`、`feature-runtime.js` 与各玩法 UI/规则模块 | 开关持久化、依赖顺序、按需资源加载、入口挂载、关闭后的操作守卫 |
+| 内置玩法 | `feature-modules.js`、`feature-runtime.js` 与各玩法 UI/规则模块 | 页面入口、依赖顺序、按需资源加载、操作条件与事务保护 |
 
 `doupo-content.js` 是 UMD 模块。浏览器使用 `DoupoContent`，Node 使用 `require('./assets/js/doupo-content.js')`。浏览器必须先加载 `user-flames.js`，因为第18、20、21种异火引用其中的补充资料。
 
@@ -26,26 +29,26 @@
 
 ## 回合中的玩法接口
 
-[回合玩法模块](turn-modules.md)按固定顺序提供上下文并处理回复。开关决定哪些玩法能提供上下文和写入候选结果。已关闭玩法的控制块仍会从正文中清除，重演时保留当前档案。资源加载和开关持久化仍由下述服务处理。
+[回合玩法模块](turn-modules.md)按固定顺序提供上下文并处理回复。游戏使用全部内置规则，由各规则检查正文证据、玩家选择和操作条件。未打开驻地页面也可记录静修。重演沿用原行动，按照新回复重新核对证据，不重复结算委托奖励。
 
-## 加载与关闭
+## 资源加载与页面生命周期
 
 [第四阶段资源加载说明](feature-loading.md)列出了上下文和页面各自的就绪条件、失败重试、浏览器测量方式及对照结果。
 
-`FeatureModules` 只接受 `assets/` 下可信的本地 JS/CSS 目录，按依赖顺序加载脚本，共享资源去重。并发打开同一模块使用同一次加载；失败可以再次打开重试。模块关闭后，已请求的脚本可能仍留在页面中，因此运行操作必须检查 `FeatureRuntime.enabled(id)`，不能把“存在某个全局变量”当成开关。
+[FeatureRuntime](../../assets/js/feature-runtime.js) 在入口注册资源目录，不触发下载或保存。通用加载器 `FeatureModules` 只接受 `assets/` 下可信的本地 JS/CSS 路径。它按依赖顺序加载脚本，对并发请求和共享文件去重。失败后可再次打开重试。游戏不向加载器传入存档里的开关。
 
-| 开关 | 主要按需资源 | 保留行为 |
+| 资源组 | 主要按需资源 | 触发时机 |
 | --- | --- | --- |
 | `world` | 地图数据、飞行帧、导航、规则、桥接 | 聊天只需要左列资源。进入地图后再加载地区和地点目录、地图样式、界面与渲染器。 |
 | `residence` | `practice-core.js` | 聊天可独立处理静修与场景时间。进入驻地时加载画景、页面、手记、地点目录和样式。 |
-| `atlas` | `beauty-art.js`、`journey-notes.js`、`flame-ui.js` 和名录样式 | 进入名录时加载，人物立绘脚本与人员页面共享。暂停自动归档后保留原资料。 |
-| `progression` | `cultivation-ui.js`、`wutan-journey-ui.js`、`progression-runtime.js`、对应样式 | 进入概要或任务页时加载操作界面；关闭后仍展示已有目标与任务账本 |
+| `atlas` | `beauty-art.js`、`journey-notes.js`、`flame-ui.js` 和名录样式 | 进入名录时加载，人物立绘脚本与人员页面共享。 |
+| `progression` | `cultivation-ui.js`、`wutan-journey-ui.js`、`progression-runtime.js`、对应样式 | 首次进入概要或任务页时加载，两页共用 |
 
 `world-regions.js`、`place-scenes.js`、`place-interactions.js` 由地图和驻地共享，顺序不能颠倒。地图导航依赖 `world-flight-frames.js`，地图规则依赖导航。修炼 UI 必须在成长运行适配器配置之前可用。
 
-关闭地图时停止移动与渲染订阅，之后旧的操作按钮和异步移动结果不能结算。已加载的 `WorldMapBridge.ensure()` 在关闭期间不会归一化或覆盖探索记录，未知版本字段也不会被顺手清理。关闭来源后，场景草稿文本保留，场景专用路由和绑定停止使用；普通聊天不要求地图或驻地 UI 已加载。
+切换页面时以最新导航为准。卸载地图会停止移动和渲染订阅，迟到的移动结果不能结算。地图预览、聊天中的地图事实和行动建议只读取已有探索进度。真正执行行动时，地图桥接层会重新核对状态并提交。
 
-重演旧对话时，已关闭模块使用当前已保存的档案与探索记录，避免旧回合快照覆盖最新记录或复活已不存在的字段。推演准备阶段等待玩法资源时可以立即阻断，保留草稿与原对话；共享下载仍可供后续页面使用，但不会继续发送已取消的回合。
+等待规则资源时可以阻断推演，原对话和未发送草稿会保留。共享下载仍可供后续页面使用，取消的回合不会在下载完成后恢复发送。
 
 ## 为什么仍保留部分纯核心与战斗 bridge
 
@@ -58,11 +61,16 @@
 ## 验证范围
 
 - `doupo-content.test.cjs`：以迁移前的逐项摘要验证16个目录的值与顺序；检查浏览器/CommonJS结果、补充异火和内容模块无媒体处理。
-- `optional-gameplay.test.cjs`：普通聊天缺少 UI 时的场景捕获、关闭后保留草稿和账本、地图途中关闭不结算、重新开启和旧按钮拒绝执行。
-- `feature-modules.test.cjs`、`feature-runtime.test.cjs`、`feature-restore.test.cjs`：加载顺序、共享资源、开关、失败撤回、读档兼容与偏好恢复。
-- `feature-world-lifecycle.test.cjs`、`progression-integration.test.cjs`：关闭地图的生命周期、异步加载取消、实际聊天回合中关闭玩法与重演后的档案保留。
-- 现有聊天、创角、存档、修炼、驻地和地图测试继续检查原行为。
+- `optional-gameplay.test.cjs`、`progression-integration.test.cjs` 覆盖场景绑定、调查手记、静修、地图记录与奖励保护。
+- `feature-modules.test.cjs`、`feature-runtime.test.cjs`、`feature-world-lifecycle.test.cjs` 覆盖资源顺序、共享缓存、失败重试、取消和地图卸载。
+- `feature-restore.test.cjs` 覆盖新进度、旧版设置、数据库恢复、旧档导入、本地副本失败与只读标签页。
 
-运行 `node --test tests/*.test.cjs` 可执行本地回归测试。测试使用模拟响应和合成数据；浏览器真实加载、具体模型服务兼容性与部署验收另行验证，不由这条命令证明。
+在仓库根目录执行 `npm.cmd test` 运行 Node 回归。浏览器脚本使用隔离配置，`$browser` 指向 Chromium，`$releaseDir` 指向本次严格构建目录。前两条命令不依赖旧发布包。最后一条可选，`$oldReleaseDir` 应指向新玩家默认关闭四项玩法的旧版。
 
-本次自动化、浏览器和原画完整性核验见[可选玩法拆分与原画保护验收](../verification/feature-modules-2026-11-28.md)。
+```powershell
+node tests/game-tabs.browser.cjs $browser --builtins
+node tests/game-tabs.browser.cjs $browser --builtins --root $releaseDir
+node tests/game-tabs.browser.cjs $browser --builtins --upgrade-from $oldReleaseDir --root $releaseDir
+```
+
+[升级用例](../../tests/builtin-gameplay.browser.cjs) 在同一浏览器来源中保留旧记录，再加载目标版本。核对继续人生、完整备份恢复、四项玩法入口、委托结算、规则修炼、重载和原手动档内容。另见[按需加载验收](feature-loading.md)和[历史拆分记录](../verification/feature-modules-2026-11-28.md)。

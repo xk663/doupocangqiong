@@ -52,13 +52,15 @@ if (result.mirrored === false) showToast('进度已保存到数据库，请导�
 
 “存档”使用 `SaveManager.create()` 新增一份完整快照。“返回”只更新可继续进度，保留全部手动档，包括同名和同日的快照。数据库事务失败时留在游戏内。若只有本地副本失败，提示数据库已保存，允许导出备份。在当前进度未变化时再次返回，只重试本地写入。
 
+创角期间 `GameStore.persistedRead()` 只向设置保存提供原有正式人生。创角选择、锁定、撤销和章节不进入自动进度、手动档、会话与回溯。返回首页放弃临时内容。确认后先将候选角色和会话绑定至实际聊天界面，等待导航成功，再用 `GameTransactions.startChat` 在同一事务内写入会话与主进度。事务失败恢复原会话、回溯和世界，页面保留输入供重试。数据库提交成功后才更新本地副本并请求联网开场。
+
 `GameStore.restoreWorld` 保留原记录中可选的 `spaceLayer` 和 `timeline` 字段的有无。缺失时由提示词显示逻辑提供默认文案，避免刷新后改变重演校验值。
 
 ## 刷新后从哪里恢复
 
 1. 优先读取本地 `doupo_runtime` v2。缺少该记录时兼容 `doupo_settings`、`doupo_player` 和 `doupo_phase`。本地写入成功后才更新保存时间。兼容副本写入失败不会撤销主记录。
 2. 从 `DoupocangqiongTavern` 的 `tavernSettings/main` 读取角色和世界。以本地 `settings.playerSavedAt` 为基准，分别采用时间更新的 `playerStateAt` 和 `runtimeStateAt` 对应的数据。只读页用同一规则选取角色。
-3. 新时间戳至少比已知进度大一，即使连续操作发生在同一毫秒。数据库事务未完成时，旧版保存入口返回失败，避免把旧角色写成更新的进度。玩法开关继续独立比较 `featureModulesUpdatedAt`。
+3. 新时间戳至少比已知进度大一，即使连续操作发生在同一毫秒。数据库事务未完成时，旧版保存入口返回失败，避免把旧角色写成更新的进度。旧版玩法开关及其时间戳在[读取设置时](feature-modules.md)被忽略，不参与进度选择。
 4. 按恢复出的 `lifeId` 加载 `rewind:<lifeId>`，再从同一人生中选取活动会话。手动存档仍兼容 v1 至 v3，无需升级 IndexedDB 表结构。
 
 ## 回归验证

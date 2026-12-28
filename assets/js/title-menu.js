@@ -6,11 +6,15 @@
 })(typeof globalThis!=='undefined'?globalThis:this,function(){
   'use strict';
   const text=(value,limit=100)=>typeof value==='string'?value.trim().slice(0,limit):'';
+  function unfinished(p){
+    return typeof GameStore!=='undefined' ? GameStore.unfinished(p) :
+      !!(p && !p.realm && (p.creationDraft || p.creationChapterId || (p.worldMode && p.creationStep!=null)));
+  }
   function latestSave(slots) {
     let latest = null;
     let latestTime = -Infinity;
     for (const slot of Array.isArray(slots) ? slots : []) {
-      if (!slot || slot.deletedAt || !slot.player || typeof slot.id !== 'string') continue;
+      if (!slot || slot.deletedAt || !slot.player || unfinished(slot.player) || typeof slot.id !== 'string') continue;
       const time = Number(slot.updatedAt || slot.timestamp) || 0;
       if (!latest || time > latestTime) {
         latest = slot;
@@ -21,8 +25,7 @@
   }
   function describe(state,world,readSaves){
     const p=state?.player||{};
-    if(state?.phase==='creation'&&p.worldMode)return {available:true,label:'继续创角',name:text(p.name,40)||'未完成的命书',details:'创角进度 · 第 '+Math.max(1,Math.min(6,(Number(p.creationStep)||0)+1))+' 步',source:'creation'};
-    if(text(p.name)&&text(p.race))return {available:true,label:'继续人生',name:text(p.name,40),details:[text(p.realm)||'实力未记录',text(world?.location)||'所在地未记录'].join(' · '),source:'current'};
+    if(state?.phase!=='creation'&&!unfinished(p)&&text(p.name)&&text(p.race))return {available:true,label:'继续人生',name:text(p.name,40),details:[text(p.realm)||'实力未记录',text(world?.location)||'所在地未记录'].join(' · '),source:'current'};
     try{
       const list=typeof readSaves==='function'?readSaves():[];
       const s = latestSave(list);
@@ -35,7 +38,7 @@
     const state=typeof GameState!=='undefined'?GameState:null,world=typeof WorldState!=='undefined'?WorldState:null;
     const info=describe(state,world,typeof getSaves==='function'?getSaves:null);
     const summary=host.querySelector('.title-resume');
-    const sourceLabel={current:'当前自动进度 · 独立于手动存档',save:'可读取的手动存档',creation:'尚未完成的创角',empty:'尚无可继续进度',error:'存档读取状态'}[info.source];
+     const sourceLabel={current:'当前自动进度 · 独立于手动存档',save:'可读取的手动存档',empty:'尚无可继续进度',error:'存档读取状态'}[info.source];
     if(summary){summary.setAttribute('aria-label',sourceLabel);let source=document.getElementById('title-resume-source');if(!source){source=document.createElement('small');source.id='title-resume-source';summary.querySelector('div')?.prepend(source);}source.textContent=sourceLabel;}
     const resume=document.getElementById('btn-continue');
     if(resume){

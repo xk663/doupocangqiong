@@ -17,7 +17,8 @@ async function exercise() {
   const controls = '<residence_updates>' + JSON.stringify([{action:'record',kind:'rest',title:'调息',evidence:home}]) +
     '</residence_updates><flame_updates>' + JSON.stringify([{rank:19,stage:'heard',evidence:fire}]) +
     '</flame_updates><world_action>{"type":"rest"}</world_action>';
-  const records = p => JSON.stringify([p.residence,p.flameChronicle,p.breathPractice,p.beautyChronicle]);
+  const replayed = p => !p.residence?.events?.length && !p.flameChronicle?.records?.[19]?.events?.length &&
+    p.breathPractice?.length===1 && p.breathPractice[0].observation==='重演时气息散去。';
   const flags = text => [ResidenceCore.protocol,FlameCore.protocol,CultivationCore.protocol].map(p => text.includes(p));
   window.fetch = async (url, options) => {
     if (!String(url).startsWith('https://modules.invalid/')) throw Error('unexpected model request');
@@ -26,7 +27,6 @@ async function exercise() {
     return Response.json({choices:[{message:{content}, finish_reason:'stop'}]});
   };
   try {
-    for (const id of ['residence','atlas','progression']) await FeatureRuntime.toggle(id,true);
     input.value = '【静修课 · 数息收气】\n调息片刻。';
     const preview = await prepareTavernRequest(getActiveChat(), input.value, [], true);
     if (prompts.length) throw Error('preview issued a model request');
@@ -38,8 +38,7 @@ async function exercise() {
         player.flameChronicle?.records[19]?.events.length !== 1 || player.breathPractice?.length !== 1) {
       throw Error('missing candidate records: ' + document.getElementById('notifications-container')?.textContent);
     }
-    const before = records(player), userId = first.messages.at(-2).id;
-    for (const id of ['residence','atlas','progression']) await FeatureRuntime.toggle(id,false);
+    const userId = first.messages.at(-2).id;
     await regenerateLastTavern();
     if (typeof ResidenceUI !== 'undefined' || typeof JourneyNotes !== 'undefined') throw Error('turn loaded a panel');
     const replay = await db.chats.get(first.id);
@@ -48,7 +47,7 @@ async function exercise() {
       preview:flags(preview.result.systemMsg), prompts:prompts.map(flags),
       reused:replay.messages.length === first.messages.length && replay.messages.at(-2).id === userId,
       body:replay.messages.at(-1).content,
-      preserved:[replay.playerState,main.playerState,GameState.player].every(p=>records(p)===before),
+      settled:[replay.playerState,main.playerState,GameState.player].every(replayed),
       visible:Array.from(document.querySelectorAll('#tavern-messages .msg-maintext')).at(-1)?.textContent
     };
   } finally { window.fetch = originalFetch; }
@@ -57,8 +56,8 @@ async function exercise() {
 module.exports = async function ({a}) {
   const outcome = await a.run('(' + exercise.toString() + ')()');
   assert.deepEqual(outcome,{
-    preview:[true,true,true], prompts:[[true,true,true],[false,false,false]], reused:true,
-    body:'重演时气息散去。', preserved:true, visible:'重演时气息散去。'
+    preview:[true,true,true], prompts:[[true,true,true],[true,true,true]], reused:true,
+    body:'重演时气息散去。', settled:true, visible:'重演时气息散去。'
   });
-  console.log('Passed: module preview, enabled settlement, paused replay, saved records and clean prose');
+  console.log('Passed: module preview, built-in settlement, evidence-based replay, saved records and clean prose');
 };

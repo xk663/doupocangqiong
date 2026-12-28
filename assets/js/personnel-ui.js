@@ -6,7 +6,10 @@ var PersonnelUI=(function(){
  function notebook(p){const v=p.personnelNotebook;return v?.version===1&&Array.isArray(v.entries)?v.entries:[];}
  function contacts(p){
   const rows=[],seen=new Set();
-  for(const r of p.relationships||[]){if(!r?.name||seen.has(r.name))continue;seen.add(r.name);rows.push({...r,key:r.name,source:'正文关系',description:r.desc||r.description||''});}
+  for(const r of p.relationships||[]){if(!r?.name||seen.has(r.name))continue;seen.add(r.name);const pending=r.status==='线索待确认';
+   rows.push(pending?{...r,key:r.name,relation:r.status,source:r.source||'开局线索',
+     description:[r.role,r.attitude,r.location,'好感未知'].filter(Boolean).join(' · ')}
+     :{...r,key:r.name,source:'正文关系',description:r.desc||r.description||''});}
   const exploration=p.exploration;
   if(typeof DoupoWorldData!=='undefined')for(const npc of DoupoWorldData.npcs||[]){if(!(exploration?.trust?.[npc.id]>0)||seen.has(npc.name))continue;seen.add(npc.name);rows.push({key:npc.name,name:npc.name,source:'地图相识',relation:npc.role,description:npc.topic||'',trust:exploration.trust[npc.id]});}
   for(const note of notebook(p)){if(!note?.name||seen.has(note.name))continue;seen.add(note.name);rows.push({key:note.name,name:note.name,source:'手动手札',description:'由你记下的人物，关系以故事进展为准。'});}
@@ -23,7 +26,7 @@ var PersonnelUI=(function(){
  }
  function list(){
   const host=document.getElementById('game-view-personnel'),all=contacts(GameState.player),q=query.trim().toLowerCase(),rows=all.filter(r=>(filter!=='star'||r.star)&&(group==='all'||r.tag===group)&&(!q||[r.name,r.note,r.description,r.tag,r.relation].join(' ').toLowerCase().includes(q))).sort((a,b)=>Number(b.star)-Number(a.star));
-  host.querySelector('.people-grid').innerHTML=rows.map(r=>{const art=typeof BeautyArt!=='undefined'?BeautyArt.file(r.name):null;return '<article class="people-card"><div class="people-card-visual">'+(art?'<img src="'+esc(art)+'" alt="'+esc(r.name)+'形象参考" loading="lazy" decoding="async">':'<span class="people-monogram">'+esc(Array.from(r.name)[0])+'</span>')+'</div><div class="people-card-body"><span class="people-card-source">'+esc(r.source)+' · '+esc(r.relation||r.type||'相识')+'</span><h3>'+esc(r.name)+'</h3><span class="people-card-tag">'+esc(r.tag)+'</span><p>'+esc(r.note||r.description||'此间故事，待你慢慢记下。')+'</p>'+(r.trust!=null?'<p>地图信任 · '+esc(r.trust)+'</p>':r.affinity!=null?'<p>关系记录 · '+esc(r.affinity)+'</p>':'')+'<div class="people-card-actions"><button data-person-action="edit" data-name="'+esc(r.name)+'">翻阅手札</button><button data-person-action="star" data-name="'+esc(r.name)+'" aria-pressed="'+r.star+'">'+(r.star?'★ 已牵挂':'☆ 牵挂')+'</button><button data-person-action="chat" data-name="'+esc(r.name)+'">拟一段相逢</button></div></div></article>';}).join('');
+  host.querySelector('.people-grid').innerHTML=rows.map(r=>{const art=typeof BeautyArt!=='undefined'?BeautyArt.file(r.name):null;return '<article class="people-card"><div class="people-card-visual">'+(art?'<img src="'+esc(art)+'" alt="'+esc(r.name)+'形象参考" loading="lazy" decoding="async">':'<span class="people-monogram">'+esc(Array.from(r.name)[0])+'</span>')+'</div><div class="people-card-body"><span class="people-card-source">'+esc(r.source)+' · '+esc(r.relation||r.type||'相识')+'</span><h3>'+esc(r.name)+'</h3><span class="people-card-tag">'+esc(r.tag)+'</span><p>'+esc(r.status==='线索待确认'?[r.description,r.note].filter(Boolean).join(' · '):r.note||r.description||'此间故事，待你慢慢记下。')+'</p>'+(r.trust!=null?'<p>地图信任 · '+esc(r.trust)+'</p>':r.affinity!=null?'<p>关系记录 · '+esc(r.affinity)+'</p>':'')+'<div class="people-card-actions"><button data-person-action="edit" data-name="'+esc(r.name)+'">翻阅手札</button><button data-person-action="star" data-name="'+esc(r.name)+'" aria-pressed="'+r.star+'">'+(r.star?'★ 已牵挂':'☆ 牵挂')+'</button><button data-person-action="chat" data-name="'+esc(r.name)+'">'+(r.status==='线索待确认'?'核实线索':'拟一段相逢')+'</button></div></div></article>';}).join('');
   const empty=host.querySelector('.people-empty');empty.hidden=rows.length>0;empty.innerHTML='<h2>'+(all.length?'此页暂无线索':'第一位故人，或许就在转角')+'</h2><p>'+(all.length?'换个名字或分组，再翻翻这本交游簿。':'去坊市与行商打听消息，或把故事中刚相识的人亲手记下。')+'</p><button data-person-action="new">记下一次相遇</button>';
  }
  function editor(name){
@@ -42,6 +45,9 @@ var PersonnelUI=(function(){
  }
  async function save(){const name=(editing||document.getElementById('person-name')?.value||'').trim(),note=String(document.getElementById('person-note')?.value||'').slice(0,2000),tag=document.getElementById('person-tag')?.value;if(!name||name.length>60){document.getElementById('person-save-status').textContent='请填写 1 至 60 字的姓名';return;}if(!categories.includes(tag))return;if(await commit(name,{note,tag}))closeAllModals();}
  async function star(name){const r=contacts(GameState.player).find(r=>r.name===name);if(r)await commit(name,{star:!r.star});}
- function draft(name){if(busy())return showToast('请先结束当前行动','info');const r=contacts(GameState.player).find(r=>r.name===name),input=document.getElementById('tavern-input');if(!r||!input)return;if(input.value.trim())return showToast('聊天中已有草稿，请先整理后再拟定相逢','info');input.value='我想在符合当前地点、时间与双方意愿的前提下，与'+r.name+'再聊一聊。'+(r.note?'我记得：'+r.note:'')+'若对方不在附近，先了解其行踪，不直接跨越路程。';switchGameView('tavern',document.getElementById('sidebar-tavern'));input.focus();showToast('相逢已拟入草稿，发送后再推演','info');}
+ function draft(name){if(busy())return showToast('请先结束当前行动','info');const r=contacts(GameState.player).find(r=>r.name===name),input=document.getElementById('tavern-input');if(!r||!input)return;if(input.value.trim())return showToast('聊天中已有草稿，请先整理后再拟定相逢','info');if(r.status==='线索待确认'){
+   const local=(GameState.player.exploration?.locationId||GameState.player.startLocation)===r.locationId;
+   input.value=(local?'我想试着联系':'我想先打听远在'+r.location+'的')+r.name+'，核对'+r.source+'留下的线索，暂不认定彼此相识。';
+  }else input.value='我想在符合当前地点、时间与双方意愿的前提下，与'+r.name+'再聊一聊。'+(r.note?'我记得：'+r.note:'')+'若对方不在附近，先了解其行踪，不直接跨越路程。';switchGameView('tavern',document.getElementById('sidebar-tavern'));input.focus();showToast('相逢已拟入草稿，发送后再推演','info');}
  return {render,editor,save,star,draft,contacts,isBusy:()=>saving};
 })();

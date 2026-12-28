@@ -3,6 +3,8 @@
 var GameStore = (function () {
   'use strict';
 
+  let creationSource = null;
+
   function createGame() {
     return {
       phase: 'title', // 'title' | 'creation' | 'game'
@@ -12,6 +14,18 @@ var GameStore = (function () {
         name: '', gender: '', age: 18,
         difficulty: '', points: 0, pointsSpent: 0,
         race: '', identity: '',
+        // Stable creation draft fields. The numeric creationStep remains a
+        // compatibility summary for old callers and old saves.
+        creationDraftVersion: 0,
+        creationChapterId: '',
+        creationDraft: null,
+         creationExplicit: {name:false, age:false, gender:false, difficulty:false},
+        familyId: 'ordinary',
+        fateId: 'ordinary',
+        pastId: 'ordinary',
+        opportunityId: 'none',
+        creationMethod: 'custom', quickBuildId: '', randomSeed: 0, randomLocks: [], randomPreview: null,
+        bloodlinePurity: 'common', bloodlineAwakening: 'dormant', bodyId: 'ordinary', traitIds: [], relationshipId: 'solo',
         baseStats: { strength: 0, agility: 0, endurance: 0, douqi: 0, soul: 0, speed: 0 },
         performanceStats: {},
         talents: [],
@@ -60,15 +74,72 @@ var GameStore = (function () {
   }
 
   function startCreation() {
+    if (!creationSource) {
+      // Keep the formal objects intact. The candidate replaces these bindings only
+      // while rendering its chat, and can be discarded without touching history.
+      creationSource = {...read(), activeChatId:tavernState.activeChatId,
+        chats:tavernState.chats, snapshots:TimeRewind.snapshots};
+    }
     const player = createGame().player;
-    for (const key of Object.keys(player.baseStats)) player.baseStats[key] = 5;
     Object.assign(player, {
-      gender:'male', difficulty:'normal', points:100, race:'human', identity:'wanderer',
-      worldMode:'canon', startLocation:'wutan', starterKit:'traveller', woodAffinity:false,
+       age:'', gender:'male', mapAvatarId:'xiaoyan', difficulty:'normal', points:100, race:'human', identity:'wanderer',
+      worldMode:'free', startLocation:'wutan', starterKit:'traveller', woodAffinity:false,
+      creationDraftVersion:2, creationChapterId:'destiny',
+      creationDraft:{version:2,chapterId:'destiny',familyId:'ordinary',fateId:'ordinary',pastId:'ordinary',opportunityId:'none'},
+       creationExplicit:{name:false, age:false, gender:false, difficulty:false},
+      familyId:'ordinary', fateId:'ordinary', pastId:'ordinary', opportunityId:'none',
+      creationMethod:'custom', quickBuildId:'', randomSeed:0, randomLocks:[], randomPreview:null,
+      bloodlinePurity:'common', bloodlineAwakening:'dormant', bodyId:'ordinary', traitIds:[], relationshipId:'solo',
       creationStep:0, isInHeat:false
     });
     GameState.phase = 'creation';
     GameState.player = player;
+  }
+
+  function unfinished(player) {
+    return !!(player && !player.realm && (player.creationDraft || player.creationChapterId ||
+      (player.worldMode && player.creationStep!=null)));
+  }
+  function hasFormalPlayer(player) {
+    return !!(player && !unfinished(player) && typeof player === 'object' && String(player.name || '').trim() &&
+      (player.lifeId || String(player.realm || '').trim()));
+  }
+
+  // Settings may be saved while the creation screen is open. Those writes must
+  // carry the previous formal life, never the in-memory creation choices.
+  function persistedRead() {
+    if (!creationSource) return read();
+    const {activeChatId, chats, snapshots, ...state} = creationSource;
+    return {...state, settings:GameState.settings,
+      player:hasFormalPlayer(state.player) ? state.player : null,
+      phase:hasFormalPlayer(state.player) ? state.phase : 'title'};
+  }
+
+  function restoreCreationRuntime() {
+    if (!creationSource) return false;
+    const {player, phase, settings, activeChatId, chats, snapshots, ...runtime} = creationSource;
+    apply(runtime);
+    tavernState.activeChatId = activeChatId;
+    tavernState.chats = chats;
+    TimeRewind.snapshots = snapshots;
+    return true;
+  }
+
+  function cancelCreation() {
+    if (!creationSource) return false;
+    restoreCreationRuntime();
+    GameState.player = creationSource.player;
+    GameState.phase = 'title';
+    creationSource = null;
+    return true;
+  }
+
+  function finishCreation() {
+    creationSource = null;
+  }
+
+  function isCreating() {
+    return !!creationSource;
   }
 
   function createSession() {
@@ -179,6 +250,7 @@ var GameStore = (function () {
   }
 
   function snapshot(messages, variables, battleOverride) {
+    if (isCreating()) return;
     const chat = getActiveChat();
     const state = read();
     // Keep operational settings (including local credentials) out of history.
@@ -203,5 +275,6 @@ var GameStore = (function () {
     return typeof GameTabs === 'undefined' || GameTabs.canWrite();
   }
 
-  return {createGame, createSession, startCreation, read, validate, apply, restoreWorld, snapshot, replaceChat, canWrite};
+  return {createGame, createSession, startCreation, cancelCreation, finishCreation, isCreating, persistedRead, restoreCreationRuntime,
+    unfinished, hasFormalPlayer, read, validate, apply, restoreWorld, snapshot, replaceChat, canWrite};
 })();

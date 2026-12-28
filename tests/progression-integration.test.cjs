@@ -115,13 +115,12 @@ test('rules-mode turns reject model realm jumps but still record evidenced injur
  assert.match(h.notices.find(row=>row.type==='info').msg,/境界由修炼面板结算/);
 });
 
-test('chat with every extension disabled preserves old ledgers and strips unsolicited update blocks',async()=>{
+test('old switches do not remove rules from chat or alter ledgers without evidence',async()=>{
  const h=game(),{s}=h,before=progressionState(s);
- s.FeatureRuntime={enabled:()=>false,ensureConversation:async()=>{}};
- const residence=require('../assets/js/residence-core.js'),flame=require('../assets/js/flame-core.js');
- s.ResidenceCore={...residence,apply(){throw Error('disabled residence must not apply');}};
- s.FlameCore={...flame,apply(){throw Error('disabled atlas must not apply');}};
- s.BeautyChronicle={clock:()=>null,update(){throw Error('disabled atlas must not call an extra API');}};
+ s.GameState.settings.featureModules={version:1,enabled:{world:false,atlas:false,residence:false,progression:false}};
+ const residence=s.ResidenceCore=require('../assets/js/residence-core.js'),flame=s.FlameCore=require('../assets/js/flame-core.js');
+ s.BeautyChronicle=require('../assets/js/beauty-chronicle.js');
+ s.GameState.settings.beautyApi={enabled:false};
  s.GameState.player.residence={version:1,places:{saved:{note:'旧宅'}}};
  s.GameState.player.flameChronicle={version:1,records:{19:{stage:'rumor',events:[]}}};
  const records=JSON.stringify([s.GameState.player.residence,s.GameState.player.flameChronicle]);
@@ -131,14 +130,29 @@ test('chat with every extension disabled preserves old ledgers and strips unsoli
  assert.equal(progressionState(s),before);
  assert.equal(JSON.stringify([s.GameState.player.residence,s.GameState.player.flameChronicle]),records);
  const sent=h.requests[0].messages.map(m=>m.content).join('\n');
- assert.ok(!sent.includes(residence.protocol));assert.ok(!sent.includes(flame.protocol));
- assert.ok(!sent.includes(CultivationCore.protocol));
+ assert.ok(sent.includes(residence.protocol));assert.ok(sent.includes(flame.protocol));
+ assert.ok(sent.includes(CultivationCore.protocol));
  assert.doesNotMatch(s.getActiveChat().messages.at(-1).content,/<residence_updates>|<flame_updates>/);
 });
 
-test('optional resource failure before a turn keeps the draft and the previous saved conversation',async()=>{
+test('ordinary conversation leaves an older exploration record intact, including unrecognized details',async()=>{
+ const h=game(),{s}=h;
+ s.WorldCore=require('../assets/js/world-core.js');s.DoupoWorldData=require('../assets/js/world-data.js');
+ vm.runInContext(fs.readFileSync(path.join(__dirname,'../assets/js/world-bridge.js'),'utf8'),s);
+ s.GameState.settings.featureModules={version:1,enabled:{world:false}};
+ const old=s.WorldCore.initial(s.DoupoWorldData,'wutan-market','saved-world');
+ old.localNote={title:'故地记录'};old.minutes=1;
+ s.GameState.player.exploration=copy(old);
+ await s.runTavernTurn('看向旧街',false);
+ assert.equal(h.requests.length,1,JSON.stringify(h.notices));
+ assert.match(h.requests[0].messages.map(m=>m.content).join('\n'),/地图已确认事实/);
+ assert.deepEqual(copy(s.GameState.player.exploration),old);
+ assert.deepEqual(h.records.get('tavernSettings:main').playerState.exploration,old);
+});
+
+test('gameplay resource failure before a turn keeps the draft and the previous saved conversation',async()=>{
  const h=game(),{s}=h,before=progressionState(s);
- s.FeatureRuntime={enabled:()=>true,ensureConversation:async()=>{throw Error('模块暂时离线，请重试');}};
+ s.FeatureRuntime={ensureConversation:async()=>{throw Error('模块暂时离线，请重试');}};
  h.el('tavern-input').value='保留这段草稿';
  await s.runTavernTurn('保留这段草稿',false);
  assert.equal(h.requests.length,0);assert.equal(s.getActiveChat().messages.length,0);
@@ -146,13 +160,11 @@ test('optional resource failure before a turn keeps the draft and the previous s
  assert.equal(s.tavernState.isSending,false);assert.match(h.notices.at(-1).msg,/重试/);
 });
 
-test('stopping a turn during optional loading immediately releases sending and keeps its draft and saved chat',async()=>{
- const h=game(),{s}=h,gate=deferred();let featureConfig;
- s.FeatureModules={configure(){},sync(settings){featureConfig=copy(settings.featureModules);},
-  config:()=>copy(featureConfig),isEnabled:id=>featureConfig.enabled[id],ensure:()=>gate.promise};
+test('stopping a turn during gameplay loading immediately releases sending and keeps its draft and saved chat',async()=>{
+ const h=game(),{s}=h,gate=deferred();
+ s.FeatureModules={configure(){},ensure:()=>gate.promise};
  vm.runInContext(fs.readFileSync(path.join(__dirname,'../assets/js/feature-runtime.js'),'utf8'),s);
  s.GameState.settings.featureModules={version:1,enabled:{world:false,residence:true,atlas:false,progression:false}};
- s.FeatureRuntime.init(s.GameState.settings);
  h.el('tavern-input').value='资源尚未载入时保留的草稿';
  const before=JSON.stringify(s.GameState.player),turn=s.runTavernTurn(h.el('tavern-input').value,false);
  assert.equal(s.tavernState.isSending,true);s.stopTavernStream();
@@ -165,9 +177,9 @@ test('stopping a turn during optional loading immediately releases sending and k
  assert.equal(h.requests.length,0);assert.equal(s.getActiveChat().messages.length,0,'a late download cannot resume the aborted turn');
 });
 
-test('regeneration after disabling extensions preserves the last settled atlas and residence records',async()=>{
- const h=game(),{s}=h;let enabled=true;
- s.FeatureRuntime={enabled:()=>enabled,ensureConversation:async()=>{}};
+test('regeneration uses built-in rules and keeps the old records without duplicating new ones',async()=>{
+ const h=game(),{s}=h;let practiceCalls=0;
+ s.GameState.settings.featureModules={version:1,enabled:{world:false,atlas:false,residence:false,progression:false}};
  s.GameState.player.beautyChronicle={version:1,people:{prior:{name:'原记录'}}};
  s.GameState.player.flameChronicle={version:1,records:{prior:{stage:'rumor'}}};
  s.GameState.player.residence={version:1,places:{old:{name:'旧居'}}};
@@ -177,13 +189,13 @@ test('regeneration after disabling extensions preserves the last settled atlas a
   apply:previous=>({state:{...previous,records:{...previous.records,newFlame:{stage:'rumor'}}},changes:['new'],errors:[]})};
  s.ResidenceCore={protocol:'驻地记录',context:()=>'',visible:body=>body,extract:body=>({cleaned:body,updates:[],errors:[]}),
   apply:previous=>({state:{...previous,places:{...previous.places,newPlace:{name:'本轮确认的新住所'}}},changes:['new'],errors:[]})};
- s.PracticeCore={recordPractice(player){assert.ok(enabled);player.sceneAgenda={version:1,items:[{id:'this-turn',status:'confirmed'}]};player.breathPractice=[{turn:'this-turn',observation:'气息稳定'}];}};
+ s.PracticeCore={recordPractice(player){practiceCalls++;player.sceneAgenda={version:1,items:[{id:'this-turn',status:'confirmed'}]};player.breathPractice=[{turn:'this-turn',observation:'气息稳定'}];}};
  await s.runTavernTurn('记录本轮人物、异火与驻地见闻',false);
  assert.equal(h.notices.some(row=>row.type==='error'),false,JSON.stringify(h.notices));
  const keys=['beautyChronicle','flameChronicle','flameCase','residence','sceneAgenda','breathPractice','exploration'];
  const settled=Object.fromEntries(keys.map(key=>[key,copy(s.GameState.player[key])]));
  assert.ok(settled.beautyChronicle.people.newPerson);assert.ok(settled.flameChronicle.records.newFlame);assert.ok(settled.residence.places.newPlace);
- enabled=false;await s.regenerateLastTavern();
+ await s.regenerateLastTavern();assert.equal(practiceCalls,2);
  assert.equal(h.requests.length,2);assert.equal(s.getActiveChat().messages.length,2);
  assert.deepEqual(Object.fromEntries(keys.map(key=>[key,copy(s.GameState.player[key])])),settled);
  const persisted=h.records.get('tavernSettings:main').playerState;
@@ -191,19 +203,21 @@ test('regeneration after disabling extensions preserves the last settled atlas a
  assert.equal(h.notices.some(row=>row.type==='error'),false);
 });
 
-test('regeneration cannot resurrect absent disabled-module fields from an old turn snapshot',async()=>{
- const h=game(),{s}=h;s.FeatureRuntime={enabled:()=>false,ensureConversation:async()=>{}};
+test('an old failed action can replay after loading map data without creating new exploration progress',async()=>{
+ const h=game(),{s}=h;
  delete s.GameState.player.exploration;
+ const send=s.callLLMStream;
+ s.callLLMStream=async()=>{throw Error('模拟旧版中断');};
  await s.runTavernTurn('继续当前正文',false);
- const keys=['beautyChronicle','flameChronicle','flameCase','residence','sceneAgenda','breathPractice','exploration'];
- // Imported historical turn snapshots may contain fields that the current saved player lacks.
- for(const key of keys)s.getActiveChat().messages[0].turnBefore.player[key]={stale:true};
+ const chat=s.getActiveChat(),id=chat.messages[0].id;
+ assert.equal(chat.messages.length,1);s.callLLMStream=send;
+ s.WorldMapBridge={isMoving:()=>false,ensure(){throw Error('do not initialize an old map on replay');},
+  promptContext:()=>'',offerProposal:()=>false};
  await s.regenerateLastTavern();
- assert.equal(h.requests.length,2);
- for(const key of keys){
-  assert.equal(Object.hasOwn(s.GameState.player,key),false,key+' must remain absent');
-  assert.equal(Object.hasOwn(h.records.get('tavernSettings:main').playerState,key),false,key+' must remain absent in storage');
- }
+ assert.equal(h.requests.length,1,JSON.stringify(h.notices));assert.equal(s.getActiveChat().messages[0].id,id);
+ assert.equal(s.getActiveChat().messages.length,2);
+ assert.equal(Object.hasOwn(s.GameState.player,'exploration'),false);
+ assert.equal(Object.hasOwn(h.records.get('tavernSettings:main').playerState,'exploration'),false);
 });
 
 test('free narration retains evidenced realm changes and leaves rule rewards untouched',async()=>{

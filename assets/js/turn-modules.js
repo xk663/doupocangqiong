@@ -1,5 +1,5 @@
-/* Ordered turn rules. The browser supplies the currently loaded cores and switches
- * on each call. Neither the registry nor its modules own a game session. */
+/* Ordered turn rules. The game uses every built-in rule. Isolated hosts can
+ * supply a filter when only part of the registry is available. */
 var TurnModules = (function () {
   'use strict';
 
@@ -28,7 +28,7 @@ var TurnModules = (function () {
     // Replies follow declaration order. Prompt sections have a different legacy
     // order, with registration order breaking ties.
     const prompts = modules.filter(m => m.context).sort((a,b) => a.contextOrder - b.contextOrder);
-    const active = (m, d) => !m.feature || d.enabled(m.feature);
+    const active = (m, d) => !m.feature || !d.enabled || d.enabled(m.feature);
 
     function context(input, d) {
       const out = {parts:[], afterFormat:[], scene:null};
@@ -212,7 +212,6 @@ var TurnModules = (function () {
   const practice = {
     id:'practice',
     settle({player, user, text}, _, d) {
-      // The adapter checks the residence switch even if its rules are cached.
       d.recordPractice?.(player, user, text);
     }
   };
@@ -226,6 +225,11 @@ var TurnModules = (function () {
     }
   };
   function applyMeters(player, variables) {
+    if (player.gender==='custom' || (typeof CreationRules!=='undefined' && CreationRules.isMinor(player))) {
+      delete variables.desireLust;
+      delete variables.desirePleasure;
+      return;
+    }
     for (const key of ['desireLust', 'desirePleasure']) {
       if (variables[key] !== undefined && Number.isFinite(Number(variables[key]))) {
         player[key] = Math.max(0, Math.min(100, Number(variables[key])));
@@ -272,7 +276,6 @@ var TurnModules = (function () {
   const roster = {
     id:'roster', contextOrder:70,
     context({player}, d, out) {
-      // Shared personnel records remain readable when automatic updates pause.
       if (d.roster) out.parts.push(d.roster.context(player.beautyChronicle));
     }
   };
@@ -292,7 +295,6 @@ var TurnModules = (function () {
   const scene = {
     id:'scene', contextOrder:120,
     context({player, scene, history}, d, out) {
-      // SceneDialogue checks the source (map or residence) independently.
       if (scene && d.scene) out.scene = compact => d.scene.context(player.sceneAgenda, scene, history, compact);
     }
   };

@@ -18,13 +18,19 @@ var GameStorage = (function () {
     return database;
   }
 
+  // Retire only the old feature switches. Never mutate a backup or its gameplay records.
+  function currentSettings(settings) {
+    const {featureModules, featureModulesUpdatedAt, ...current} = settings || {};
+    return current;
+  }
+
   async function readLibrary(database) {
     const books = await database.lorebooks.toArray();
     const presets = await database.presets.toArray();
     const card = await database.characterCard.get('active');
     const settings = await database.tavernSettings.get('main');
     const chats = await database.chats.orderBy('updatedAt').reverse().toArray();
-    return {books, presets, card, settings, chats};
+    return {books, presets, card, settings:settings && currentSettings(settings), chats};
   }
 
   function time(value) {
@@ -42,30 +48,35 @@ var GameStorage = (function () {
     const stamp = nextStamp(GameState.settings, tavernState.tavernSettings);
     const {gameTime, worldState, economy, studioState, questSystem, openWorldState = {}} = state;
     const runtime = {gameTime, worldState, economy, studioState, questSystem, openWorldState};
-    return {...settings, id:'main', activeChatId, playerState:TavernCore.clone(state.player),
+    return {...currentSettings(settings), id:'main', activeChatId, playerState:TavernCore.clone(state.player),
       playerStateAt:stamp, openWorldState:TavernCore.clone(openWorldState),
       runtimeState:TavernCore.clone(runtime), runtimeStateAt:stamp};
   }
 
   function persistedPlayer(runtime, main) {
-    return main?.playerState && time(main.playerStateAt) > time(runtime?.settings?.playerSavedAt)
-      ? main.playerState : runtime?.player;
+    const local = runtime?.phase === 'creation' || GameStore.unfinished(runtime?.player) ? null : runtime?.player;
+    const stored = main?.playerState;
+    if (GameStore.hasFormalPlayer(stored) && (!GameStore.hasFormalPlayer(local) ||
+        time(main.playerStateAt) > time(runtime?.settings?.playerSavedAt))) return stored;
+    return local;
   }
 
   function recover(main) {
     const local = GameStore.read();
-    if (main?.runtimeState && time(main.runtimeStateAt) > time(local.settings.playerSavedAt)) {
-      GameStore.restoreWorld(main.runtimeState);
-    }
-    if (persistedPlayer(local, main) !== local.player) {
-      GameStore.apply({player:TavernCore.clone(main.playerState)});
+    const nextPlayer = persistedPlayer(local, main);
+    if (nextPlayer && nextPlayer !== local.player) {
+      GameStore.apply({player:TavernCore.clone(nextPlayer)});
+      if (main.runtimeState) GameStore.restoreWorld(main.runtimeState);
       if (main.openWorldState) GameStore.apply({openWorldState:TavernCore.clone(main.openWorldState)});
+    } else if (!GameStore.unfinished(main?.playerState) && main?.runtimeState && time(main.runtimeStateAt) > time(local.settings.playerSavedAt)) {
+      GameStore.restoreWorld(main.runtimeState);
     }
   }
 
   function saveRuntime() {
     if (!GameStore.canWrite()) return false;
-    const state = GameStore.read();
+    const state = GameStore.persistedRead();
+    if (state.phase==='title' && !state.player?.name && !state.player?.lifeId) state.player=null;
     const ts = tavernState?.tavernSettings;
     try {
       const stamp = nextStamp(state.settings, ts);
@@ -91,10 +102,11 @@ var GameStorage = (function () {
     // The v2 write has committed. Compatibility copies cannot undo it.
     try {
       localStorage.setItem('doupo_settings', JSON.stringify(state.settings));
-      localStorage.setItem('doupo_player', JSON.stringify(state.player));
+      if (state.player) localStorage.setItem('doupo_player', JSON.stringify(state.player));
+      else localStorage.removeItem?.('doupo_player');
       localStorage.setItem('doupo_phase', state.phase);
     } catch (_) {}
-    if (typeof SaveManager !== 'undefined' && typeof TimeRewind !== 'undefined') {
+    if (!GameStore.isCreating() && typeof SaveManager !== 'undefined' && typeof TimeRewind !== 'undefined') {
       try { SaveManager.persistRewind(); }
       catch (_) {
         if (typeof showToast === 'function') showToast('回溯点未写入，请导出完整备份','error');
@@ -117,18 +129,25 @@ var GameStorage = (function () {
     try {
       const runtime = readRuntime();
       const {settings, player} = runtime;
+      const unfinishedCreation = runtime.phase === 'creation' || GameStore.unfinished(player);
+      if (unfinishedCreation) {
+        if (GameState.phase === 'creation' && GameStore.cancelCreation) GameStore.cancelCreation();
+        else GameState.phase = 'title';
+      }
       if(typeof regexScripts!=='undefined' && Array.isArray(settings?.regexScripts))regexScripts=TavernCore.clone(settings.regexScripts);
-      if (settings) GameState.settings = Object.assign({},GameState.settings,settings);
+      GameState.settings = currentSettings({...GameState.settings, ...settings});
       if ((GameState.settings.discordWebhook || '').includes('/webhooks/1515659474730225695/')) GameState.settings.discordWebhook = '';
       GameState.settings.discordConnected = false; delete GameState.settings.discordAuthCode;
       if (!Array.isArray(GameState.settings.apis)) GameState.settings.apis = [];
       GameState.settings.apis.forEach(function(api) { if (api.key && !api.apiKey) api.apiKey = api.key; if (!api.key && api.apiKey) api.key = api.apiKey; });
       if (!GameState.settings.customTags) GameState.settings.customTags = ['maintext','option','sum','vars','thinking','think'];
       if (GameState.settings.activeSecondaryApi === undefined) GameState.settings.activeSecondaryApi = '';
-      if (player) GameStore.apply({player});
-      if (runtime.version || runtime.openWorldState || runtime.gameTime || runtime.worldState) GameStore.restoreWorld(runtime);
-      if (runtime.phase) GameState.phase = runtime.phase;
-      return !!(player || settings);
+      // Old builds persisted the unfinished form. It is deliberately ignored
+      // so a reload starts from the title screen instead of reviving a draft.
+      if (player && !unfinishedCreation) GameStore.apply({player});
+      if (!unfinishedCreation && (runtime.version || runtime.openWorldState || runtime.gameTime || runtime.worldState)) GameStore.restoreWorld(runtime);
+      if (runtime.phase && !unfinishedCreation) GameState.phase = runtime.phase;
+      return !!(settings || (player && !unfinishedCreation));
     } catch (_) { return false; }
   }
 
@@ -146,6 +165,6 @@ var GameStorage = (function () {
     }
   }
 
-  return {databaseName, openDatabase, readLibrary, progressRecord, persistedPlayer,
+  return {databaseName, currentSettings, openDatabase, readLibrary, progressRecord, persistedPlayer,
     recover, saveRuntime, readRuntime, loadRuntime, syncSettings};
 })();

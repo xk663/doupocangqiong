@@ -11,7 +11,7 @@ var CultivationUI = (function () {
       '<p>' + (rules ? '境界与进展由修炼按钮结算。模型负责故事、人物反应和有正文依据的伤势变化，不能直接升级。' : '境界沿用正文事实记录。乌坦城委托仍可积累历练，切换模式不会发放资源或重置境界。') + '</p>' +
       '<dl class="cultivation-stats"><div><dt>历练</dt><dd>' + view.xp + '</dd></div><div><dt>金币</dt><dd>' + escape(view.gold) + '</dd></div><div><dt>本段进展</dt><dd>' + view.progress + ' / 100</dd></div></dl>' +
       '<progress max="100" value="' + view.progress + '" aria-label="本段修炼进展">' + view.progress + '%</progress>' +
-      '<p class="cultivation-cost">每次修炼：2 金币 + 3 历练 + 2 小时 → 25 进展。满 100 后突破一次一段。</p>' +
+      '<p class="cultivation-cost">每次修炼：2 金币 + 3 历练 + 2 小时 → ' + view.cost.progress + ' 进展。满 100 后突破一次一段。</p>' +
       '<div class="cultivation-actions"><button type="button" onclick="CultivationUI.train(' + view.revision + ')"' + (!view.canTrain || saving ? ' disabled' : '') + '>修炼两小时</button><button type="button" onclick="CultivationUI.breakthrough(' + view.revision + ')"' + (!view.canBreakthrough || saving ? ' disabled' : '') + '>突破' + (view.realm.next ? '至' + escape(view.realm.next) : '') + '</button></div>' +
       '<p class="cultivation-status" role="status">' + escape(view.reason || '条件齐备，可以开始本次修炼。') + '</p>' +
       '<p class="cultivation-note">当前规则覆盖斗之气一至九段，终点为斗者一星；其他境界保留原状。进展属于当前境界，自由叙事改变境界后，不沿用旧境界的进展。</p></section>';

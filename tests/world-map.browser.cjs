@@ -168,7 +168,7 @@ module.exports = async ({a,b,send,until,url}) => {
   await a.run(`(async()=>{
     GameState.phase='game';GameState.player.name='地图回归旅人';GameState.player.race='人族';
     showView('view-game');initGameWorld();if(!getActiveChat())await createNewTavernChat();
-    await FeatureRuntime.toggle('world',true);await switchGameView('worldmap');
+    await switchGameView('worldmap');
   })()`);
   await checkAtlas(a,false);
   const cycles=await a.run(`(async()=>{

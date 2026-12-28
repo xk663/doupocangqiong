@@ -1,0 +1,363 @@
+// Browser coverage for the differentiated bloodline, body and relationship chapters.
+const assert = require('node:assert/strict');
+
+module.exports = async function creationSpecials({a,send,until}) {
+  await send('Page.bringToFront',{},a.sessionId);
+  await until(()=>a.run('!tavernState.isLoading && !!db'),'creation storage ready');
+  await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true},a.sessionId);
+  await a.run("(()=>{startNewGame();CreationUI.go('bloodline',true);})()");
+
+  const extendedChapterIndicators=await a.run("(()=>{CreationUI.go(0,true);return ['fate','past','opportunity'].map(id=>{CreationUI.go(id,true);const active=document.querySelector('#creation-steps [aria-current=step]');CreationUI.pick(id==='fate'?'fateId':id==='past'?'pastId':'opportunityId',id==='fate'?'omens':id==='past'?'hard_practice':'guard_token');const afterPick=document.querySelector('#creation-steps [aria-current=step]');return {id,active:active?.dataset.chapter,afterPick:afterPick?.dataset.chapter,chapter:CreationUI.currentChapter()};});})()");
+  assert.deepEqual(extendedChapterIndicators,[
+    {id:'fate',active:'fate',afterPick:'fate',chapter:'fate'},
+    {id:'past',active:'past',afterPick:'past',chapter:'past'},
+    {id:'opportunity',active:'opportunity',afterPick:'opportunity',chapter:'opportunity'}
+  ]);
+  await a.run("CreationUI.go('bloodline',true)");
+
+  const initialBloodline=await a.run("(()=>({heading:document.querySelector('#creation-page-title').textContent,track:document.querySelector('#creation-bloodline-track')?.innerText||'',nodes:document.querySelectorAll('.bloodline-track-node').length,purity:document.querySelectorAll('#creation-bloodline-purity .creation-choice').length,awakening:document.querySelectorAll('#creation-bloodline-awakening .creation-choice').length}))()");
+  assert.equal(initialBloodline.heading,'你从何处而来');
+  assert.equal(initialBloodline.nodes,3);
+  assert.equal(initialBloodline.purity,3);
+  assert.equal(initialBloodline.awakening,3);
+  assert.match(initialBloodline.track,/寻常血脉/);
+  assert.match(initialBloodline.track,/尚未觉醒/);
+
+  await a.run("(()=>{CreationUI.pick('bloodlinePurity','pure');CreationUI.pick('bloodlineAwakening','trace');})()");
+  const markedBloodline=await a.run("(()=>({purity:GameState.player.bloodlinePurity,awakening:GameState.player.bloodlineAwakening,track:document.querySelector('#creation-bloodline-track').innerText,source:document.querySelector('.creation-bloodline-note')?.innerText||''}))()");
+  assert.deepEqual([markedBloodline.purity,markedBloodline.awakening],['pure','trace']);
+  assert.match(markedBloodline.track,/纯血根基/);
+  assert.match(markedBloodline.track,/留下征兆/);
+  assert.match(markedBloodline.source,/可追查征兆/);
+
+  const chapterLabels=await a.run("(()=>{CreationUI.go('origin',true);const origin=document.querySelector('#creation-page-title').parentElement.innerText;CreationUI.go('foundation',true);const foundation=document.querySelector('#creation-page-title').parentElement.innerText;CreationUI.go('talent',true);const talent=document.querySelector('#creation-page-title').parentElement.innerText;return [origin,foundation,talent];})()");
+  assert.match(chapterLabels[0],/CHAPTER 04/);
+  assert.match(chapterLabels[1],/CHAPTER 05/);
+  assert.match(chapterLabels[2],/CHAPTER 06/);
+
+  const body=await a.run("(()=>{CreationUI.attribute('fire');CreationUI.pick('bodyId','fire_spirit');CreationUI.trait('quick_memory');return {body:GameState.player.bodyId,traits:GameState.player.traitIds.slice(),selected:document.querySelector('#creation-body [data-choice=\"fire_spirit\"]')?.classList.contains('selected'),summary:document.querySelector('#creation-effect-summary')?.innerText||''};})()");
+  assert.equal(body.body,'fire_spirit');
+  assert.deepEqual(body.traits,['quick_memory']);
+  assert.equal(body.selected,true);
+  assert.match(body.summary,/天生火灵体/);
+  assert.match(body.summary,/灵识专注/);
+  assert.match(body.summary,/生命/);
+
+  const ordinaryRelations=await a.run("(()=>{CreationUI.go('enter',true);return {disabled:document.querySelectorAll('#creation-relationships .choice-disabled').length,solo:document.querySelector('#creation-relationships [data-choice=\"solo\"]')?.disabled,note:document.querySelector('#creation-relationships [data-choice=\"old_guard_contact\"] .choice-badge')?.innerText||''};})()");
+  assert.equal(ordinaryRelations.disabled,2);
+  assert.equal(ordinaryRelations.solo,false);
+  assert.match(ordinaryRelations.note,/家世|机缘/);
+
+  const relation=await a.run("(()=>{CreationUI.go('family',true);CreationUI.pick('familyId','mercenary_orphan');CreationUI.go('opportunity',true);CreationUI.pick('opportunityId','guard_token');CreationUI.go('enter',true);CreationUI.pick('relationshipId','old_guard_contact');return {enabled:document.querySelector('#creation-relationships [data-choice=\"old_guard_contact\"]')?.disabled===false,detail:document.querySelector('#creation-relation-detail')?.innerText||'',record:GameState.player.relationshipId,mobileFits:document.documentElement.scrollWidth<=document.documentElement.clientWidth&&document.body.scrollWidth<=document.body.clientWidth};})()");
+  assert.equal(relation.enabled,true);
+  assert.equal(relation.record,'old_guard_contact');
+  assert.match(relation.detail,/顾叔/);
+  assert.match(relation.detail,/佣兵遗孤与旧护卫信物/);
+  assert.match(relation.detail,/线索待确认/);
+  assert.match(relation.detail,/青山镇采药队/);
+  assert.equal(relation.mobileFits,true);
+
+  await refreshChecks(a,send);
+  await lifecycle(a,send,until);
+  await send('Emulation.clearDeviceMetricsOverride',{},a.sessionId);
+  console.log('Passed: bloodline ladder, chapter labels, body effects and sourced relationship UI');
+};
+
+async function refreshChecks(a,send){
+  const run=(fn,...args)=>a.run('('+fn+')(...'+JSON.stringify(args)+')');
+  const storage=async()=>JSON.stringify([localStorage.getItem('doupo_runtime'),await db.tavernSettings.toArray(),await db.chats.toArray()]);
+  const before=await run(storage);
+  await run(()=>{
+    startNewGame();
+    const $=s=>document.querySelector(s);
+    const check=(ok,msg)=>{if(!ok)throw Error(msg);};
+    const ui=CreationUI,player=GameState.player;
+    ui.field('name','江澈');ui.field('age','23');ui.go('foundation');
+    const budget=n=>{
+      check($('#creation-file-label').innerText.includes('已用 '+n+' / 100 点'),'file price');
+      check($('#creation-file').textContent.includes('六维根基　'+n+' 点'),'stat cost');
+      check(Number($('#creation-points-value').textContent)===100-n,'points available');
+    };
+    budget(0);$('#stat-more-endurance').click();budget(1);$('#stat-less-endurance').click();budget(0);
+    ui.go('talent');
+    check($('.spirit-layer').dataset.element==='none','unselected orb');
+    check(!$('.creation-attribute-panel').innerText.includes('药方'),'irrelevant alchemy note');
+    for(const tier of TALENT_TIERS){
+      ui.talentFilter(tier.key);
+      check(!$('.creation-talent-layout .choice-badge')&&!/开局改编|游戏禀赋|原著体质|自由演绎/.test($('#creation-content').innerText),'talent origin');
+      check($('.creation-talent-layout .choice-cost')?.textContent===tier.cost+' 点','tier price');
+    }
+    const artwork=new Set(),palettes=new Set();
+    for(const {id} of DOUQI_ATTRS){
+      ui.attribute(id);
+      const layer=$('.spirit-layer');
+      check(layer.dataset.element===id&&layer.offsetWidth>20,'element '+id);
+      artwork.add(layer.querySelector('path').getAttribute('d'));
+      palettes.add(getComputedStyle(layer).backgroundImage);
+      ui.attribute(id);
+    }
+    check(artwork.size===DOUQI_ATTRS.length&&palettes.size===artwork.size,'distinct element art');
+    ui.attribute('water');ui.attribute('fire');
+    check(document.querySelectorAll('.creation-spirit-orb.dual svg').length===2&&player.pointsSpent===10,'dual spirit');
+    $('#creation-body [data-choice=stone_bones]').click();
+    $('#creation-positive-traits [data-choice=light_feet]').click();
+    $('#creation-negative-traits [data-choice=shaky_hand]').click();
+    check(player.pointsSpent===18&&$('#creation-effect-summary').innerText.includes('速度 85 → 87')&&
+      $('#creation-effect-summary').innerText.includes('90% → 86%'),'combat delta');
+    ui.go('past');
+    $('#creation-past [data-choice=echo_cave]').click();
+    check($('#creation-past [aria-pressed=true]').innerText.includes('辨音'),'past impact');
+    ui.go('opportunity');
+    check($('#creation-opportunity [data-choice=stone_rubbing]').innerText.includes('呼应前尘'),'missing evidence');
+    $('#creation-opportunity [data-choice=stone_rubbing]').click();
+    ui.go('enter');
+    $('.creation-opening-preview summary').click();
+    check($('.creation-opening-preview').innerText.includes('照着石拓敲出暗号'),'opening lead');
+  });
+  const session=a.sessionId;
+  for(const [width,height] of [[1366,768],[320,480],[390,844]]){
+    const touch=width<500;
+    await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:touch},session);
+    await send('Emulation.setTouchEmulationEnabled',{enabled:touch},session);
+    async function click(selector){
+      const point=await run(async sel=>{
+        const node=document.querySelector(sel);
+        node.scrollIntoView({block:'center',behavior:'instant'});
+        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+        const r=node.getBoundingClientRect(),x=Math.floor(r.left+r.width/2),y=Math.floor(r.top+r.height/2);
+        if(!node.contains(document.elementFromPoint(x,y)))throw Error('unreachable '+sel+' at '+x+','+y);
+        return {x,y};
+      },selector);
+      if(touch){
+        await send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]},session);
+        await send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]},session);
+      }else{
+        for(const type of ['mousePressed','mouseReleased'])await send('Input.dispatchMouseEvent',{type,button:'left',clickCount:1,...point},session);
+      }
+    }
+    await run(async()=>{
+      const map=document.querySelector('#creation-places');
+      await map.querySelector('img').decode();
+      if(map.querySelectorAll('button').length!==3||map.clientHeight<170)throw Error('map area');
+      for(const button of map.querySelectorAll('button')){
+        const r=button.getBoundingClientRect(),m=map.getBoundingClientRect();
+        if(r.left<m.left||r.right>m.right||r.top<m.top||r.bottom>m.bottom||r.height<44)throw Error('clipped pin');
+      }
+    });
+    for(const id of ['qingshan','shimo','wutan']){
+      const prior=await a.run('GameState.player.startLocation');
+      await click('#creation-pin-'+id);
+      assert.deepEqual(await a.run('[GameState.player.startLocation,GameState.player.pendingLocation,document.querySelector("#creation-places [aria-pressed=true]").dataset.choice]'),[prior,id,id]);
+      if(id==='qingshan'){
+        await a.run('confirmCreation()');
+        assert.deepEqual(await a.run('[GameState.phase,document.activeElement.id]'),['creation','creation-confirm-place']);
+      }
+      await click('#creation-confirm-place');
+      await run(id=>{
+        const place=CreationRules.places.find(x=>x.id===id);
+        if(GameState.player.startLocation!==id||GameState.player.pendingLocation||
+          !document.querySelector('.creation-review').textContent.includes(place.name)||
+          !document.querySelector('.creation-origin-summary').textContent.includes(place.spot)||
+          !document.querySelector('.creation-opening-preview').textContent.includes(place.opening))
+          throw Error('wrong departure '+id);
+        if(document.querySelector('#creation-content').scrollWidth>document.querySelector('#creation-content').clientWidth+1)
+          throw Error('map overflow');
+      },id);
+    }
+  }
+  await send('Emulation.setTouchEmulationEnabled',{enabled:false},session);
+  assert.equal(await run(storage),before);
+  console.log('Passed: zero ledger, five talent tiers, distinct orbs, linked clues and mouse/touch birthplace changes');
+}
+
+async function lifecycle(a,send,until){
+  const run=(fn,...args)=>a.run('('+fn+')(...'+JSON.stringify(args)+')');
+  async function reload(){
+    const origin=await a.run('performance.timeOrigin');
+    await send('Page.reload',{},a.sessionId);
+    await until(()=>a.run('performance.timeOrigin!=='+origin+' && typeof tavernState!=="undefined" && !tavernState.isLoading && !!db && GameTabs.canWrite()'),'creation reload');
+  }
+  function enter(method,age,name){
+    const byId=id=>document.getElementById(id);
+    const fill=(id,value)=>{const box=byId(id);box.value=value;box.dispatchEvent(new Event('input',{bubbles:true}));};
+    startNewGame();
+    const mode=['custom','quick','random'].indexOf(method);
+    byId('creation-methods').children[mode].click();
+    fill('input-name',name);fill('input-age',age);
+    if(method==='quick'){
+      const build=()=>document.querySelector('#creation-quick-builds [data-choice="steady"]').click();
+      build();
+      if(GameState.player.quickBuildId || document.activeElement.closest('#gender-group')==null)throw Error('default personal choices accepted');
+    }
+    byId('gender-group').children[2].click();fill('input-gender','云游者');
+    const avatar=byId('creation-avatar');avatar.value='xiaoyixian';avatar.dispatchEvent(new Event('change'));
+    if(byId('creation-world-mode')||byId('creation-mode-label')||GameState.player.worldMode!=='free')throw Error('unexpected story mode');
+    if(!byId('creation-file-label').textContent.includes('已用 0 / 100 点'))throw Error('unexpected initial budget');
+    document.querySelector('[data-choice="normal"]').click();
+    if(method==='quick')document.querySelector('#creation-quick-builds [data-choice="herbalist"]').click();
+    else if(method==='random'){
+      byId('creation-lock-name').nextElementSibling.click();
+      fill('creation-random-seed','42');
+      document.querySelector('.creation-random-controls button').click();
+    }else{
+      CreationUI.go('bloodline');
+      const card=document.querySelector('[data-choice="snake"]');card.focus();card.click();
+      if(document.activeElement.dataset.choice!=='snake')throw Error('lost keyboard focus');
+      CreationUI.go('talent');CreationUI.attribute('wind');CreationUI.go('enter');
+    }
+    if(CreationUI.currentChapter()!=='enter'||GameState.player.age!==age||GameState.player.name!==name)throw Error('entry values or route');
+    byId('creation-file-label').click();
+    const host=byId('creation-content');
+    if(host.scrollWidth>host.clientWidth+1||!byId('creation-file').textContent.includes(age+'岁'))throw Error('age or layout');
+    document.querySelector('.creation-opening-preview summary').click();
+    if(!document.querySelector('.creation-review').textContent.includes(age+'岁'))throw Error('age lost in review');
+  }
+  const storage=async()=>JSON.stringify([localStorage.getItem('doupo_runtime'),localStorage.getItem('doupo_player'),
+    localStorage.getItem('doupo_phase'),localStorage.getItem('doupo_saves'),await db.tavernSettings.toArray(),await db.chats.toArray()]);
+  const state=()=>[document.querySelector('#btn-continue').disabled,GameState.player.name,GameState.player.lifeId,
+    tavernState.activeChatId,TimeRewind.snapshots.length,tavernState.chats.length,localStorage.getItem('doupo_saves')];
+  await a.run("showView('view-title')");
+  const ages=['0','17','18','10000','9007199254740993123456789','7'.repeat(400)];
+  await run(()=>{
+    startNewGame();
+    const input=document.getElementById('input-age');
+    if(input.type!=='text'||input.inputMode!=='numeric')throw Error('age cannot preserve long integers');
+    for(const invalid of ['',' ','-1','12.5','abc','1e2',' 4']){
+      input.value=invalid;input.dispatchEvent(new Event('input'));
+      if(!CreationRules.validate(GameState.player,CreationUI.catalog()).some(x=>x.message==='请填写有效年龄'))throw Error('accepted '+invalid);
+    }
+    showView('view-title');
+  });
+  for(const old of [false,true]){
+    for(const method of ['custom','quick','random']){
+      const original=await run(state),before=await run(storage);
+      await run(enter,method,'17','待放弃旅人');
+      assert.equal(await run(storage),before);
+      await run(()=>{
+        if(!GameStore.isCreating())throw Error('creation ownership lost');
+        const player=GameState.player;
+        openConnectionSettings();closeSettings();
+        if(GameState.player!==player)throw Error('settings lost current choices');
+        GameState.settings.testPreference='保留偏好';
+        if(!saveToLocalStorage())throw Error('preference write failed');
+        if(SaveManager.create())throw Error('manual draft save');
+        document.querySelector('.creation-rail-back').click();
+        if(document.querySelector('#input-name')||GameStore.isCreating())throw Error('old input retained');
+      });
+      assert.equal((await run(storage)).includes('待放弃旅人'),false);
+      assert.deepEqual(await run(state),original);
+      await run(enter,method,'18','待刷新旅人');await reload();
+      assert.deepEqual(await run(state),original);
+      assert.equal((await run(storage)).includes('待刷新旅人'),false);
+      assert.equal(await a.run("GameState.settings.testPreference==='保留偏好'"),true);
+      await run(()=>{
+        startNewGame();
+        if(GameState.player.name||GameState.player.age!==''||GameState.player.randomLocks.length||CreationUI.currentChapter()!=='destiny')throw Error('unexpected resumption');
+        showView('view-title');
+      });
+    }
+    if(old)break;
+    await run(enter,'quick','0','旧人生');
+    await run(async()=>{
+      await confirmCreation();
+      if(!getActiveChat()||GameState.player.bodySecrets||GameState.player.age!=='0')throw Error('minor entry');
+      const preview=assembleTavernPrompt({userInput:'继续',preview:true,preset:{prompt_nsfw:'不应发送的提示'}});
+      if(/NSFW|不应发送的提示/.test(preview.systemMsg)||!preview.systemMsg.includes('主角未成年'))throw Error('minor prompt '+JSON.stringify(preview.systemMsg.match(/.{0,15}(?:NSFW|不应发送的提示|主角未成年).{0,26}/g)));
+      if(!getActiveChat().messages[0].content.includes('年龄：0岁'))throw Error('missing age');
+      await switchGameView('summary');if(document.querySelector('[onclick*="secret"]'))throw Error('minor tab');
+      await switchGameView('personnel');
+      const people=document.getElementById('game-view-personnel').innerText;
+      if(!people.includes('周掌柜')||!people.includes('线索待确认')||!people.includes('观望'))throw Error('missing source');
+      await FeatureRuntime.ensureConversation();
+      WorldMapBridge.ensure();
+      if(GameState.player.exploration.locationId!=='qingshan'||GameState.player.exploration.avatarId!=='xiaoyixian')throw Error('incorrect map');
+      takeSnapshot(getActiveChat().messages,getActiveChat().variables);
+      if(!SaveManager.create())throw Error('manual save failed');
+      await confirmReturnToTitle();
+    });
+    await reload();
+    assert.equal((await run(state))[4],1);
+  }
+  console.log('Passed: settings, exit and reload with and without a formal life on all three paths');
+  const previous=await run(state),before=await run(storage);
+  await run(enter,'quick',ages.at(-1),'事务旅人');
+  await run(async()=>{
+    const show=window.showView,put=db.tavernSettings.put;
+    const notify=window.showToast,notices=[];window.showToast=(msg,type)=>notices.push(type);
+    try{
+      window.showView=id=>{if(id!=='view-game')show(id);};
+      await confirmCreation();window.showView=show;
+      if(GameState.phase!=='creation')throw Error('committed without a chat screen');
+      let commits=0;
+      db.tavernSettings.put=function(record){
+        if(record.id!=='main')return put.call(this,record);
+        if(!getActiveChat()?.messages.length||!document.querySelector('#view-game.active #game-view-tavern.active textarea'))throw Error('session not ready before put');
+        commits++;throw Error('模拟主记录失败');
+      };
+      await Promise.all([confirmCreation(),confirmCreation()]);
+      if(commits!==1||notices.includes('success')||GameState.phase!=='creation'||document.getElementById('creation-next').disabled)throw Error('unsafe commit or retry');
+    }finally{window.showView=show;db.tavernSettings.put=put;window.showToast=notify;}
+  });
+  assert.equal(await run(storage),before);
+  assert.deepEqual((await run(state)).slice(3),previous.slice(3));
+  await run(async()=>{await Promise.all([confirmCreation(),confirmCreation()]);});
+  await reload();
+  assert.equal(await a.run('GameState.player.age'),ages.at(-1));
+  assert.equal(await a.run('GameState.player.inventory.filter(x=>x.id==="boon-formula-fragment").length'),1);
+  assert.equal((await run(state))[5],previous[5]+1);
+  assert.equal((await run(state))[6],previous[6]);
+  assert.equal((await run(state))[4],0);
+  console.log('Passed: cancelled view, Dexie rollback, single retry, previous saves and 400-digit age');
+  for(const [index,age] of ages.slice(0,-1).entries()){
+    await run(enter,['custom','quick','random'][index%3],age,'旅人'+index);
+    const destination=await run(async()=>{
+      const places=CreationRules.places;
+      const old=places.findIndex(x=>x.id===GameState.player.startLocation),place=places[(old+1)%places.length];
+      document.getElementById('creation-pin-'+place.id).click();
+      document.getElementById('creation-confirm-place').click();
+      await confirmCreation();
+      if(GameState.player.worldMode!=='free'||WorldState.specificSpot!==place.spot||
+        !getActiveChat().messages.at(-1).content.includes(place.opening))throw Error('mismatched birth location');
+      return place.id;
+    });
+    await reload();
+    assert.deepEqual(await run(async()=>{
+      await FeatureRuntime.ensureConversation();WorldMapBridge.ensure();
+      return [GameState.player.startLocation,GameState.player.exploration.locationId,GameState.player.worldMode,'pendingLocation' in GameState.player];
+    }),[destination,destination,'free',false]);
+    assert.deepEqual(await a.run('[GameState.player.age,getActiveChat().messages[0].content.includes("年龄："+GameState.player.age+"岁"),GameState.player.genderLabel]'),[age,true,'云游者']);
+  }
+  console.log('Passed: numeric inputs, custom title and exact age round trips');
+  await run(enter,'quick','17','模型重试旅人');
+  await run(async()=>{
+    const original=window.fetch;
+    const count=await db.chats.count();
+    const preset=TurnRuntime.openingPreset();
+    GameState.settings.apis=[{id:'demo',url:'https://story.invalid/v1',model:'demo'}];
+    GameState.settings.activeApi='demo';
+    preset.settings.stream_openai=false;
+    const calls=[];
+    try{
+      window.fetch=async(url,options)=>{
+        if(!String(url).startsWith('https://story.invalid/'))throw Error('unexpected network request');
+        calls.push(options.body);
+        if(calls.length===1)throw Error('模拟开场失败');
+        return Response.json({choices:[{message:{content:'青山镇还是清晨。'},finish_reason:'stop'}]});
+      };
+      await confirmCreation();
+      const chat=getActiveChat(),life=GameState.player.lifeId;
+      const button=document.querySelector('.msg-request-error button');
+      if(!button||!calls.length||GameStore.isCreating()||!chat)throw Error('missing opening retry');
+      for(const fact of ['青山镇','周掌柜','线索待确认','炼药入门知识','主角未成年','年龄：17岁']){
+        if(!calls[0].includes(fact))throw Error('request missing '+fact);
+      }
+      if(calls[0].includes('NSFW'))throw Error('minor request');
+      await button.onclick();
+      const saved=await db.chats.get(chat.id);
+      if(calls.length!==2||getActiveChat().id!==chat.id||GameState.player.lifeId!==life||
+         await db.chats.count()!==count+1||saved.messages.map(m=>m.role).join()!=='system,user,assistant')
+        throw Error('retry did not reuse the saved session');
+    }finally{window.fetch=original;}
+  });
+  console.log('Passed: simulated opening request, protected minor context and same-chat retry');
+}
