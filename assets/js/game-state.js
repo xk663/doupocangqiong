@@ -22,7 +22,6 @@ var GameStore = (function () {
          creationExplicit: {name:false, age:false, gender:false, difficulty:false},
         familyId: 'ordinary',
         fateId: 'ordinary',
-        pastId: 'ordinary',
         opportunityId: 'none',
         creationMethod: 'custom', quickBuildId: '', randomSeed: 0, randomLocks: [], randomPreview: null,
         bloodlinePurity: 'common', bloodlineAwakening: 'dormant', bodyId: 'ordinary', traitIds: [], relationshipId: 'solo',
@@ -83,11 +82,11 @@ var GameStore = (function () {
     const player = createGame().player;
     Object.assign(player, {
        age:'', gender:'male', mapAvatarId:'xiaoyan', difficulty:'normal', points:100, race:'human', identity:'wanderer',
-      worldMode:'free', startLocation:'wutan', starterKit:'traveller', woodAffinity:false,
-      creationDraftVersion:2, creationChapterId:'destiny',
-      creationDraft:{version:2,chapterId:'destiny',familyId:'ordinary',fateId:'ordinary',pastId:'ordinary',opportunityId:'none'},
+      worldMode:'free', initialRealm:'斗之气·三段', customChoices:{}, startLocation:'wutan', starterKit:'traveller', woodAffinity:false,
+      creationDraftVersion:3, creationChapterId:'destiny',
+      creationDraft:{version:3,chapterId:'destiny',familyId:'ordinary',fateId:'ordinary',opportunityId:'none'},
        creationExplicit:{name:false, age:false, gender:false, difficulty:false},
-      familyId:'ordinary', fateId:'ordinary', pastId:'ordinary', opportunityId:'none',
+      familyId:'ordinary', fateId:'ordinary', opportunityId:'none',
       creationMethod:'custom', quickBuildId:'', randomSeed:0, randomLocks:[], randomPreview:null,
       bloodlinePurity:'common', bloodlineAwakening:'dormant', bodyId:'ordinary', traitIds:[], relationshipId:'solo',
       creationStep:0, isInHeat:false

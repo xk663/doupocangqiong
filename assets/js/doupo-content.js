@@ -3,7 +3,7 @@
 'use strict';
 
 const DIFFICULTY = [
-  { id:'unlimited', name:'无限火力', points:99999, desc:'随心所欲，无所不能', color:'#ff6b35' },
+  { id:'unlimited', name:'无限火力', points:999999, desc:'随心所欲，无所不能', color:'#ff6b35' },
   { id:'powerFantasy', name:'爽文男主', points:200, desc:'天命所归，气运加身', color:'#ffaa00' },
   { id:'easy', name:'简单', points:150, desc:'轻松修炼，自在逍遥', color:'#88cc88' },
   { id:'normal', name:'普通', points:100, desc:'中规中矩的修炼之路', color:'#ccc' },
@@ -230,17 +230,8 @@ const MARKET_LOCATIONS = {
 };
 
 var DOUQI_REALMS = [
-  { name:'斗者',   level:1 },
-  { name:'斗师',   level:2 },
-  { name:'大斗师', level:3 },
-  { name:'斗灵',   level:4 },
-  { name:'斗王',   level:5 },
-  { name:'斗皇',   level:6 },
-  { name:'斗宗',   level:7 },
-  { name:'斗尊',   level:8 },
-  { name:'斗圣',   level:9 },
-  { name:'斗帝',   level:10 }
-];
+  '斗之气','斗者','斗师','大斗师','斗灵','斗王','斗皇','斗宗','斗尊','半圣','斗圣','斗帝'
+].map((name,level)=>({name,level}));
 
 var NPC_DYNAMIC_RULES = [
   'NPC拥有独立的生活轨迹与目标，不围绕主角运转',

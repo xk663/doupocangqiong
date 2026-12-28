@@ -377,6 +377,7 @@ function startNewGame() {
   recalculatePoints();
   updatePerformanceStats();
   CreationUI.go('destiny',true);
+  CreationUI.loadMap();
 }
 
 function creationNext() {
@@ -530,14 +531,14 @@ async function startGame() {
     GameState.phase='game';
     GameState.openWorldState=GameStore.createGame().openWorldState;
     GameTime=initial.time;WorldState=initial.world;
-    Economy={...session.Economy,gold:funds.gold,spiritStones:CreationRules.isFree(p)?funds.spiritStones:0};
+    Economy={...session.Economy,gold:funds.gold+initial.extraGold,spiritStones:CreationRules.isFree(p)?funds.spiritStones:0};
     StudioState=session.StudioState;QuestSystem=session.QuestSystem;TimeRewind.snapshots=[];
     if(typeof WorldMapBridge!=='undefined')WorldMapBridge.ensure();
     addHistory('从'+WorldState.specificSpot+'启程，以'+getIdentityName()+'的身份踏入斗气大陆。');
     addHistory('初始盘缠：'+Economy.gold+'金币。随身物资以所选行囊为准。');
-    const {past,opportunity,link}=CreationRules.storyLead(p,p.inventory);
-    if(past.clue)addHistory('前尘 · '+past.name+'。'+past.clue);
-    if(opportunity.action)addHistory('机缘 · '+opportunity.name+'。'+opportunity.desc+(link?link.clue+link.action+'。':opportunity.direction));
+    const {opportunity}=CreationRules.storyLead(p,p.inventory);
+    if(opportunity.action)addHistory('机缘 · '+CreationRules.opportunityText(opportunity)+'。'+opportunity.desc+opportunity.direction);
+    for(const row of CreationRules.customEntries(p))if(row.key!=='opportunity')addHistory(CreationRules.customText(row));
     if(effects.hasBloodDebt)addHistory('身负血仇，来源待查。');
     view.inert=true;
     return await generateOpeningScene(true);
@@ -559,7 +560,7 @@ function buildCharacterIntro() {
   var p=GameState.player;
   var talentNames=p.talents.map(function(id){for(var tier of TALENT_TIERS){var found=TALENTS[tier.key].find(function(t){return t.id===id;});if(found)return found.name+'：'+found.desc;}return id;});
   var attrNames=p.douqiAttributes.map(function(id){return (DOUQI_ATTRS.find(function(a){return a.id===id;})||{}).name||id;});
-  var kit=CreationRules.kits.find(function(x){return x.id===p.starterKit;});
+  var kit=CreationRules.kitFor(p);
   var draft=CreationRules.draftSummary(p),opening=CreationRules.openingFor(p,p.inventory),relation=CreationRules.relationshipFor(p);
   const relationLine=relation?'关系线索：'+relation.name+'（'+relation.role+'，'+relation.attitude+'，'+relation.status+'，来源：'+relation.source+'，地点：'+relation.location+'）':'关系线索：独自启程，尚未建立开局关系';
   return '【角色档案】\n'+
@@ -573,7 +574,8 @@ function buildCharacterIntro() {
     '初始盘缠：'+Economy.gold+'金币'+(Economy.spiritStones?'、'+Economy.spiritStones+'灵石':'')+'\n已学：'+(p.skills||[]).map(s=>s.name+'（'+s.desc+'）').join('、')+'\n'+
     '血脉表现：'+CreationRules.bloodlineSummary(p).state+'。'+CreationRules.bloodlineSummary(p).limit+'。\n'+
     '创建方式：'+({custom:'自定义创建',quick:'快速创建',random:'随机人生'}[p.creationMethod]||'自定义创建')+'\n'+
-    '血脉层次：'+draft.bloodlinePurity+' · '+draft.bloodlineAwakening+'\n家世：'+draft.family+'\n前尘：'+draft.past+'\n命格：'+draft.fate+'\n机缘：'+draft.opportunity+'（线索仍需验证，未因此获得未学会的技能或关系）\n'+
+    '血脉层次：'+draft.bloodlinePurity+' · '+draft.bloodlineAwakening+'\n家世：'+draft.family+'\n命格：'+draft.fate+'\n机缘：'+draft.opportunity+'（线索仍需验证，未因此获得未学会的技能或关系）\n'+
+    CreationRules.customEntries(p).map(row=>'自定义'+CreationRules.customText(row)+'\n').join('')+
     '特殊体质：'+draft.body+'\n正负面特质：'+(draft.traits.join('、')||'无')+'\n开局关系：'+(relation?relation.name+'（'+relation.status+'）':'独自启程')+'\n'+relationLine+'\n'+
     '开场线索：'+opening.opening+'\n推荐行动：'+opening.options.join('、')+'\n'+
     '人物关系：尚未建立；不是萧炎，不默认拜师药老、结识薰儿或拥有萧家院落。\n'+
@@ -639,7 +641,7 @@ async function generateOpeningScene(creating=false) {
 
 function getIdentityName() {
   var identity = IDENTITIES.find(function(i) { return i.id === GameState.player.identity; });
-  return identity ? identity.name : '';
+  return GameState.player.customChoices?.origin?.name || (identity ? identity.name : '');
 }
 
 function getIdentityStartingSkills(identityId) {
@@ -3951,9 +3953,9 @@ function getDicePoolText() {
 }
 
 function computeDC(actorRealm, targetRealm) {
-  // realm: number (e.g., 斗者=1, 斗师=2, ..., 斗帝=10)
+  // realm: number (e.g., 斗者=1, 斗师=2, ..., 斗帝=11)
   // Each realm difference doubles the DC
-  var diff = Math.abs((targetRealm||1) - (actorRealm||1));
+  var diff = Math.abs((targetRealm??1) - (actorRealm??1));
   var baseDC = 10;
   return baseDC * Math.pow(2, diff);
 }
@@ -3961,7 +3963,7 @@ function computeDC(actorRealm, targetRealm) {
 var DOUQI_REALMS = DoupoContent.DOUQI_REALMS;
 
 function getRealmLevel(realmName) {
-  var r = DOUQI_REALMS.find(function(r) { return realmName && realmName.indexOf(r.name) >= 0; });
+  var r = DOUQI_REALMS.findLast(function(r) { return realmName && realmName.indexOf(r.name) >= 0; });
   return r ? r.level : 1;
 }
 

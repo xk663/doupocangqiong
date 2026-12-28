@@ -5,6 +5,7 @@ var FeatureRuntime = (function () {
   const scriptPath = name => 'assets/js/' + name + '.js';
   const stylePath = name => 'assets/css/' + name + '.css';
   const shared = {
+    birthplaces:{scripts:[scriptPath('world-data')]},
     scenes:{scripts:scenes.map(scriptPath)},
     summary:{scripts:[scriptPath('summary-ui')], styles:[stylePath('summary-dashboard')]},
     personnel:{scripts:['beauty-art','personnel-ui'].map(scriptPath), styles:[stylePath('personnel')]}

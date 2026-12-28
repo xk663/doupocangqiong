@@ -193,6 +193,28 @@ module.exports = async ({a,b,send,until,url}) => {
   assert.equal(cycles.peak,2);
   assert.equal(cycles.retired,0);
   console.log('Passed: 20 Pixi mount cycles, '+cycles.count+' stable listeners/cleanups, two texture references, zero retained');
+  const arrivals=await a.run(`(async()=>{
+    const host=document.getElementById('game-view-worldmap'),before=GameState.player,world=WorldState;
+    const results=[];
+    try{
+      const hidden=DoupoWorldData.nodes.find(n=>n.secret&&n.scene==='world');
+      for(const id of ['holy-pill','ancient-city','wutan-market','tianya',hidden.id]){
+        const place=CreationRules.places.find(x=>x.id===id);
+        const p=GameState.player={...before,startLocation:id,exploration:null,initialRealm:'斗圣·四星中期'};
+        const initial=CreationRules.initialState(p);
+        p.realm=initial.realm;WorldState=initial.world;
+        const v=await WorldMapUI.mount(host);await v.renderPromise;
+        const pose=WorldNavigation.position(v.data,v.ctx().state);
+        if(v.selected!==id||v.ctx().state.locationId!==id||v.scene!==pose.sceneId||
+           WorldNavigation.distance(v.renderer.actorPosition,pose)>.01||!WorldState.specificSpot.includes(place.name))throw Error('birth map mismatch '+id);
+        results.push(id);
+        WorldMapUI.suspend(host);
+      }
+    }finally{GameState.player=before;WorldState=world;}
+    return results;
+  })()`);
+  assert.equal(arrivals.length,5);
+  console.log('Passed: selected map node and rendered actor at '+arrivals.join(', '));
   await viewport(b,844,390);
   await send('Page.navigate',{url:url+'map.html?practice=1&mapRenderer=lightweight'},b.sessionId);
   await until(()=>b.run("!!document.querySelector('#world-demo-root [data-actor-error=false]')"),'practice map');

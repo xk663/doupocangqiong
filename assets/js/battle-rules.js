@@ -1,9 +1,25 @@
-(function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory(()=>require('./doupo-content.js').RACES);else root.BattleRules=factory(()=>root.DoupoContent?.RACES);})(globalThis,function(races){
+(function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory(()=>require('./doupo-content.js').RACES,()=>require('./creation-rules.js'));else root.BattleRules=factory(()=>root.DoupoContent?.RACES,()=>root.CreationRules);})(globalThis,function(races,creation){
  'use strict';
  const REALMS=['斗之气','斗者','斗师','大斗师','斗灵','斗王','斗皇','斗宗','斗尊','半圣','斗圣','斗帝'];
  const PROFILES={cautious:{label:'谨慎型',guardChance:.5,chargeChance:.12,skillChance:.38},aggressive:{label:'猛攻型',guardChance:.12,chargeChance:.55,skillChance:.35},agile:{label:'灵巧型',guardChance:.2,chargeChance:.18,skillChance:.62}};
  const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
- function realmInfo(value){const s=String(value||'');let tier=0;for(let i=REALMS.length-1;i>=0;i--)if(s.includes(REALMS[i])){tier=i;break;}const starMatch=s.match(/([一二三四五六七八九十0-9]+)星/);const stars=starMatch?parseInt(String(starMatch[1]).replace('一','1').replace('二','2').replace('三','3').replace('四','4').replace('五','5').replace('六','6').replace('七','7').replace('八','8').replace('九','9').replace('十','10'),10):0;const suffix=/巅峰|后期|中期|初期|高阶|中阶|低阶/.exec(s)?.[0]||'';return{label:s||'斗之气',tier,stars:clamp(Number.isFinite(stars)?stars:0,0,10),suffix};}
+ const numerals='〇一二三四五六七八九';
+ const number=value=>Number(value)||Math.max(0,numerals.indexOf(value));
+ function realmInfo(value){
+  const label=String(value||'斗之气');
+  let tier=0;
+  for(let i=REALMS.length-1;i>=0;i--)if(label.includes(REALMS[i])){tier=i;break;}
+  const unit=kind=>number(label.match(new RegExp('([一二三四五六七八九1-9])'+kind))?.[1]);
+  const stage=tier===0?unit('段'):0,stars=tier===0?0:unit('星'),turn=tier===8?unit('转'):0;
+  const suffix=/巅峰|后期|中期|初期|[高中低初][阶级]/.exec(label)?.[0]||'';
+  // Keep the original three-segment baseline. Extra ranks fit below the next major tier.
+  let bonus=Math.max(0,stars-1)*.045;
+  if(tier===0)bonus=((stage||3)-3)*.045;
+  if(tier===8&&(turn||suffix==='巅峰'))bonus=.378+turn*.018;
+  if(tier===9)bonus=({中:.18,高:.36})[suffix[0]]||0;
+  if(tier===10)bonus+=({中期:.015,后期:.03,巅峰:.045})[suffix]||0;
+  return {label,tier,stage,stars,turn,suffix,scale:Math.pow(1.58,tier)*(1+bonus)};
+ }
  function rank(value){return realmInfo(value).tier;}
  function seedHash(value){let h=2166136261;for(const c of String(value||'')){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}return h>>>0;}
  function createRng(seed,start=0){
@@ -28,7 +44,7 @@
   return result;
  }
  function styleAdjust(style){return style==='aggressive'?{attack:1.12,defense:.94,speed:1}:style==='agile'?{attack:1,defense:.96,speed:1.12}:{attack:1,defense:1.1,speed:1};}
- function baseStats(input={}){const realm=realmInfo(input.realm),b=input.baseStats||{},eq=equipmentBonuses(input.equipment||{}),style=input.behavior||'cautious',adj=styleAdjust(style),scale=Math.pow(1.58,realm.tier)*(1+Math.max(0,realm.stars-1)*.045),end=clamp(Number(b.endurance)||0,0,100),douqi=clamp(Number(b.douqi)||0,0,100),strength=clamp(Number(b.strength)||0,0,100),agility=clamp(Number(b.agility)||0,0,100),speedStat=clamp(Number(b.speed)||0,0,100);const bonus={hp:Number(eq.hp)||0,qi:Number(eq.qi)||0,attack:Number(eq.attack)||0,defense:Number(eq.defense)||0,speed:Number(eq.speed)||0};const maxHp=Math.round(((300+end*12)*scale+bonus.hp)*adj.defense),maxQi=Math.round((150+douqi*10)*scale+bonus.qi),attack=Math.round(((45+strength*3)*scale+bonus.attack)*adj.attack),defense=Math.round(((15+end)*scale+bonus.defense)*adj.defense),speed=Math.max(1,Math.round((85+realm.tier*9+speedStat*2+agility+bonus.speed)*adj.speed));return{maxHp,maxQi,attack,defense,speed,breakdown:{hp:['基础300','耐力 '+end*12,'境界倍率 ×'+scale.toFixed(2),'装备 '+bonus.hp].join(' + '),qi:['基础150','斗气 '+douqi*10,'境界倍率 ×'+scale.toFixed(2),'装备 '+bonus.qi].join(' + '),attack:['基础45','力量 '+strength*3,'境界倍率 ×'+scale.toFixed(2),'装备 '+bonus.attack,'行为修正 ×'+adj.attack].join(' + '),defense:['基础15','耐力 '+end,'境界倍率 ×'+scale.toFixed(2),'装备 '+bonus.defense,'行为修正 ×'+adj.defense].join(' + '),speed:['基础85','境界 '+realm.tier*9,'身法 '+agility,'速度属性 '+speedStat*2,'装备 '+bonus.speed].join(' + ')},realm};}
+ function baseStats(input={}){const realm=realmInfo(input.realm||input.initialRealm),b=input.baseStats||{},eq=equipmentBonuses(input.equipment||{}),style=input.behavior||'cautious',adj=styleAdjust(style),scale=realm.scale,end=clamp(Number(b.endurance)||0,0,100),douqi=clamp(Number(b.douqi)||0,0,100),strength=clamp(Number(b.strength)||0,0,100),agility=clamp(Number(b.agility)||0,0,100),speedStat=clamp(Number(b.speed)||0,0,100);const bonus={hp:Number(eq.hp)||0,qi:Number(eq.qi)||0,attack:Number(eq.attack)||0,defense:Number(eq.defense)||0,speed:Number(eq.speed)||0};const maxHp=Math.round(((300+end*12)*scale+bonus.hp)*adj.defense),maxQi=Math.round((150+douqi*10)*scale+bonus.qi),attack=Math.round(((45+strength*3)*scale+bonus.attack)*adj.attack),defense=Math.round(((15+end)*scale+bonus.defense)*adj.defense),speed=Math.max(1,Math.round((85+realm.tier*9+speedStat*2+agility+bonus.speed)*adj.speed));return{maxHp,maxQi,attack,defense,speed,breakdown:{hp:['基础300','耐力 '+end*12,'境界倍率 ×'+scale.toFixed(2),'装备 '+bonus.hp].join(' + '),qi:['基础150','斗气 '+douqi*10,'境界倍率 ×'+scale.toFixed(2),'装备 '+bonus.qi].join(' + '),attack:['基础45','力量 '+strength*3,'境界倍率 ×'+scale.toFixed(2),'装备 '+bonus.attack,'行为修正 ×'+adj.attack].join(' + '),defense:['基础15','耐力 '+end,'境界倍率 ×'+scale.toFixed(2),'装备 '+bonus.defense,'行为修正 ×'+adj.defense].join(' + '),speed:['基础85','境界 '+realm.tier*9,'身法 '+agility,'速度属性 '+speedStat*2,'装备 '+bonus.speed].join(' + ')},realm};}
  function deriveStats(input={}){
   const result=baseStats(input),notes=result.breakdown;
   const race=races()?.find(r=>r.id===input.race);
@@ -68,6 +84,11 @@
   if(traits.includes('steady_guard'))adjust('defense','defense',3,'守势如山');
   if(traits.includes('light_feet'))adjust('speed','speed',6,'步履轻捷');
   result.hit=(90+(traits.includes('quick_memory')?3:0)-(traits.includes('shaky_hand')?4:0))/100;
+  if(input.customChoices){
+   const bonus=creation().customBonuses(input);
+   for(const [key,label,stat] of [['maxHp','hp','hp'],['maxQi','qi','dp'],['attack','attack','pa'],['defense','defense','pd']])
+    if(bonus[stat])adjust(key,label,bonus[stat],'自定义');
+  }
   result.maxHp=Math.max(1,result.maxHp);
   return result;
  }

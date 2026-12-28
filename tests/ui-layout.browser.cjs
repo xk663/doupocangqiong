@@ -34,6 +34,7 @@ async function exercise(width, height, mapFirst) {
   targets('#title-menu button');
   check($('#view-title').classList.contains('motion-paused'), 'title should respect reduced motion');
   startNewGame();
+  await FeatureModules.ensureShared('birthplaces');
   for (let step = 0; step < CreationRules.chapters.length; step++) {
     CreationUI.go(CreationRules.chapterId(step), true);
     check($('#creation-steps [aria-current=step]').dataset.chapter === CreationRules.chapterId(step), 'incorrect step');
@@ -41,9 +42,15 @@ async function exercise(width, height, mapFirst) {
     fits('.creation-masthead,#creation-content,#creation-steps,#creation-nav');
     targets('#creation-steps button,#creation-nav button');
     if(step===5)fits('.creation-attribute-panel,.creation-spirit-orb,#creation-body,#creation-effect-summary');
-    if(step===7){fits('#creation-past,.past-text');targets('#creation-past button');}
-    if(step===8){fits('#creation-opportunity,.keepsake-body');targets('#creation-opportunity button');}
-    if(step===9){fits('.birth-map,.birth-info');targets('#creation-places button,#creation-confirm-place');}
+    if(step===4){fits('.creation-realm,#creation-realm-major');targets('.creation-realm select');}
+    const editor=$('.creation-custom');
+    if(editor){
+      editor.open=true;
+      fits('.creation-custom,.creation-custom form');
+      targets('.creation-custom input,.creation-custom select,.creation-custom button');
+    }
+    if(step===7){fits('#creation-opportunity,.keepsake-body');targets('#creation-opportunity button');}
+    if(step===8){fits('.birth-map,.birth-info,.birth-search');targets('#creation-places button,#creation-confirm-place,.birth-tools button,.birth-list button');}
     const back = $('.creation-rail-back');
     const rect = back.getBoundingClientRect();
     check(back.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)),
@@ -197,7 +204,7 @@ async function exercise(width, height, mapFirst) {
 
 module.exports = async ({a,send,until}) => {
   const mapFirst = process.argv.includes('--map-first');
-  const sizes = [[390,844],[320,480],[600,920],[768,1024],[844,390],[1024,768],[1440,900],[2560,1080]];
+  const sizes = [[390,844],[320,480],[600,920],[768,1024],[844,390],[1024,768],[1051,889],[1440,900],[2560,1080]];
   await send('Page.bringToFront',{},a.sessionId);
   await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]},a.sessionId);
   for (const [width,height] of sizes) {

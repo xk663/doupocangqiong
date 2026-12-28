@@ -259,32 +259,55 @@
   #creation-content .creation-review { grid-template-columns:minmax(0,1fr) }
 }
 
-/* 前尘用图记串起往事，机缘用拓印呈现物件。 */
-#creation-past {position:relative; display:grid; gap:12px; padding-left:26px}
-#creation-past::before {content:''; position:absolute; left:6px; top:24px; bottom:24px; width:1px; background:var(--line-strong)}
-.past-entry,.keepsake {
+/* Nine chapters, custom choices and realm budgeting */
+@media(min-width:760px){
+  #creation-steps {grid-template-columns:repeat(9,minmax(0,1fr));gap:2px;padding-inline:16px}
+  #creation-steps .step-indicator {flex-direction:column;gap:4px;justify-content:center;padding-inline:2px}
+  #creation-steps small {display:none}
+}
+@media(max-width:759px){
+  #creation-steps {grid-template-columns:repeat(10,minmax(0,1fr));gap:0;padding-block:4px}
+  #creation-steps .step-indicator {grid-column:span 2}
+  #creation-steps .step-indicator:nth-child(6) {grid-column:2/span 2}
+  #creation-steps .step-indicator {flex-direction:row;justify-content:center;padding:3px;min-height:44px}
+}
+.creation-custom {
+  margin:0 0 16px;border:1px dashed var(--line-strong);border-radius:var(--radius-card);
+  background:var(--paper-wash),var(--paper-2);color:var(--ink);overflow-wrap:anywhere
+}
+.creation-custom.selected {border:1px solid var(--jade-ink)}
+.creation-custom summary {padding:13px 16px;cursor:pointer;color:var(--gold-ink);font-size:14px;line-height:1.65}
+.creation-custom summary span {font-size:13px;margin-left:12px;color:var(--ink-muted)}
+.creation-custom.selected summary span,.creation-custom output {color:var(--jade-ink)}
+.creation-custom form {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:0 16px 16px}
+.creation-custom form :is(p,output,div) {grid-column:1/-1;margin:0;font-size:13px}
+.creation-custom form div {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.creation-custom label,.creation-realm label {display:grid;gap:5px;font-size:13px;color:var(--ink-muted);min-width:0}
+.creation-custom .creation-input,.creation-realm .creation-input,.birth-map .creation-input {
+  min-width:0;width:100%;height:44px;font-size:14px;letter-spacing:normal;padding:6px 9px;margin:0
+}
+.creation-custom button,.birth-map .text-btn {min-width:44px;min-height:44px;padding:6px}
+.creation-realm {padding:0 0 12px;display:grid;gap:9px;text-align:left}
+.creation-realm strong {margin:4px 0;font-size:17px;letter-spacing:1px}
+.creation-realm small {font-size:13px;color:var(--ink-muted)}
+.creation-realm h4 {margin:0;font:600 15px var(--font-serif)}
+.creation-stat-layout>* {min-width:0}
+@media(max-width:600px){
+  .creation-custom form {grid-template-columns:minmax(0,1fr)}
+  .creation-custom summary span {display:block;margin-left:16px}
+}
+
+/* Opening opportunities */
+.keepsake {
   display:grid; position:relative; min-width:0; color:var(--ink); text-align:left; line-height:1.7;
   border:1px solid var(--line); border-radius:var(--radius-card); background:var(--paper-2); box-shadow:var(--shadow-paper);
 }
-.past-entry {grid-template-columns:clamp(125px,18%,190px) minmax(0,1fr); gap:20px; padding:10px}
-.past-entry::before {
-  content:''; position:absolute; left:-25px; top:22px; width:9px; height:9px; transform:rotate(45deg);
-  border:1px solid var(--line-strong); background:var(--paper-2); box-shadow:0 0 0 4px var(--paper-1);
-}
-.past-entry:hover,.keepsake:hover {border-color:var(--line-strong)}
-.past-entry.selected,.keepsake.selected {border-color:var(--gold-ink); background:var(--paper-wash),var(--paper-tint)}
-.past-entry.selected::before {background:var(--seal); border-color:var(--seal)}
-.past-scene {position:relative; background:var(--night-2) center/cover; border-radius:6px; min-height:92px}
-.past-scene span {
-  position:absolute; left:10px; top:8px; writing-mode:vertical-rl; font:14px var(--font-serif); padding:6px 4px;
-  color:var(--night-ink-strong); background:#752a22ec; border:1px solid #fff5; letter-spacing:3px; border-radius:3px;
-}
-.past-text,.keepsake-body {display:grid; gap:6px; align-content:center; min-width:0; font-size:13px; color:var(--ink-muted)}
-.past-text {padding:4px 10px 4px 0}
-.past-text strong,.keepsake-body strong {font:600 17px/1.5 var(--font-serif); color:var(--ink-strong); letter-spacing:1px}
-.past-text small,.keepsake-body small {font:12px/1.6 var(--font-sans); color:var(--gold-ink); letter-spacing:1px}
-.past-text small {margin-left:14px}
-.past-text em {font-style:normal; font-size:12px; color:var(--gold-ink)}
+.keepsake:hover {border-color:var(--line-strong)}
+.keepsake.selected {border-color:var(--gold-ink); background:var(--paper-wash),var(--paper-tint)}
+.keepsake-body {display:grid;min-width:0;font-size:13px;color:var(--ink-muted)}
+.keepsake-body strong {font:600 17px/1.5 var(--font-serif);color:var(--ink-strong);letter-spacing:1px}
+.keepsake-body small {font:600 13px/1.6 var(--font-sans);color:var(--gold-ink);letter-spacing:1px}
+.keepsake-body b {font-weight:500;color:var(--jade-ink)}
 #creation-opportunity {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,325px),1fr)); gap:16px}
 .keepsake {grid-template-columns:76px 1fr; grid-template-rows:1fr auto; gap:16px; padding:19px}
 .keepsake-sign {
@@ -297,64 +320,65 @@
 .keepsake-body {align-content:start; gap:3px}
 .keepsake-trail {grid-column:1/-1; border-top:1px dashed var(--line-strong); padding-top:10px; font-size:12px; color:var(--ink-muted)}
 .keepsake-trail b {display:inline-block; margin-right:12px; color:var(--jade-ink); font-weight:600}
-.past-entry:focus-visible,.keepsake:focus-visible {outline:2px solid var(--focus-paper); outline-offset:2px}
+.keepsake:focus-visible {outline:2px solid var(--focus-paper); outline-offset:2px}
 @media(max-width:600px){
-  #creation-past {padding-left:17px; gap:10px}
-  #creation-past::before {left:4px}
-  .past-entry {grid-template-columns:60px minmax(0,1fr); gap:11px; padding:10px}
-  .past-entry::before {left:-18px; width:7px; height:7px}
-  .past-scene span {left:5px; top:5px; font-size:12px}
-  .past-text {padding:0}
-  .past-text small {display:inline-block; margin:0 0 0 6px; letter-spacing:0}
-  .past-text strong,.keepsake-body strong {font-size:15px}
+  .keepsake-body strong {font-size:15px}
   #creation-opportunity {gap:10px}
   .keepsake {grid-template-columns:58px 1fr; gap:12px; padding:14px}
 }
 
-/* 入世 · 加玛帝国一带。地名按钮的圆心与大地图的地标重合。 */
+/* Atlas and regional maps use the same percentage coordinate system. */
 .birth-map {
-  display:grid; grid-template-columns:minmax(0,1.65fr) minmax(235px,1fr); align-items:center;
-  background:var(--paper-wash),var(--paper-2); border:1px solid var(--line); border-radius:var(--radius-card);
-  box-shadow:var(--shadow-paper); overflow:hidden;
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(215px,30%);
+  grid-template-areas:"tools search" "atlas list" "info info";overflow:hidden;
+  border:1px solid var(--line-strong);border-radius:var(--radius-card);
+  box-shadow:var(--shadow-paper);background:var(--paper-wash),var(--paper-2);color:var(--ink)
 }
-#creation-places {position:relative; isolation:isolate; overflow:hidden; width:100%; background:linear-gradient(145deg,#68897f,#46634c 50%,#ba9660)}
-.birth-atlas {position:absolute; max-width:none; max-height:none; pointer-events:none; user-select:none; z-index:-1}
-#creation-places::after {content:''; position:absolute; inset:7px; border:1px solid #ffedb991; pointer-events:none}
-.birth-compass {
-  position:absolute; left:18px; top:20px; color:#fff9df; text-shadow:0 1px 3px #18120b;
-  font:13px var(--font-serif); width:29px; height:29px; display:grid; place-items:center; border:1px solid #ffedba; border-radius:50%; background:#2c312ea8;
-}
-.birth-compass::before {content:''; position:absolute; top:-9px; border:4px solid transparent; border-bottom:7px solid #ffe6a7}
-.birth-pin {
-  position:absolute; transform:translate(-12px,-50%); min-height:44px; min-width:44px; display:flex;
-  gap:5px; align-items:center; padding:0; text-align:left; border:0; color:#fff9e4; background:none;
-  font:600 15px/1.4 var(--font-serif); letter-spacing:1px; white-space:nowrap;
-}
+.birth-tools,.birth-search {display:flex;align-items:center;gap:4px;padding:8px;min-width:0}
+.birth-tools {grid-area:tools}
+.birth-search {grid-area:search}
+.birth-map button[aria-pressed=true]:not(.birth-pin) {color:var(--jade-ink);background:var(--jade-soft);font-weight:600}
+#creation-place-results {grid-area:list;position:relative;min-height:0;padding:6px 12px}
+.birth-map small {font-size:12px;color:var(--ink-muted)}
+.birth-list {display:grid;position:absolute;inset:32px 0 0;overflow:auto;align-content:start;overscroll-behavior:contain}
+.birth-list button {display:grid;gap:2px;font-size:14px;line-height:1.5;color:var(--ink-strong);text-align:left;padding:8px 12px;min-height:48px;border-top:1px solid var(--line)}
+.birth-list button:hover {background:var(--surface-raised)}
+#birth-viewport {grid-area:atlas;min-width:0;min-height:0;max-height:min(50vh,560px);overflow:auto;background:#344f42}
+#creation-places {position:relative;isolation:isolate;overflow:hidden;min-width:100%}
+.birth-atlas {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;user-select:none;z-index:-1}
+.birth-pin {position:absolute;transform:translate(-50%,-50%);width:44px;height:44px;padding:0;display:grid;place-items:center;cursor:pointer}
 .birth-pin::before {
-  content:''; display:block; width:14px; height:14px; margin:0 5px; border-radius:50%;
-  border:2px solid #ffe4ae; background:#233c3a; box-shadow:0 1px 6px #121512,0 0 0 3px #291e1880;
+  content:"";display:block;width:10px;height:10px;border-radius:50%;border:2px solid #ffeab0;
+  background:#1c4746;box-shadow:0 0 0 1px #263527d9,0 1px 5px #141400cc
 }
-.birth-pin span {padding:6px 11px; background:#142928ed; border:1px solid #ffd697; border-radius:6px; box-shadow:0 2px 8px #24170f55}
-.birth-pin.selected::before {background:#b9371c; box-shadow:0 0 0 4px #8d3d25d9,0 0 0 6px #ffe4ae,0 0 20px 8px #ffe183b3}
-.birth-pin.selected span {color:#3d210e; background:#ffe5ae; border-color:#ffeabc}
-#creation-places .birth-pin:focus-visible {outline:3px solid white; outline-offset:2px; border-radius:6px; box-shadow:0 0 0 6px #163c38}
-.birth-pin:hover span {border-color:white; box-shadow:0 0 0 2px #fff9}
-.birth-info {display:grid; justify-items:start; padding:clamp(16px,2vw,32px); gap:10px; color:var(--ink-muted)}
-.birth-info h3 {margin:0; font:500 28px/1.5 var(--font-serif); letter-spacing:3px; color:var(--ink-strong)}
-.birth-info strong {font-size:13px; color:var(--jade-ink)}
-.birth-info p {font-size:13px; line-height:1.85; margin:0 0 5px}
-.birth-info .creation-nav-btn {width:100%; min-height:44px; padding:10px 4px}
-.birth-info .text-btn {justify-self:center; min-height:40px}
-#creation-confirm-place:disabled {opacity:1; color:var(--jade-ink); background:var(--jade-soft); border-color:transparent}
-@media(max-width:960px) {
-  .birth-map {grid-template-columns:minmax(0,1fr)}
-  .birth-info {grid-template-columns:auto 1fr; align-items:center; gap:5px 12px; padding:14px}
-  .birth-info :is(.creation-eyebrow,p,button) {grid-column:1/-1}
-  .birth-info h3 {font-size:22px}
-  .birth-info p {font-size:12px}
+.birth-pin span {
+  visibility:hidden;position:absolute;pointer-events:none;white-space:nowrap;
+  color:#fff6db;padding:2px 4px;border-radius:5px;background:#152c2bec;
+  border:1px solid #f7d991;font:600 13px/1.4 var(--font-serif)
 }
-@media(max-width:480px) {
-  .birth-pin {font-size:14px}
-  .birth-pin span {padding:5px 8px}
-  .birth-compass {left:13px; top:17px; width:24px; height:24px}
+.birth-pin.labelled {z-index:1}
+.birth-pin.labelled span {visibility:visible;pointer-events:auto}
+.birth-pin:not(.selected,:hover,:focus-visible) span {
+  color:#fff7e1;background:transparent;border-color:transparent;text-shadow:0 1px 2px #071716,1px 0 2px #071716,-1px 0 2px #071716,0 -1px 2px #071716
+}
+.birth-pin.selected {z-index:2}
+.birth-pin:is(:hover,:focus-visible) {z-index:3}
+.birth-pin.selected::before {background:#bd301b;border-color:#fff1c1;box-shadow:0 0 0 4px #872f19d9,0 0 0 6px #ffe4ae,0 0 20px 8px #ffe183a8}
+.birth-pin:is(:hover,:focus-visible,.selected) span {visibility:visible}
+.birth-pin:focus-visible {outline:2px solid white;outline-offset:-5px;border-radius:50%}
+.birth-info {grid-area:info;display:grid;grid-template-columns:minmax(0,1fr) minmax(175px,30%);align-items:center;gap:16px;padding:16px;color:var(--ink-muted)}
+.birth-info h3 {margin:3px 0;font:500 22px/1.5 var(--font-serif);color:var(--ink-strong);letter-spacing:2px}
+.birth-info p {font-size:13px;line-height:1.7;margin:0}
+.birth-info button {width:100%;min-height:44px;padding:8px;white-space:normal}
+@media(max-width:1100px){
+  .birth-map {grid-template-columns:minmax(0,1fr);grid-template-areas:"search" "list" "tools" "atlas" "info"}
+  #creation-place-results {height:134px}
+  .birth-list {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .birth-list button {padding:5px 10px}
+}
+@media(max-width:600px){
+  .birth-info {grid-template-columns:minmax(0,1fr);gap:4px;padding:12px}
+  .birth-info h3 {font-size:18px}
+  .birth-pin::before {width:8px;height:8px;border-width:1px}
+  .birth-map .text-btn {font-size:13px}
 }

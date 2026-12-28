@@ -71,7 +71,7 @@ async function dialogs({a,run,size,key,until}){
 }
 
 async function creationChecks({a,run,key}){
-  await run(()=>{
+  await run(async()=>{
     document.querySelector('#btn-new-game').click();
     document.querySelector('#creation-methods .creation-mode:nth-child(2)').click();
     CreationUI.field('name','快速旅人');CreationUI.field('age','17');CreationUI.pick('gender','female');CreationUI.difficulty('hard');
@@ -80,7 +80,7 @@ async function creationChecks({a,run,key}){
     if(CreationUI.currentChapter()!=='enter')throw Error('quick build must reach review');
     CreationUI.go('destiny');
     document.querySelector('#creation-methods .creation-mode:nth-child(3)').click();
-    CreationUI.field('name','锁定姓名');CreationUI.toggleRandomLock('name');const ask=window.confirm;window.confirm=()=>true;try{CreationUI.randomize();}finally{window.confirm=ask;}
+    CreationUI.field('name','锁定姓名');CreationUI.toggleRandomLock('name');const ask=window.confirm;window.confirm=()=>true;try{await CreationUI.randomize();}finally{window.confirm=ask;}
     if(GameState.player.creationMethod!=='random'||GameState.player.name!=='锁定姓名'||CreationUI.currentChapter()!=='enter')throw Error('random lock not preserved');
     startNewGame();
     document.querySelector('[data-step="5"]').click();
@@ -147,7 +147,12 @@ async function creationChecks({a,run,key}){
   assert.deepEqual(focused,[4,'creation-attr-grid','林舟']);
   await run(()=>{
     CreationUI.alchemy();CreationUI.go(5);
-    CreationUI.pick('startLocation','qingshan'); CreationUI.pick('starterKit','herbalist');
+    const search=document.querySelector('#creation-place-search');
+    search.value='青山';search.dispatchEvent(new Event('input'));
+    document.querySelector('[data-place="qingshan"]').click();
+    if(GameState.player.startLocation!=='wutan')throw Error('preview moved player');
+    document.querySelector('#creation-confirm-place').click();
+    CreationUI.pick('starterKit','herbalist');
     settingsActiveTab='presets';document.querySelector('#creation-connection button').focus();
   });
   await key('Enter');

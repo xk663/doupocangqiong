@@ -1,7 +1,10 @@
-(function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory();else root.CreationRules=factory();})(typeof globalThis!=='undefined'?globalThis:this,function(){
+(function(root,factory){
+  if(typeof module==='object'&&module.exports)module.exports=factory(require('./battle-rules.js'),()=>require('./world-data.js'));
+  else root.CreationRules=factory(root.BattleRules,()=>root.DoupoWorldData);
+})(globalThis,function(battle,worldData){
   'use strict';
   const races={
-    human:{name:'人族',mark:'人',tag:'诸国百家',desc:'家族、学院与宗门构成修行之路。擅长学习与协作，起点平衡。',detail:'从斗之气开始积累。炼药需要属性与灵魂条件，家族出身不等于拥有斗帝血脉。',source:'原著族群',refs:'第1、6章'},
+    human:{name:'人族',mark:'人',tag:'诸国百家',desc:'家族、学院与宗门构成修行之路。擅长学习与协作，起点平衡。',detail:'炼药需要属性与灵魂条件，家族出身不等于拥有斗帝血脉。',source:'原著族群',refs:'第1、6章'},
     yao:{name:'魔兽族',mark:'兽',tag:'山林来客',desc:'以血脉与肉身见长，在山林中寻找自己的修行道路。',detail:'魔兽阶位、灵智与化形各有条件。本创角使用拟人角色便于对话，属于游戏改编。',source:'原著族群 · 化形改编'},
     taixu:{name:'太虚古龙',mark:'龙',tag:'古龙血脉',desc:'强韧体魄与空间天赋并存，族群生活于特殊空间。',detail:'血脉潜力不等于开局掌握空间穿梭；龙岛身份与族群秘密需要在故事中建立。此版部分段落也写作「太古虚龙」。',source:'原著族群',refs:'第987、1299章'},
     huangphoenix:{name:'天妖凰族',mark:'凰',tag:'兽域大族',desc:'重视族群与血脉的魔兽大族，拥有出色的飞行潜力。',detail:'不自动获得涅槃重生或异火，低阶角色仍受自身实力与修行条件约束。',source:'原著族群'},
@@ -34,7 +37,6 @@
     {id:'foundation',title:'根骨',hint:'六维与潜力'},
     {id:'talent',title:'天赋',hint:'禀赋与属性'},
     {id:'fate',title:'命格',hint:'征兆与代价'},
-    {id:'past',title:'前尘',hint:'经历与转折'},
     {id:'opportunity',title:'机缘',hint:'遗物与线索'},
     {id:'enter',title:'入世',hint:'行囊与开场'}
   ];
@@ -45,46 +47,58 @@
     {id:'alchemy_house',name:'炼药世家',mark:'丹',tag:'家传批注',desc:'家中曾以药材和丹方为生。技艺已经断续，只依稀记得家人的笔迹。',clue:'可去药铺追问家族留下的医药旧事。'},
     {id:'fallen_house',name:'没落世家',mark:'家',tag:'家族牵挂',desc:'家族曾有声望，如今只留下账册、人情与尚未了结的责任。',clue:'旧识会从家族姓氏或残存信物追问你的来历。'}
   ];
-  const pastOptions=[
-    {id:'ordinary',name:'无特殊转折',art:'places/wutan-gate-v1',tag:'家门',desc:'离家那天，门前的石阶刚扫过。没有嘱托，也没有非去不可的地方。',impact:'从当地见闻开始，不另添往事。'},
-    {id:'hard_practice',name:'日日苦练',art:'places/qingshan-spring-v2',tag:'晨练',desc:'同伴散去后，你总在溪边多站一个时辰。石上那双浅浅的脚印，正合你的步幅。',clue:'你在重复的练习中养成了对呼吸和步伐的记忆。',action:'找一处安静地方复盘练习',impact:'开场可复盘步法，遇到旧队护卫时另有用处。'},
-    {id:'fire_anomaly',name:'陌生火焰',art:'backgrounds/magma-ruins',tag:'初醒',desc:'第一缕斗气掠过指间时，灯芯上多了一点青火。你屏住呼吸，它却先熄了。',clue:'你记得指间一闪而逝的陌生火光，至今不知来历。',action:'询问是否有人见过异常火光',impact:'可向人查问火色，尚未获得异火。'},
-    {id:'market_ink',name:'药市辨伪',art:'places/wutan-herbs-v1',tag:'赶集',desc:'一场急雨打湿了药包。红印褪去，底下竟露出另一家商号的青印。当天夜里，药摊就撤了。',clue:'药市那枚被雨水洗出的青印缺了一角，你还记得缺口的形状。',action:'向药商打听缺角青印的来历',impact:'记下暗印，可沿货物流向追查。'},
-    {id:'echo_cave',name:'山腹回音',art:'places/qingshan-camp-v2',tag:'避雨',desc:'雷声停歇后，石壁深处仍传来三短一长的敲击。你试着叩了两下，对面也回了两声。',clue:'山腹里三短一长的回声，听来很像某种暗号。',action:'找采石人辨认叩石的节奏',impact:'可请采石人辨音，石壁背后的情形仍不明。'},
-    {id:'lost_dunes',name:'沙海失路',art:'places/shimo-watch-v2',tag:'夜行',desc:'沙暴抹去了驼队的足迹。你靠一颗低悬的红星走回营地，向导却说那晚满天都是云。',clue:'沙暴夜里的红星究竟是天光还是路标，你一直想弄明白。',action:'请商队向导回忆沙暴夜的方位',impact:'可向商队求证红星的位置。'},
-    {id:'meridian_loss',name:'经脉受损',art:'backgrounds/herb-valley',tag:'旧伤',desc:'有一次收功，斗气在腕间突然断了。医者让你缓缓吐纳，指尖却至今偶尔发麻。',clue:'旧伤提醒你，任何修炼都要先确认经脉能否承受。',action:'打听经脉修复的医者或药材',impact:'生命、斗气与规则修炼进展降低 10%，开场可求医。'}
-  ];
-  function keepsake(id,name,icon,desc){
-    return {id:'boon-'+id,name,qty:1,icon,desc,category:'线索',status:'持有物品',learned:false};
+  const defaultRealm='斗之气·三段';
+  const numerals=[...'一二三四五六七八九'];
+  const stars=numerals.map(n=>n+'星');
+  const realmGroups=battle.REALMS.map((name,tier)=>{
+    let levels=stars;
+    if(name==='斗之气')levels=numerals.map(n=>n+'段');
+    if(name==='斗尊')levels=[...stars,'九星巅峰',...numerals.map(n=>'巅峰'+n+'转')];
+    if(name==='半圣')levels=['低阶','中阶','高阶'];
+    if(name==='斗圣')levels=[...stars.flatMap(n=>['初期','中期','后期'].map(phase=>n+phase)),'九星巅峰'];
+    if(name==='斗帝')levels=[''];
+    // From 斗者 onward, entry costs triple and each tier tops out at 1.5 times its entry cost.
+    const floor=tier===0?0:16*3**(tier-1);
+    return {name,levels:levels.map((level,i)=>({
+      level,label:name+(level?'·'+level:''),
+      cost:tier===0?Math.max(0,i-2):floor+Math.round(floor*i/(2*Math.max(1,levels.length-1)))
+    }))};
+  });
+  const realmOptions=realmGroups.flatMap(g=>g.levels);
+  const realmByName=new Map(realmOptions.map(o=>[o.label,o]));
+  function realmChoice(p){return realmByName.get(p.initialRealm??defaultRealm);}
+
+  function keepsake(id,name,icon,desc,qty=1,category='线索'){
+    return {id:'boon-'+id,name,qty,icon,desc,category,status:'持有物品',learned:false};
   }
   const opportunityOptions=[
-    {id:'none',name:'平凡行囊',mark:'空',desc:'把行囊的夹层留空，只收好出门的必需品。',direction:'按所选行囊出发，先看看当地有什么差事。'},
-    {id:'guard_token',name:'旧护卫信物',mark:'信',desc:'旧货摊上收来一枚磨损的铜牌。背面有半个队徽，边缘留着一道刀痕。',direction:'向采药队的老护卫打听队徽。',action:'打听旧护卫信物的来源',item:keepsake('guard-token','旧护卫信物','信','来自旧护卫队的线索物。可用于询问来源，尚未建立关系。')},
-    {id:'formula_fragment',name:'残缺药方',mark:'方',desc:'旧医书的封皮里夹着一页药方。药引那一行被烧穿，只剩两行细小的批注。',direction:'请药铺掌柜辨认字迹，核实缺失的药名。',action:'向懂药的人请教残方批注',item:keepsake('formula-fragment','残缺药方','方','缺少一味药名的药方线索。尚未学会配方。')},
-    {id:'double_seal',name:'双印货签',mark:'印',desc:'你在废弃的药箱底找到一张货签。两行墨字各押了一枚印，交货日期却相差一年。',direction:'找商行核对两次交货的账册。',action:'请商行查对双印货签上的日期',item:keepsake('double-seal','双印货签','印','旧药箱里的货签，两枚商印的先后待查。'),
-      link:{pastId:'market_ink',clue:'透过灯光，货签上的青印缺口与当年药市所见严丝合缝。',action:'循缺角青印查找改换药包的商号'}},
-    {id:'stone_rubbing',name:'半幅石拓',mark:'拓',desc:'山道旁的断碑只容你拓下半面。纸上长短不一的凿痕，恰好每四道分成一组。',direction:'请石匠分辨凿痕的读法。',action:'请石匠辨认半幅石拓的刻痕',item:keepsake('stone-rubbing','半幅石拓','拓','从山道断碑拓下的刻痕，含义未解。'),
-      link:{pastId:'echo_cave',clue:'你按石拓上的凿痕轻叩桌面，正是山腹传来的三短一长。',action:'照着石拓敲出暗号，向矿工求证'}},
-    {id:'star_dial',name:'走针星盘',mark:'星',desc:'一位归乡的驼夫把裂了边的星盘抵作路费。盘针每到入夜都会偏离北方。',direction:'借向导的星图校准盘针。',action:'向商队借星图校验走针星盘',item:keepsake('star-dial','走针星盘','星','驼夫留下的铜盘，夜间偏转的原因待查。'),
-      link:{pastId:'lost_dunes',clue:'星盘偏转的那一格恰好刻着一颗朱砂点出的红星。',action:'将盘针的偏角与沙暴夜的路线对照'}},
-    {id:'night_ferry',name:'无灯夜渡',mark:'渡',desc:'茶棚里有船夫说，月末有人在旧渡口放一艘空船，天亮时船上会多一袋药材。',direction:'打听渡口的位置，找夜班船夫求证。',action:'打听无灯夜渡的船夫与药材传闻'}
+    {id:'none',name:'轻装上路',grade:'寻常',cost:0,desc:'只带上自己的行囊，把盘缠留给路上的吃住。',direction:'不添物品，按所选行囊出发。'},
+    {id:'guard_token',name:'旧护卫信物',grade:'寻常',cost:2,desc:'旧货摊上收来一枚铜牌，背面还看得清半个佣兵队徽。',direction:'向采药队打听队徽，旧识身份待确认。',action:'打听旧护卫信物的来源',item:keepsake('guard-token','旧护卫信物','信','磨损的佣兵队徽，可用于询问来源。')},
+    {id:'formula_fragment',name:'残缺药方',grade:'少见',cost:4,desc:'旧医书里夹着一页药方，药引那一行被火烧穿，只剩两行批注。',direction:'缺 1 味药名，须补全、辨真后再学。',action:'向懂药的人请教残方批注',item:keepsake('formula-fragment','残缺药方','方','缺少一味药名，尚未学会配方。')},
+    {id:'herbs',name:'药商的谢礼',grade:'少见',cost:5,desc:'替药商看守货车换来一包晒干的药材，根须还带着山泥。',direction:'可在商铺出售，每份值 2 金币。',action:'清点药材，寻找收购的商铺',item:keepsake('herbs','低阶药材','药','药商赠送的药材，可交易。',5,'药材')},
+    {id:'wood_core',name:'木系魔核',grade:'珍稀',cost:8,desc:'佣兵分给你一枚二阶木系魔核，碧绿的晶面下还能看见能量流动。',direction:'二阶材料，炼药需另备药方与药材，不能直接吞服。',action:'找炼药师鉴别魔核，打听所需配药',item:keepsake('wood-core','二阶木系魔核','核','二阶木系魔兽的魔核，炼药材料。',1,'材料')},
+    {id:'flame_rumor',name:'沙海青焰',grade:'珍稀',cost:10,desc:'一位走过塔戈尔大沙漠的绘图师，曾在石漠城附近标过一处地火。',direction:'仅有 1 条异火传闻，须查明入口与火源，未得异火。',action:'打听石漠城附近的地火和地下通道'},
+    {id:'storage_ring',name:'低级纳戒',grade:'罕见',cost:14,desc:'商队用一枚空纳戒抵了欠款。戒面上有一道细痕，内里的空间依旧完好。',direction:'低级储物器具，随身携带，内无物资和传承。',action:'检查纳戒的储物空间',item:keepsake('ring','低级纳戒','戒','低级储物器具，未附带战斗加成。',1,'器具')},
+    {id:'skill_scroll',name:'地阶斗技残卷',grade:'奇遇',cost:18,desc:'拍卖场流出半幅卷轴，地阶低级的题签还在，运气经络图却只剩半张。',direction:'地阶低级，缺下卷。集齐并验证后才可尝试修炼。',action:'循卷轴上的印记追查下卷去向',item:keepsake('scroll','地阶斗技残卷','卷','地阶低级斗技上卷，尚未习得。')}
   ];
+  function rewardText(x){
+    return x.item?x.item.name+' ×'+x.item.qty+' · '+x.item.category:x.action?'传闻 ×1 · 不入囊':'额外物品 ×0';
+  }
+  function opportunityText(x){return [x.grade,x.cost+' 点',x.name,rewardText(x)].join(' · ');}
   function storyLead(player,inventory){
-    const past=option(pastOptions,player.pastId,'ordinary');
-    const opportunity=option(opportunityOptions,player.opportunityId,'none');
+    const opportunity=opportunityFor(player);
     const held=!opportunity.item||inventory.some(i=>i.id===opportunity.item.id&&i.qty>0);
-    const link=held&&opportunity.link?.pastId===past.id?opportunity.link:null;
-    return {past,opportunity,held,link};
+    return {opportunity,held};
   }
   const creationMethods=[
-    {id:'custom',name:'自定义创建',mark:'笔',tag:'逐章构筑',desc:'按十章逐项选择，随时回到任意章节修改。'},
+    {id:'custom',name:'自定义创建',mark:'笔',tag:'逐章构筑',desc:'按九章逐项选择，随时回到任意章节修改。'},
     {id:'quick',name:'快速创建',mark:'捷',tag:'几步入世',desc:'从稳健行旅、近战历练或采药问道开始，仍可在入场前编辑。'},
     {id:'random',name:'随机人生',mark:'签',tag:'可锁定重掷',desc:'用固定种子生成身世、天赋和机缘，锁定喜欢的部分后重掷其余内容。'}
   ];
   const quickBuilds=[
-    {id:'steady',name:'稳健行旅',mark:'稳',desc:'人族散修，从乌坦城开始认识坊市、委托与修炼。',patch:{bloodlinePurity:'common',bloodlineAwakening:'dormant',freeTalents:[],race:'human',identity:'wanderer',familyId:'ordinary',fateId:'ordinary',pastId:'ordinary',opportunityId:'none',startLocation:'wutan',starterKit:'traveller',baseStats:{strength:5,agility:5,endurance:5,douqi:5,soul:5,speed:5},talents:[],douqiAttributes:['wind'],woodAffinity:false,bodyId:'ordinary',traitIds:[],relationshipId:'solo'}},
-    {id:'martial',name:'近战历练',mark:'锋',desc:'佣兵出身，带着旧队徽在青山镇寻找第一份护卫差事。',patch:{bloodlinePurity:'common',bloodlineAwakening:'dormant',freeTalents:[],race:'human',identity:'mercenary',familyId:'mercenary_orphan',fateId:'ordinary',pastId:'hard_practice',opportunityId:'guard_token',startLocation:'qingshan',starterKit:'traveller',baseStats:{strength:9,agility:6,endurance:6,douqi:3,soul:3,speed:3},talents:['c3'],douqiAttributes:['earth'],woodAffinity:false,bodyId:'ordinary',traitIds:['battle_instinct'],relationshipId:'old_guard_contact'}},
-    {id:'herbalist',name:'采药问道',mark:'药',desc:'炼药学徒从青山镇起步，带着残缺药方核对家传批注。',patch:{bloodlinePurity:'common',bloodlineAwakening:'dormant',freeTalents:[],race:'human',identity:'alchemist',familyId:'alchemy_house',fateId:'omens',pastId:'fire_anomaly',opportunityId:'formula_fragment',startLocation:'qingshan',starterKit:'herbalist',baseStats:{strength:3,agility:3,endurance:4,douqi:8,soul:9,speed:3},talents:['n2'],douqiAttributes:['fire'],woodAffinity:true,bodyId:'ordinary',traitIds:[],relationshipId:'apothecary_contact'}}
+    {id:'steady',name:'稳健行旅',mark:'稳',desc:'人族散修，从乌坦城开始认识坊市、委托与修炼。',patch:{bloodlinePurity:'common',bloodlineAwakening:'dormant',freeTalents:[],race:'human',identity:'wanderer',familyId:'ordinary',fateId:'ordinary',opportunityId:'none',startLocation:'wutan',starterKit:'traveller',baseStats:{strength:5,agility:5,endurance:5,douqi:5,soul:5,speed:5},talents:[],douqiAttributes:['wind'],woodAffinity:false,bodyId:'ordinary',traitIds:[],relationshipId:'solo'}},
+    {id:'martial',name:'近战历练',mark:'锋',desc:'佣兵出身，带着旧队徽在青山镇寻找第一份护卫差事。',patch:{bloodlinePurity:'common',bloodlineAwakening:'dormant',freeTalents:[],race:'human',identity:'mercenary',familyId:'mercenary_orphan',fateId:'ordinary',opportunityId:'guard_token',startLocation:'qingshan',starterKit:'traveller',baseStats:{strength:9,agility:6,endurance:6,douqi:3,soul:3,speed:3},talents:['c3'],douqiAttributes:['earth'],woodAffinity:false,bodyId:'ordinary',traitIds:['battle_instinct'],relationshipId:'old_guard_contact'}},
+    {id:'herbalist',name:'采药问道',mark:'药',desc:'炼药学徒从青山镇起步，带着残缺药方核对家传批注。',patch:{bloodlinePurity:'common',bloodlineAwakening:'dormant',freeTalents:[],race:'human',identity:'alchemist',familyId:'alchemy_house',fateId:'omens',opportunityId:'formula_fragment',startLocation:'qingshan',starterKit:'herbalist',baseStats:{strength:3,agility:3,endurance:4,douqi:8,soul:9,speed:3},talents:['n2'],douqiAttributes:['fire'],woodAffinity:true,bodyId:'ordinary',traitIds:[],relationshipId:'apothecary_contact'}}
   ];
   const bloodlinePurityOptions=[
     {id:'common',name:'寻常血脉',mark:'常',tag:'稳定根基',cost:0,desc:'血脉保持平常，潜力与限制都从修炼和经历中展开。'},
@@ -102,7 +116,7 @@
     {id:'stone_bones',name:'磐岩骨',mark:'岩',cost:8,desc:'筋骨沉厚，物防与战斗防御各 +6，战斗速度 −4。'},
     {id:'tide_pool',name:'潮汐气海',mark:'潮',cost:8,desc:'吐纳如潮，面板与独立战斗的斗气上限各 +30。'},
     {id:'snow_step',name:'踏雪轻身',mark:'雪',cost:6,desc:'落足轻捷，战斗速度 +10，物防与战斗防御各 −2，最低为 0。'},
-    {id:'damaged_meridians',name:'经脉旧损',mark:'伤',cost:-5,desc:'生命、斗气与规则修炼进展降低 10%。与前尘的经脉受损只结算一次。'}
+    {id:'damaged_meridians',name:'经脉旧损',mark:'伤',cost:-5,desc:'生命、斗气与规则修炼进展降低 10%。'}
   ];
   const traitOptions=[
     {id:'quick_memory',kind:'positive',name:'灵识专注',mark:'忆',cost:5,desc:'面板斗气命中 +3，独立战斗基础命中率提高 3 个百分点。'},
@@ -125,18 +139,120 @@
     {id:'old_guard_contact',name:'旧队护卫',mark:'卫',tag:'来源明确',requires:{familyId:'mercenary_orphan',opportunityId:'guard_token'},desc:'旧护卫信物给出一条可追查的联系。对方只是谨慎的线索联系人，不是高好感盟友。',relationship:{id:'rel-old-guard',name:'顾叔',role:'旧队护卫',attitude:'谨慎',status:'线索待确认',locationId:'qingshan',source:'佣兵遗孤与旧护卫信物',location:'青山镇采药队'}},
     {id:'apothecary_contact',name:'药铺旧识',mark:'药',tag:'来源明确',requires:{familyId:'alchemy_house',opportunityId:'formula_fragment'},desc:'家传批注让药铺掌柜愿意核对线索。对方提供询问机会，不默认传授丹方。',relationship:{id:'rel-apothecary',name:'周掌柜',role:'药铺掌柜',attitude:'观望',status:'线索待确认',locationId:'qingshan',source:'炼药世家与残缺药方',location:'青山镇药铺'}}
   ];
-  // Keep only the three start nodes here so creation need not load the exploration runtime.
-  // Percent positions are checked against world-data.js in the creation tests.
-  const places=[
-    {id:'wutan',x:24,y:43,name:'乌坦城',tag:'坊市与人情',spot:'乌坦城坊市',location:'加玛帝国 · 乌坦城',desc:'拍卖场、家族坊市与佣兵消息交汇，从一座城开始认识斗气大陆。',opening:'晨光落在坊市的青石路上，商贩正在支起药材摊。你在客栈整理好行囊，沿街的叫卖声与拍卖场的消息一起传来。',options:['去坊市辨认药材','向佣兵打听附近委托','了解拍卖场的交易规矩']},
-    {id:'qingshan',x:17,y:59,name:'青山镇',tag:'山林与采药',spot:'青山镇药铺外',location:'加玛帝国 · 魔兽山脉外围',desc:'补给、护送与采药构成日常。山脉深处的危险需要情报与同伴。',opening:'山雾还停留在林梢，青山镇的药铺已经开门。采药队在街口清点绳索和干粮，招募护卫的告示被风轻轻吹动。',options:['询问采药队的出发计划','补充入山所需的物资','在镇上寻找落脚处']},
-    {id:'shimo',x:30,y:76,name:'石漠城',tag:'沙海与商路',spot:'石漠城城门附近',location:'加玛帝国周边 · 塔戈尔沙漠区域',desc:'佣兵团、商队与沙漠补给相互依赖；异火和部落的消息仍只是线索。',opening:'风沙沿城墙掠过，石漠城门口的商队正在卸下水囊。远方的沙丘被阳光照亮，你知道下一段旅程需要先从补给和情报开始。',options:['购买水囊与行路补给','询问佣兵团的护送委托','听听商队带来的沙漠消息']}
+  // Bespoke openings for the original towns. All pins and local maps come from the world catalogue.
+  const townOpenings=[
+    {id:'wutan',name:'乌坦城',tag:'坊市与人情',spot:'乌坦城坊市',location:'加玛帝国 · 乌坦城',desc:'拍卖场、家族坊市与佣兵消息交汇，从一座城开始认识斗气大陆。',opening:'晨光落在乌坦城坊市的青石路上，商贩正在支起药材摊。你在客栈整理好行囊，沿街的叫卖声与拍卖场的消息一起传来。',options:['去坊市辨认药材','向佣兵打听附近委托','了解拍卖场的交易规矩']},
+    {id:'qingshan',name:'青山镇',tag:'山林与采药',spot:'青山镇药铺外',location:'加玛帝国 · 魔兽山脉外围',desc:'补给、护送与采药构成日常。山脉深处的危险需要情报与同伴。',opening:'山雾还停留在林梢，青山镇的药铺已经开门。采药队在街口清点绳索和干粮，招募护卫的告示被风轻轻吹动。',options:['询问采药队的出发计划','补充入山所需的物资','在镇上寻找落脚处']},
+    {id:'shimo',name:'石漠城',tag:'沙海与商路',spot:'石漠城城门附近',location:'加玛帝国周边 · 塔戈尔沙漠区域',desc:'佣兵团、商队与沙漠补给相互依赖；异火和部落的消息仍只是线索。',opening:'风沙沿城墙掠过，石漠城门口的商队正在卸下水囊。远方的沙丘被阳光照亮，你知道下一段旅程需要先从补给和情报开始。',options:['购买水囊与行路补给','询问佣兵团的护送委托','听听商队带来的沙漠消息']}
   ];
+  let cachedWorld,cachedPlaces;
+  function places(){
+    const data=worldData();
+    if(!data)return townOpenings;
+    if(data===cachedWorld)return cachedPlaces;
+    const names=new Map(data.nodes.map(n=>[n.id,n.name]));
+    const scenes={
+      city:'街巷里传来开门卸货的声响，早行的人已在路口聚了几拨。',town:'几名赶早的行商挑着货担，沿石板路匆匆走远。',
+      market:'摊贩刚摆好货，讨价还价的声音便从隔壁传来。',auction:'门前已排起短队，有人低声打听今日的拍品。',
+      mountain:'山风穿过林梢，脚下的山道转入了雾里。','mountain-range':'一道兽吼在群峰间回荡，惊起一片飞鸟。',
+      desert:'沙风掠过沙丘，将一串脚印渐渐抹平。',fortress:'关墙上的旗帜猎猎作响，远处传来换防的脚步声。',
+      academy:'石阶上三两人结伴而行，远处传来整齐的操练声。',gate:'几辆货车在路边停下，车夫正收紧缰绳。'
+    };
+    cachedPlaces=data.nodes.map(n=>{
+      const town=townOpenings.find(place=>place.id===n.id);
+      const region=names.get(n.root)||n.parent||'斗气大陆';
+      const local=n.scene!=='world';
+      const spot=local?region+' · '+n.name:n.name;
+      const terrain=n.layer==='underground'?'四下幽暗，水声从岩壁深处传来。':
+        n.layer.includes('space')?'远处的光影忽然扭曲，眼前的空间泛起一圈涟漪。':'远处隐约传来动静，来路与去向尚待辨认。';
+      const detail=n.desc.split('；')[0].replace(/。$/,'');
+      const desc=/说明性|此版|原文|原著|章节|游戏设计|事件|节点|正文|概数|不直接/.test(detail)?terrain:detail+'。';
+      const intro=scenes[n.type]||terrain;
+      return {id:n.id,name:n.name,scene:n.scene,x:n.x,y:n.y,region,
+        tag:region,spot,location:local?region:region+' · '+n.name,desc,
+        opening:'你在'+spot+'停下脚步。'+intro+'你收紧行囊，仔细辨认周围的地势。',
+        options:['查看'+n.name+'附近的通路','找一处可以落脚的地方','清点行囊，留意四周的动静'],...town};
+    });
+    cachedWorld=data;
+    return cachedPlaces;
+  }
+  function placeFor(id){
+    const place=places().find(x=>x.id===id);
+    if(!place)throw Error('找不到所选出生点，请重新选择地点');
+    return place;
+  }
   const kits=[
     {id:'traveller',name:'行旅行囊',mark:'行',desc:'干粮×3、水囊×1、回气丹×1（剧情或交易用）',items:[{id:'starter-food',name:'干粮',qty:3,icon:'包',desc:'旅行补给'},{id:'starter-water',name:'水囊',qty:1,icon:'水',desc:'旅途储水'},{id:'starter-pill',name:'回气丹',qty:1,icon:'丹',desc:'剧情或交易用丹药，暂无直接恢复操作'}]},
     {id:'herbalist',name:'采药行囊',mark:'药',desc:'低阶药材×5、采药札记×1、水囊×1',items:[{id:'starter-herbs',name:'低阶药材',qty:5,icon:'药',desc:'基础药材，需辨识用途'},{id:'starter-notes',name:'采药札记',qty:1,icon:'册',desc:'采药与辨识的入门记录'},{id:'starter-water',name:'水囊',qty:1,icon:'水',desc:'旅途储水'}]},
     {id:'training',name:'修习行囊',mark:'习',desc:'训练护腕×1、回气丹×1（剧情或交易用）、干粮×2',items:[{id:'starter-wraps',name:'训练护腕',qty:1,icon:'腕',desc:'普通训练用品，不是高阶法宝'},{id:'starter-pill',name:'回气丹',qty:1,icon:'丹',desc:'剧情或交易用丹药，暂无直接恢复操作'},{id:'starter-food',name:'干粮',qty:2,icon:'包',desc:'旅行补给'}]}
   ];
+  // A custom entry replaces the corresponding preset. Only catalogue effects and ranks are priced.
+  const customTypes={
+    bloodline:{title:'血脉',chapter:'bloodline',field:'bloodlinePurity',base:'common',effects:['hp','dp'],hint:'替换血脉根基，保留族群与觉醒选择。'},
+    family:{title:'家世',chapter:'family',field:'familyId',base:'ordinary',effects:['gold','herbs'],hint:'家中资助随启程发放，不预设人脉。'},
+    origin:{title:'出身',chapter:'origin',field:'identity',base:'wanderer',effects:['gold','pa','pd'],hint:'以散修的 5 金币与基础修炼法起步，再加以下收益。'},
+    foundation:{title:'根骨',chapter:'foundation',effects:['hp','dp','pa','pd'],hint:'在手动分配的六维上加成，套用六维预设会清除此项。'},
+    talent:{title:'天赋',chapter:'talent',field:'talents',effects:['pa','pd','dp'],hint:'替换已选禀赋，保留斗气属性、体质与特质。'},
+    body:{title:'体质',chapter:'talent',field:'bodyId',base:'ordinary',effects:['hp','pd'],hint:'替换特殊体质，不额外授予战技。'},
+    fate:{title:'命格',chapter:'fate',field:'fateId',base:'ordinary',effects:['hp','gold','dp'],hint:'只获得选定的数值，不保证胜负或突破。'},
+    opportunity:{title:'机缘',chapter:'opportunity',field:'opportunityId',base:'none',effects:['herbs','core'],hint:'将选定的材料放入行囊。来历由你填写，不授予配方或技能。'},
+    kit:{title:'行囊',chapter:'enter',field:'starterKit',base:'traveller',effects:['food','herbs'],hint:'替换预设行囊，含水囊 ×1 和下方所选物资。'}
+  };
+  const customEffects={
+    hp:{label:'生命上限',unit:10,rate:3},dp:{label:'斗气上限',unit:10,rate:3},
+    pa:{label:'物攻与战斗攻击',unit:2,rate:3},pd:{label:'物防与战斗防御',unit:2,rate:3},
+    gold:{label:'初始金币',unit:10,rate:2},
+    herbs:{label:'低阶药材',unit:3,rate:3,item:'药'},
+    food:{label:'干粮',unit:3,rate:2,item:'粮'},
+    core:{label:'二阶木系魔核',unit:1,rate:8,item:'核'}
+  };
+  const grades=['寻常','少见','珍稀','罕见','奇遇'];
+  function customValue(key,entry){
+    const type=customTypes[key];
+    if(!Object.hasOwn(customTypes,key)||!entry||!type.effects.includes(entry.effect)||
+       !Number.isInteger(entry.rank)||entry.rank<1||entry.rank>grades.length)return null;
+    const effect=customEffects[entry.effect],value=effect.unit*entry.rank;
+    return {cost:effect.rate*entry.rank,value,grade:grades[entry.rank-1],
+      benefit:effect.label+(effect.item?' ×':' +')+value};
+  }
+  function customIssue(key,entry){
+    if(!customValue(key,entry)||Object.keys(entry).some(k=>!['name','desc','effect','rank'].includes(k)))return '请选择有效的效果与强度';
+    const valid=(value,limit)=>typeof value==='string'&&!!value.trim()&&value.length<=limit&&!/[\u0000-\u001f\u007f]/.test(value);
+    if(!valid(entry.name,20))return '请填写 1—20 字的单行名称';
+    if(!valid(entry.desc,120))return '请填写 1—120 字的单行描述';
+    return '';
+  }
+  function customEntries(player){
+    const rows=[];
+    for(const [key,entry] of Object.entries(player.customChoices||{})){
+      if(customIssue(key,entry))continue;
+      const type=customTypes[key];
+      rows.push({key,title:type.title,chapter:type.chapter,...entry,...customValue(key,entry)});
+    }
+    return rows;
+  }
+  function customBonuses(player){
+    const result={hp:0,dp:0,pa:0,pd:0,gold:0};
+    for(const row of customEntries(player))if(Object.hasOwn(result,row.effect))result[row.effect]+=row.value;
+    return result;
+  }
+  function customText(row){
+    return row.title+' · '+row.name+'（'+row.benefit+'，'+row.cost+' 点）'+row.desc;
+  }
+  function customItem(row){
+    const effect=customEffects[row.effect];
+    return keepsake('custom-'+row.key,effect.label,effect.item,row.name+' · '+row.desc,row.value,'物资');
+  }
+  function opportunityFor(player){
+    const row=customEntries(player).find(r=>r.key==='opportunity');
+    if(!row)return option(opportunityOptions,player.opportunityId,'none');
+    return {...row,id:'custom',item:customItem(row),direction:'已入囊，配方与技法仍需另学。',action:'清点'+row.name+'带来的物资'};
+  }
+  function kitFor(player){
+    const row=customEntries(player).find(r=>r.key==='kit');
+    if(!row)return option(kits,player.starterKit,'traveller');
+    return {id:'custom',name:row.name,items:[kits[0].items.find(i=>i.id==='starter-water'),customItem(row)]};
+  }
   function option(list,id,fallback){return list.find(x=>x.id===id)||list.find(x=>x.id===fallback)||list[0];}
   function creationOption(list,id){return Array.isArray(list)?list.find(x=>x.id===id):undefined;}
   function traitList(player){return Array.isArray(player?.traitIds)?player.traitIds:[];}
@@ -180,7 +296,7 @@
   }
   function creationEffects(player){
     const names=selectedTraitNames(player),body=creationOption(bodyOptions,player.bodyId),fate=option(fateOptions,player.fateId,'ordinary');
-    return {body:body?.name||'常人体魄',traits:names,fate:fate.name,hasMemory:traitList(player).includes('quick_memory'),hasBattleInstinct:traitList(player).includes('battle_instinct'),hasBloodDebt:traitList(player).includes('blood_debt'),hasMeridianDamage:player.bodyId==='damaged_meridians'||player.pastId==='meridian_loss'};
+    return {body:player.customChoices?.body?.name||body?.name||'常人体魄',traits:names,fate:player.customChoices?.fate?.name||fate.name,hasMemory:traitList(player).includes('quick_memory'),hasBattleInstinct:traitList(player).includes('battle_instinct'),hasBloodDebt:traitList(player).includes('blood_debt'),hasMeridianDamage:player.bodyId==='damaged_meridians'};
   }
   function relationshipFor(player){
     const selected=creationOption(relationshipOptions,player.relationshipId);
@@ -191,9 +307,9 @@
     const purity=option(bloodlinePurityOptions,player?.bloodlinePurity,'common');
     const awakening=option(bloodlineAwakeningOptions,player?.bloodlineAwakening,'dormant');
     const state=awakening.id==='awakened'?'运气时能察觉同源血脉的短暂共鸣':awakening.id==='trace'?'可追查征兆':'尚未显现';
-    return {race:race.name,source:race.source||'自由改编',purity:purity.name,awakening:awakening.name,state,potential:purity.id==='pure'?'族群特征更明显，潜力线索更集中':purity.id==='mixed'?'保留一缕可考证的旁支潜力':'从修炼和经历中展开',limit:awakening.id==='awakened'?'须接触同源线索并运转斗气，不能据此判定亲缘或获得战技':'需找到族谱或同源见证再验证，不直接获得高阶能力'};
+    return {race:race.name,source:race.source||'自由改编',purity:player.customChoices?.bloodline?.name||purity.name,awakening:awakening.name,state,potential:purity.id==='pure'?'族群特征更明显，潜力线索更集中':purity.id==='mixed'?'保留一缕可考证的旁支潜力':'从修炼和经历中展开',limit:awakening.id==='awakened'?'须接触同源线索并运转斗气，不能据此判定亲缘或获得战技':'需找到族谱或同源见证再验证，不直接获得高阶能力'};
   }
-  function chapterIndex(id){const index=chapters.findIndex(x=>x.id===id);return index<0?0:index;}
+  function chapterIndex(id){if(id==='past')id='opportunity';const index=chapters.findIndex(x=>x.id===id);return index<0?0:index;}
   function chapterId(index){return chapters[Math.max(0,Math.min(chapters.length-1,Number(index)||0))].id;}
   function legacyStepForChapter(id){
     const index=legacyChapterIds.indexOf(id);
@@ -201,35 +317,37 @@
     const position=chapterIndex(id);
     if(position<=1)return position;
     if(position<=3)return 2;
-    if(position<9)return 4;
+    if(position<chapterIndex('enter'))return 4;
     return 5;
   }
   function normalizeDraft(player){
-    if(!player||typeof player!=='object')return player;
+    if(!player||typeof player!=='object'||(player.realm&&!player.creationDraft&&!player.creationChapterId))return player;
     if(!player.creationExplicit||typeof player.creationExplicit!=='object')player.creationExplicit={name:false,age:false,gender:false,difficulty:false};
     const oldVersion=Number(player.creationDraft?.version||player.creationDraftVersion||0);
     const migrated=oldVersion<2;
     const legacyStep=Math.max(0,Math.min(5,Number(player.creationStep)||0));
+    if(player.creationChapterId==='past'||(!player.creationChapterId&&player.creationDraft?.chapterId==='past'))player.creationChapterId='opportunity';
+    delete player.pastId;
+    player.initialRealm??=defaultRealm;
+    player.customChoices??={};
     const existingId=typeof player.creationChapterId==='string'&&chapters.some(x=>x.id===player.creationChapterId)
       ?player.creationChapterId:null;
     const draft=player.creationDraft&&typeof player.creationDraft==='object'?player.creationDraft:{};
     const legacyMismatch=existingId&&Number.isInteger(Number(player.creationStep))&&legacyStepForChapter(existingId)!==legacyStep&&draft.chapterId===existingId;
     const id=legacyMismatch?legacyChapterIds[legacyStep]:(existingId||((!migrated&&typeof draft.chapterId==='string'&&chapters.some(x=>x.id===draft.chapterId))?draft.chapterId:legacyChapterIds[legacyStep]));
-    const next={version:2,chapterId:id,
+    const next={version:3,chapterId:id,
       familyId:player.familyId||draft.familyId||'ordinary',
       fateId:player.fateId||draft.fateId||'ordinary',
-      pastId:player.pastId||draft.pastId||'ordinary',
       opportunityId:player.opportunityId||draft.opportunityId||'none'};
     if(migrated||legacyMismatch)next.legacyStep=legacyStep;
-    player.creationDraftVersion=2;player.creationDraft=next;player.creationChapterId=id;
+    player.creationDraftVersion=3;player.creationDraft=next;player.creationChapterId=id;
     player.familyId=option(familyOptions,next.familyId,'ordinary').id;
     player.fateId=option(fateOptions,next.fateId,'ordinary').id;
-    player.pastId=option(pastOptions,next.pastId,'ordinary').id;
     player.opportunityId=option(opportunityOptions,next.opportunityId,'none').id;
     if(!creationOption(creationMethods,player.creationMethod))player.creationMethod='custom';
     if(!creationOption(quickBuilds,player.quickBuildId))player.quickBuildId='';
     player.randomSeed=Number.isInteger(Number(player.randomSeed))?Number(player.randomSeed):0;
-    player.randomLocks=Array.isArray(player.randomLocks)?player.randomLocks.filter(x=>['name','race','identity','familyId','fateId','pastId','opportunityId','startLocation','starterKit'].includes(x)):[];
+    player.randomLocks=Array.isArray(player.randomLocks)?player.randomLocks.filter(x=>lockKeys.includes(x)):[];
     if(!creationOption(bloodlinePurityOptions,player.bloodlinePurity))player.bloodlinePurity='common';
     if(!creationOption(bloodlineAwakeningOptions,player.bloodlineAwakening))player.bloodlineAwakening='dormant';
     if(!creationOption(bodyOptions,player.bodyId))player.bodyId='ordinary';
@@ -242,7 +360,7 @@
     normalizeDraft(player);
     const id=chapterIdValue&&chapters.some(x=>x.id===chapterIdValue)?chapterIdValue:player.creationChapterId;
     player.creationChapterId=id;player.creationStep=legacyStepForChapter(id);
-    player.creationDraft={version:2,chapterId:id,familyId:player.familyId,fateId:player.fateId,pastId:player.pastId,opportunityId:player.opportunityId};
+    player.creationDraft={version:3,chapterId:id,familyId:player.familyId,fateId:player.fateId,opportunityId:player.opportunityId};
     return player.creationDraft;
   }
   const isFree=p=>p.worldMode==='free';
@@ -259,9 +377,14 @@
     const race=creationOption(catalog.races,p.race),job=creationOption(catalog.identities,p.identity);
     add('bloodline',race?.name||'种族',race?.cost);
     for(const selected of [creationOption(bloodlinePurityOptions,p.bloodlinePurity),creationOption(bloodlineAwakeningOptions,p.bloodlineAwakening)])
-      if(selected)add('bloodline',selected.name,selected.cost);
-    add('origin',job?.name||'出身',job?.cost);
+      if(selected&&!(p.customChoices?.bloodline&&selected.id==='common'))add('bloodline',selected.name,selected.cost);
+    if(!p.customChoices?.origin)add('origin',job?.name||'出身',job?.cost);
     add('foundation','六维根基',Object.values(p.baseStats||{}).reduce((sum,v)=>sum+(Number(v)||0),0));
+    const realm=realmChoice(p);
+    if(realm)add('foundation',realm.label,realm.cost);
+    const opportunity=opportunityFor(p);
+    if(!p.customChoices?.opportunity)add('opportunity',opportunity.name+' · '+opportunity.grade+' · '+rewardText(opportunity),opportunity.cost);
+    for(const row of customEntries(p))add(row.chapter,row.title+' · '+row.name+' · '+row.benefit,row.cost);
     for(const id of new Set(p.talents||[])){
       for(const tier of catalog.tiers){
         const t=creationOption(catalog.talents[tier.key],id);
@@ -270,8 +393,7 @@
     }
     if(p.douqiAttributes?.length>1)add('talent','第二属性',10);
     const body=creationOption(bodyOptions,p.bodyId);
-    if(body&&canUseBody(p,p.bodyId))add('talent',body.name,body.cost);
-    if(p.pastId==='meridian_loss')add('past',p.bodyId==='damaged_meridians'?'经脉受损（已计入体质）':'经脉受损',p.bodyId==='damaged_meridians'?0:-5);
+    if(!p.customChoices?.body&&body&&canUseBody(p,p.bodyId))add('talent',body.name,body.cost);
     for(const id of new Set(traitList(p))){
       const trait=creationOption(traitOptions,id);
       if(trait)add('talent',trait.name,trait.cost);
@@ -287,11 +409,18 @@
   function performance(p,catalogRaces){
     const bs=p.baseStats,c=catalogRaces.find(r=>r.id===p.race)?.coeff||Object.fromEntries(['hp','dp','pa','da','pd','dd','ph','dh','cr'].map(k=>[k,1]));
     const result={hp:Math.round(bs.endurance*20*c.hp),dp:Math.round(bs.douqi*20*c.dp),pa:Math.round(bs.strength*8*c.pa),da:Math.round(bs.douqi*8*c.da),pd:Math.round((bs.endurance+bs.strength)*4*c.pd),dd:Math.round((bs.douqi+bs.soul)*4*c.dd),ph:Math.round(bs.agility*5*c.ph),dh:Math.round(bs.soul*5*c.dh),cr:Math.round(bs.agility*c.cr*10)/10};
+    // Legacy sheets predate realm selection. New characters also gain one base unit
+    // of growth per multiplier above the default, even with zero allocated points.
+    if(p.initialRealm){
+      const scale=battle.realmInfo(p.realm||p.initialRealm).scale;
+      for(const [key,unit] of Object.entries({hp:20,dp:20,pa:8,da:8,pd:4,dd:4}))
+        result[key]=Math.round(result[key]*scale+unit*Math.max(0,scale-1));
+    }
     if(p.talents.includes('c1'))result.hp=Math.round(result.hp*1.1);
     if(p.talents.includes('c4'))result.dp=Math.round(result.dp*1.1);
     if(p.bodyId==='fire_spirit'&&canUseBody(p,p.bodyId))result.da=Math.round(result.da*1.1);
     if(p.bodyId==='tide_pool')result.dp+=30;
-    if(p.bodyId==='damaged_meridians'||p.pastId==='meridian_loss'){result.hp=Math.round(result.hp*.9);result.dp=Math.round(result.dp*.9);}
+    if(p.bodyId==='damaged_meridians'||(p.realm&&p.pastId==='meridian_loss')){result.hp=Math.round(result.hp*.9);result.dp=Math.round(result.dp*.9);}
     if(p.bodyId==='stone_bones')result.pd+=6;
     if(p.bodyId==='snow_step')result.pd=Math.max(0,result.pd-2);
     if(traitList(p).includes('steady_guard'))result.pd+=3;
@@ -299,6 +428,8 @@
     if(traitList(p).includes('battle_instinct'))result.pa+=3;
     if(traitList(p).includes('quick_memory'))result.dh+=3;
     result.hp=Math.max(1,result.hp);
+    const extra=customBonuses(p);
+    for(const key of ['hp','dp','pa','pd'])result[key]+=extra[key];
     return result;
   }
   function validate(p,catalog,step){
@@ -317,9 +448,18 @@
     if(!catalog.races.some(r=>r.id===p.race)||!allowedRace(p,p.race))fail('bloodline','.creation-grid button','请选择有效的种族');
     if(!creationOption(bloodlinePurityOptions,p.bloodlinePurity))fail('bloodline','#creation-bloodline-purity button','请选择血脉纯度');
     if(!creationOption(bloodlineAwakeningOptions,p.bloodlineAwakening))fail('bloodline','#creation-bloodline-awakening button','请选择觉醒程度');
-    if(p.bloodlineAwakening==='awakened'&&p.bloodlinePurity==='common')fail('bloodline','#creation-bloodline-awakening button','初步觉醒需要至少保留一层可追查的血脉');
+    if(p.bloodlineAwakening==='awakened'&&p.bloodlinePurity==='common'&&!p.customChoices?.bloodline)fail('bloodline','#creation-bloodline-awakening button','初步觉醒需要至少保留一层可追查的血脉');
     if(!familyOptions.some(x=>x.id===p.familyId))fail('family','#creation-family button','请选择家世');
     if(!catalog.identities.some(i=>i.id===p.identity)||!allowedIdentity(p,p.identity))fail('origin','.creation-grid button','请选择有效的身份');
+    if(!realmChoice(p))fail('foundation','#creation-realm-major','请选择有效的初始境界');
+    if(p.customChoices&&(typeof p.customChoices!=='object'||Array.isArray(p.customChoices)))fail('foundation','#creation-realm-major','自定义选择无效');
+    for(const [key,entry] of Object.entries(p.customChoices||{})){
+      const type=Object.hasOwn(customTypes,key)&&customTypes[key];
+      if(!type){fail('foundation','#creation-realm-major','未知的自定义项目');continue;}
+      const conflict=key==='talent'?p.talents?.length:type.field&&p[type.field]!==type.base;
+      const issue=customIssue(key,entry)||(conflict?'不能同时选择同类预设':'');
+      if(issue)fail(type.chapter,'#custom-'+key+' summary','自定义'+type.title+' · '+issue);
+    }
     if(Object.keys(p.baseStats||{}).length!==6||Object.values(p.baseStats||{}).some(v=>!Number.isInteger(v)||v<0||v>20))fail('foundation','.creation-stat input','基础属性必须是0—20的整数');
     if(!Array.isArray(p.talents)||new Set(p.talents).size!==p.talents.length||p.talents.some(id=>!allowedTalent(p,id)||!catalog.tiers.some(t=>catalog.talents[t.key].some(x=>x.id===id))))fail('talent','.creation-tabs button','天赋选择无效');
     if(exclusion(p))fail('talent',traitList(p).includes('frail_body')?'#creation-negative-traits button':'.creation-selected-bar button',exclusion(p));
@@ -331,9 +471,8 @@
     const kinds=traitList(p).map(id=>creationOption(traitOptions,id)?.kind).filter(Boolean);
     if(new Set(kinds).size!==kinds.length)fail('talent','#creation-negative-traits button','正面和负面特质各最多选择一项');
     if(!fateOptions.some(x=>x.id===p.fateId))fail('fate','#creation-fate button','请选择命格');
-    if(!pastOptions.some(x=>x.id===p.pastId))fail('past','#creation-past button','请选择前尘经历');
     if(!opportunityOptions.some(x=>x.id===p.opportunityId))fail('opportunity','#creation-opportunity button','请选择开局机缘');
-    if(!places.some(x=>x.id===p.startLocation))fail('enter','#creation-places button','请选择出发地点');
+    if(!places().some(x=>x.id===p.startLocation))fail('enter','#creation-places button','请选择出发地点');
     if(p.pendingLocation)fail('enter','#creation-confirm-place','请先确认地图上选中的出生点');
     if(!kits.some(x=>x.id===p.starterKit))fail('enter','#creation-kits button','请选择初始行囊');
     if(!creationOption(relationshipOptions,p.relationshipId||'solo')||!canUseRelationship(p,p.relationshipId||'solo'))fail('enter','#creation-relationships button','当前关系没有满足来源条件，请选择独自启程或完成前置选择');
@@ -342,47 +481,50 @@
     return errors.sort((a,b)=>a.step-b.step);
   }
   function initialState(p){
-    const place=places.find(x=>x.id===p.startLocation)||places[0],kit=kits.find(x=>x.id===p.starterKit)||kits[0];
-    const opportunity=option(opportunityOptions,p.opportunityId,'none');
+    const place=placeFor(p.startLocation),kit=kitFor(p),opportunity=opportunityFor(p);
+    const realm=realmChoice(p);
+    if(!realm)throw Error('初始境界无效');
     const inventory=kit.items.map(x=>({...x}));
+    const family=customEntries(p).find(r=>r.key==='family'&&r.effect==='herbs');
+    if(family)inventory.push(customItem(family));
     if(opportunity.item)inventory.push({...opportunity.item});
     const relationship=relationshipFor(p);
-    return {realm:'斗之气·三段',soulRealm:'凡境',inventory,relationships:relationship?[relationship]:[],world:{location:place.location,specificSpot:place.spot,weather:'晴 · 微风',environment:place.desc},time:{era:'开局纪年（游戏）',year:1,month:3,day:1,hour:8,minute:0,totalHours:0}};
+    return {realm:realm.label,extraGold:customBonuses(p).gold,soulRealm:'凡境',inventory,relationships:relationship?[relationship]:[],world:{location:place.location,specificSpot:place.spot,weather:'晴 · 微风',environment:place.desc},time:{era:'开局纪年（游戏）',year:1,month:3,day:1,hour:8,minute:0,totalHours:0}};
   }
   function openingFor(player,inventory=initialState(player).inventory){
-    const place=option(places,player.startLocation,'wutan');
+    const place=placeFor(player.startLocation);
     const family=option(familyOptions,player.familyId,'ordinary');
-    const {past,opportunity,held,link}=storyLead(player,inventory);
+    const {opportunity,held}=storyLead(player,inventory);
     const fate=option(fateOptions,player.fateId,'ordinary');
     const effects=creationEffects(player);
     const has=id=>inventory.some(item=>item.id===id&&item.qty>0);
     const token=held&&opportunity.id==='guard_token',formula=held&&opportunity.id==='formula_fragment';
-    const guard=place.id==='qingshan'&&family.id==='mercenary_orphan'&&past.id==='hard_practice'&&token;
-    const shop=place.id==='qingshan'&&family.id==='alchemy_house'&&past.id==='fire_anomaly'&&formula;
+    const guard=place.id==='qingshan'&&family.id==='mercenary_orphan'&&token;
+    const shop=place.id==='qingshan'&&family.id==='alchemy_house'&&formula;
     const additions=[],actions=[];
     let options=place.options.slice();
     if(guard){
-      additions.push('采药队的老护卫认出你随身旧护卫信物上的队徽。那支队伍已经散去多年，你日日苦练的步法或许能在护送中派上用场。');
+      additions.push('采药队的老护卫认出你随身旧护卫信物上的队徽。那支队伍已经散去多年，或许还有人记得他们最后一趟护送的去向。');
       options=['询问信物来源','打听旧队去向','先随队试做护卫'];
     }else if(shop){
-      additions.push('药铺掌柜认出残缺药方上的家传批注，缺失的那味药名却被火痕抹去了。你记起指间曾闪过的陌生火光。');
+      additions.push('药铺掌柜认出残缺药方上的家传批注，缺失的那味药名却被火痕抹去了。');
       options=['请教家传批注',has('starter-notes')?'核对采药札记':'向掌柜询问缺失的药名','向山中药农打听'];
     }else{
       if(family.clue)additions.push(family.clue);
-      if(past.clue&&past.id!=='meridian_loss')additions.push(past.clue);
       if(held&&opportunity.action){
         if(token)additions.push('行囊里的旧护卫信物还留着模糊的队徽。');
         else if(formula)additions.push(family.id==='alchemy_house'?'残缺药方上的家传批注依稀可辨，药名还需查证。':'残缺药方的批注来历不明，缺失的药名还需查证。');
-        else additions.push(opportunity.desc);
-        if(link)additions.push(link.clue);
-        options[0]=link?.action||opportunity.action;
+        else additions.push((opportunity.id==='custom'?opportunity.name+'。':'')+opportunity.desc);
+        options[0]=opportunity.action;
       }
-      if(past.action&&past.id!=='meridian_loss'&&!link)options[past.id==='hard_practice'?2:1]=past.action;
+    }
+    for(const row of customEntries(player)){
+      if(row.key!=='opportunity')additions.push(row.name+'。'+row.desc);
     }
     if(fate.id!=='ordinary')additions.push(fate.name+'。'+fate.desc);
     if(effects.hasMeridianDamage){
       additions.push('经脉旧损让斗气运行不稳，修炼前得先试探经脉的承受力。');
-      actions.push(creationOption(pastOptions,'meridian_loss').action);
+      actions.push('打听经脉修复的医者或药材');
     }
     if(traitList(player).includes('frail_body'))additions.push('体弱多病，长途奔走前还得留些力气。');
     if(effects.hasBloodDebt){
@@ -391,7 +533,7 @@
     }
     const relation=relationshipFor(player);
     if(relation){
-      const local=relation.locationId===place.id;
+      const local=relation.locationId===place.id||relation.locationId===place.scene;
       additions.push('据'+relation.source+'留下的线索，'+relation.name+'可能在'+relation.location+'。对方态度'+relation.attitude+'，关系尚待确认。');
       actions.unshift(local?'试着向'+relation.name+'核实线索':'打听远在'+relation.location+'的'+relation.name+'的消息');
     }
@@ -401,12 +543,17 @@
   }
   function localOpening(player,identity,inventory=initialState(player).inventory){
     const scene=openingFor(player,inventory);
-    return {...scene,opening:scene.opening+'\n\n你是'+player.name.trim()+'，一名刚开始修习的'+identity+'。行囊中装着'+inventory.map(i=>i.name+'×'+i.qty).join('、')+'。眼前的选择不止一条，先从你愿意迈出的那一步开始。'};
+    return {...scene,opening:scene.opening+'\n\n你是'+player.name.trim()+'，身份是'+identity+'，如今修为已至'+(player.realm||player.initialRealm||defaultRealm)+'。行囊中装着'+inventory.map(i=>i.name+'×'+i.qty).join('、')+'。眼前的选择不止一条，先从你愿意迈出的那一步开始。'};
   }
   function draftSummary(player){
-    const family=option(familyOptions,player.familyId,'ordinary'),past=option(pastOptions,player.pastId,'ordinary'),opportunity=option(opportunityOptions,player.opportunityId,'none'),fate=option(fateOptions,player.fateId,'ordinary');
-    const body=option(bodyOptions,player.bodyId,'ordinary'),relationship=option(relationshipOptions,player.relationshipId,'solo');
-    return {family:family.name,past:past.name,opportunity:opportunity.name,fate:fate.name,body:body.name,traits:selectedTraitNames(player),relationship:relationship.name,bloodlinePurity:option(bloodlinePurityOptions,player.bloodlinePurity,'common').name,bloodlineAwakening:option(bloodlineAwakeningOptions,player.bloodlineAwakening,'dormant').name};
+    const custom=player.customChoices||{};
+    return {family:custom.family?.name||option(familyOptions,player.familyId,'ordinary').name,
+      opportunity:opportunityText(opportunityFor(player)),
+      fate:custom.fate?.name||option(fateOptions,player.fateId,'ordinary').name,
+      body:custom.body?.name||option(bodyOptions,player.bodyId,'ordinary').name,
+      traits:selectedTraitNames(player),relationship:option(relationshipOptions,player.relationshipId,'solo').name,
+      bloodlinePurity:custom.bloodline?.name||option(bloodlinePurityOptions,player.bloodlinePurity,'common').name,
+      bloodlineAwakening:option(bloodlineAwakeningOptions,player.bloodlineAwakening,'dormant').name};
   }
   function applyPatch(player,patch){
     for(const [key,value] of Object.entries(patch||{}))player[key]=Array.isArray(value)?value.slice():value&&typeof value==='object'?{...value}:value;
@@ -420,7 +567,7 @@
     const build=creationOption(quickBuilds,id);
     if(!build)return null;
     const next=applyPatch({...player},build.patch);
-    Object.assign(next,{worldMode:'free',pendingLocation:'',creationMethod:'quick',quickBuildId:id,randomLocks:[],randomPreview:null,randomSeed:0,buildModified:false});
+    Object.assign(next,{worldMode:'free',pendingLocation:'',customChoices:{},initialRealm:defaultRealm,creationMethod:'quick',quickBuildId:id,randomLocks:[],randomPreview:null,randomSeed:0,buildModified:false});
     next.pointsSpent=spent(next,catalog);
     const issues=validate(next,catalog);
     return {next,issues,cost:next.pointsSpent,shortfall:Math.max(0,next.pointsSpent-player.points)};
@@ -431,7 +578,7 @@
     Object.assign(player,plan.next);
     return true;
   }
-  const lockKeys=['name','race','identity','familyId','fateId','pastId','opportunityId','startLocation','starterKit'];
+  const lockKeys=['name','race','identity','familyId','fateId','initialRealm','opportunityId','startLocation','starterKit'];
   // Mix the whole word before selecting from small lists. Low LCG bits used
   // to force four-option categories to move together.
   function randomPlan(player,seed,locks=[],catalog=defaultCatalog()){
@@ -445,7 +592,12 @@
     };
     const sample=list=>list[Math.floor(random()*list.length)];
     const locked=new Set(locks.filter(key=>lockKeys.includes(key)));
-    const next={...player,worldMode:'free',pendingLocation:'',creationMethod:'random',quickBuildId:'',buildModified:false,
+    const customChoices=Object.fromEntries(customEntries(player)
+      .filter(row=>locked.has(customTypes[row.key].field))
+      .map(row=>[row.key,{...player.customChoices[row.key]}]));
+    const next={...player,worldMode:'free',customChoices,
+      initialRealm:locked.has('initialRealm')?player.initialRealm:defaultRealm,
+      opportunityId:locked.has('opportunityId')?player.opportunityId:'none',pendingLocation:'',creationMethod:'random',quickBuildId:'',buildModified:false,
       randomSeed:seed,randomLocks:[...locked],creationExplicit:{...player.creationExplicit},
       bloodlinePurity:'common',bloodlineAwakening:'dormant',bodyId:'ordinary',relationshipId:'solo',
       talents:[],freeTalents:[],traitIds:[],douqiAttributes:[],woodAffinity:false,baseStats:{}};
@@ -457,14 +609,14 @@
     if(!player.ageEdited&&!next.creationExplicit.age&&(next.age===''||player.randomPreview))next.age=generatedAge;
     if(!next.creationExplicit.gender)next.gender=sample(['male','female']);
     const listFor=(key,list)=>locked.has(key)?list.filter(x=>x.id===player[key]):list;
-    for(const [key,list] of Object.entries({familyId:familyOptions,fateId:fateOptions,pastId:pastOptions,
-        opportunityId:opportunityOptions,startLocation:places,starterKit:kits})){
+    for(const [key,list] of Object.entries({familyId:familyOptions,fateId:fateOptions,startLocation:places(),starterKit:kits})){
       const chosen=sample(listFor(key,list));
       if(!chosen)return {error:'锁定的选项无效，请检查后再换签'};
       next[key]=chosen.id;
     }
     const jobs=listFor('identity',catalog.identities.filter(x=>allowedIdentity(next,x.id)));
-    const available=next.points+10;
+    const reserved=spent({...next,race:'human',identity:'wanderer'},catalog);
+    const available=next.points+10-reserved;
     const racesAllowed=listFor('race',catalog.races.filter(x=>allowedRace(next,x.id)));
     const race=sample(racesAllowed.filter(r=>jobs.some(j=>j.cost+r.cost<=available)));
     if(!race)return {error:'锁定的种族或出身不符合当前预算或资格要求，请调整后再换签'};
@@ -473,8 +625,11 @@
     const left=()=>next.points-spent(next,catalog);
     const negative=traitOptions.filter(x=>x.kind==='negative');
     if(left()<0||random()<.35)next.traitIds.push(sample(negative).id);
-    if(left()<0&&next.pastId!=='meridian_loss')next.bodyId='damaged_meridians';
+    if(left()<0)next.bodyId='damaged_meridians';
     if(left()<0)return {error:'锁定项合计超出当前预算，请调整后再换签'};
+    const affordable=list=>{const budget=left();return list.filter(x=>x.cost<=budget);};
+    if(!locked.has('opportunityId'))next.opportunityId=sample(affordable(opportunityOptions)).id;
+    if(!locked.has('initialRealm'))next.initialRealm=sample(affordable(realmOptions)).label;
     const stats=['strength','agility','endurance','douqi','soul','speed'];
     for(const key of stats)next.baseStats[key]=0;
     const count=Math.min(left(),30);
@@ -483,7 +638,6 @@
     next.douqiAttributes=[isAlchemy(next)?'fire':sample(attrs).id];
     next.woodAffinity=isAlchemy(next)||(next.douqiAttributes[0]==='fire'&&random()<.5);
     if(isFree(next)&&left()>=10&&random()<.25)next.douqiAttributes.push(sample(attrs.filter(x=>!next.douqiAttributes.includes(x.id))).id);
-    const affordable=list=>{const budget=left();return list.filter(x=>x.cost<=budget);};
     next.bloodlinePurity=sample(affordable(bloodlinePurityOptions)).id;
     next.bloodlineAwakening=sample(affordable(bloodlineAwakeningOptions).filter(x=>x.id!=='awakened'||next.bloodlinePurity!=='common')).id;
     if(next.bodyId==='ordinary')next.bodyId=sample(affordable(bodyOptions).filter(x=>canUseBody(next,x.id))).id;
@@ -506,5 +660,7 @@
     if(plan.error)return false;
     return Object.assign(player,plan.next);
   }
-  return {races,identities,places,kits,chapters,legacyChapterIds,familyOptions,fateOptions,pastOptions,opportunityOptions,creationMethods,quickBuilds,bloodlinePurityOptions,bloodlineAwakeningOptions,bodyOptions,traitOptions,relationshipOptions,isFree,allowedRace,allowedIdentity,allowedAttr,allowedTalent,isAlchemy,hasAlchemy,canUseBody,canUseRelationship,relationshipRequirement,avatars,genderText,isMinor,clearIntimateFields,quickPlan,ageText,personalSelectionIssues,randomPlan,exclusion,ledger,spent,performance,validate,initialState,storyLead,openingFor,localOpening,draftSummary,creationEffects,relationshipFor,bloodlineSummary,applyQuickBuild,randomize,chapterIndex,chapterId,legacyStepForChapter,normalizeDraft,syncDraft};
+  return {races,identities,get places(){return places();},worldData,kits,kitFor,chapters,legacyChapterIds,
+    realmGroups,realmOptions,realmChoice,defaultRealm,customTypes,customEffects,customValue,customIssue,customEntries,customBonuses,customText,
+    familyOptions,fateOptions,opportunityFor,opportunityText,rewardText,opportunityOptions,creationMethods,quickBuilds,bloodlinePurityOptions,bloodlineAwakeningOptions,bodyOptions,traitOptions,relationshipOptions,isFree,allowedRace,allowedIdentity,allowedAttr,allowedTalent,isAlchemy,hasAlchemy,canUseBody,canUseRelationship,relationshipRequirement,avatars,genderText,isMinor,clearIntimateFields,quickPlan,ageText,personalSelectionIssues,randomPlan,exclusion,ledger,spent,performance,validate,initialState,storyLead,openingFor,localOpening,draftSummary,creationEffects,relationshipFor,bloodlineSummary,applyQuickBuild,randomize,chapterIndex,chapterId,legacyStepForChapter,normalizeDraft,syncDraft};
 });

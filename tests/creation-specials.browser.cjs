@@ -7,10 +7,11 @@ module.exports = async function creationSpecials({a,send,until}) {
   await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true},a.sessionId);
   await a.run("(()=>{startNewGame();CreationUI.go('bloodline',true);})()");
 
-  const extendedChapterIndicators=await a.run("(()=>{CreationUI.go(0,true);return ['fate','past','opportunity'].map(id=>{CreationUI.go(id,true);const active=document.querySelector('#creation-steps [aria-current=step]');CreationUI.pick(id==='fate'?'fateId':id==='past'?'pastId':'opportunityId',id==='fate'?'omens':id==='past'?'hard_practice':'guard_token');const afterPick=document.querySelector('#creation-steps [aria-current=step]');return {id,active:active?.dataset.chapter,afterPick:afterPick?.dataset.chapter,chapter:CreationUI.currentChapter()};});})()");
+  await until(()=>a.run('CreationRules.places.length>300'),'full birthplace directory');
+  assert.deepEqual(await a.run('[CreationRules.chapters.length,!!document.querySelector("[data-chapter=past]"),GameState.player.pastId===undefined]'),[9,false,true]);
+  const extendedChapterIndicators=await a.run("(()=>{CreationUI.go(0,true);return ['fate','opportunity'].map(id=>{CreationUI.go(id,true);const active=document.querySelector('#creation-steps [aria-current=step]');CreationUI.pick(id==='fate'?'fateId':'opportunityId',id==='fate'?'omens':'guard_token');const afterPick=document.querySelector('#creation-steps [aria-current=step]');return {id,active:active?.dataset.chapter,afterPick:afterPick?.dataset.chapter,chapter:CreationUI.currentChapter()};});})()");
   assert.deepEqual(extendedChapterIndicators,[
     {id:'fate',active:'fate',afterPick:'fate',chapter:'fate'},
-    {id:'past',active:'past',afterPick:'past',chapter:'past'},
     {id:'opportunity',active:'opportunity',afterPick:'opportunity',chapter:'opportunity'}
   ]);
   await a.run("CreationUI.go('bloodline',true)");
@@ -104,18 +105,20 @@ async function refreshChecks(a,send){
     $('#creation-negative-traits [data-choice=shaky_hand]').click();
     check(player.pointsSpent===18&&$('#creation-effect-summary').innerText.includes('速度 85 → 87')&&
       $('#creation-effect-summary').innerText.includes('90% → 86%'),'combat delta');
-    ui.go('past');
-    $('#creation-past [data-choice=echo_cave]').click();
-    check($('#creation-past [aria-pressed=true]').innerText.includes('辨音'),'past impact');
-    ui.go('opportunity');
-    check($('#creation-opportunity [data-choice=stone_rubbing]').innerText.includes('呼应前尘'),'missing evidence');
-    $('#creation-opportunity [data-choice=stone_rubbing]').click();
+    ui.go('fate');creationNext();
+    check(ui.currentChapter()==='opportunity'&&$('#creation-progress-label').textContent==='08 / 09','chapter count');
+    creationPrev();check(ui.currentChapter()==='fate','back to fate');creationNext();
+    const card=$('#creation-opportunity [data-choice=skill_scroll]');
+    check(card.innerText.includes('18 点')&&card.innerText.includes('缺下卷'),'grade or price');
+    card.click();check(player.pointsSpent===36,'opportunity debit');
+    $('#creation-opportunity [data-choice=wood_core]').click();
+    check(player.pointsSpent===26,'opportunity refund');
     ui.go('enter');
     $('.creation-opening-preview summary').click();
-    check($('.creation-opening-preview').innerText.includes('照着石拓敲出暗号'),'opening lead');
+    check($('.creation-opening-preview').innerText.includes('二阶木系魔核×1'),'opening lead');
   });
   const session=a.sessionId;
-  for(const [width,height] of [[1366,768],[320,480],[390,844]]){
+  for(const [width,height] of [[1366,768],[1051,889],[320,480],[390,844]]){
     const touch=width<500;
     await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:touch},session);
     await send('Emulation.setTouchEmulationEnabled',{enabled:touch},session);
@@ -125,7 +128,7 @@ async function refreshChecks(a,send){
         node.scrollIntoView({block:'center',behavior:'instant'});
         await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
         const r=node.getBoundingClientRect(),x=Math.floor(r.left+r.width/2),y=Math.floor(r.top+r.height/2);
-        if(!node.contains(document.elementFromPoint(x,y)))throw Error('unreachable '+sel+' at '+x+','+y);
+        if(!node.contains(document.elementFromPoint(x,y))&&!(node.matches('.birth-pin')&&document.elementFromPoint(x,y)?.closest('.birth-pin')))throw Error('unreachable '+sel+' at '+x+','+y);
         return {x,y};
       },selector);
       if(touch){
@@ -138,13 +141,27 @@ async function refreshChecks(a,send){
     await run(async()=>{
       const map=document.querySelector('#creation-places');
       await map.querySelector('img').decode();
-      if(map.querySelectorAll('button').length!==3||map.clientHeight<170)throw Error('map area');
+      if(map.querySelectorAll('button').length!==DoupoWorldData.nodes.filter(n=>n.scene==='world').length||map.clientHeight<170)throw Error('map area');
       for(const button of map.querySelectorAll('button')){
         const r=button.getBoundingClientRect(),m=map.getBoundingClientRect();
-        if(r.left<m.left||r.right>m.right||r.top<m.top||r.bottom>m.bottom||r.height<44)throw Error('clipped pin');
+        const node=DoupoWorldData.nodes.find(n=>n.id===button.dataset.choice);
+        if(Math.abs((r.left+r.width/2-m.left)/m.width*100-node.x)>.1||Math.abs((r.top+r.height/2-m.top)/m.height*100-node.y)>.1||r.height<44)throw Error('misplaced pin');
       }
+      const search=document.querySelector('#creation-place-search');
+      search.value='不存在的地方';search.dispatchEvent(new Event('input'));
+      if(!document.querySelector('#creation-place-results').innerText.includes('没有匹配'))throw Error('empty search');
+      search.value='丹城';search.dispatchEvent(new Event('input'));
     });
-    for(const id of ['qingshan','shimo','wutan']){
+    await click('[data-place="holy-pill"]');
+    await run(()=>{
+      if(!document.querySelector('#creation-pin-holy-pill.selected')||GameState.player.startLocation!=='wutan')throw Error('search preview');
+    });
+    await click('#creation-cancel-place');
+    await click('.birth-search button');
+    await run(()=>{
+      if(document.querySelector('#creation-place-search').value||GameState.player.pendingLocation)throw Error('cancel or clear');
+    });
+    for(const id of ['qingshan','shimo','tianya','holy-pill','wutan']){
       const prior=await a.run('GameState.player.startLocation');
       await click('#creation-pin-'+id);
       assert.deepEqual(await a.run('[GameState.player.startLocation,GameState.player.pendingLocation,document.querySelector("#creation-places [aria-pressed=true]").dataset.choice]'),[prior,id,id]);
@@ -167,7 +184,7 @@ async function refreshChecks(a,send){
   }
   await send('Emulation.setTouchEmulationEnabled',{enabled:false},session);
   assert.equal(await run(storage),before);
-  console.log('Passed: zero ledger, five talent tiers, distinct orbs, linked clues and mouse/touch birthplace changes');
+  console.log('Passed: zero ledger, five talent tiers, distinct orbs, graded rewards and mouse/touch birthplace changes');
 }
 
 async function lifecycle(a,send,until){
@@ -177,10 +194,11 @@ async function lifecycle(a,send,until){
     await send('Page.reload',{},a.sessionId);
     await until(()=>a.run('performance.timeOrigin!=='+origin+' && typeof tavernState!=="undefined" && !tavernState.isLoading && !!db && GameTabs.canWrite()'),'creation reload');
   }
-  function enter(method,age,name){
+  async function enter(method,age,name){
     const byId=id=>document.getElementById(id);
     const fill=(id,value)=>{const box=byId(id);box.value=value;box.dispatchEvent(new Event('input',{bubbles:true}));};
     startNewGame();
+    await FeatureModules.ensureShared('birthplaces');
     const mode=['custom','quick','random'].indexOf(method);
     byId('creation-methods').children[mode].click();
     fill('input-name',name);fill('input-age',age);
@@ -310,24 +328,102 @@ async function lifecycle(a,send,until){
   console.log('Passed: cancelled view, Dexie rollback, single retry, previous saves and 400-digit age');
   for(const [index,age] of ages.slice(0,-1).entries()){
     await run(enter,['custom','quick','random'][index%3],age,'旅人'+index);
-    const destination=await run(async()=>{
-      const places=CreationRules.places;
-      const old=places.findIndex(x=>x.id===GameState.player.startLocation),place=places[(old+1)%places.length];
-      document.getElementById('creation-pin-'+place.id).click();
+    const destination=await run(async index=>{
+      const ui=CreationUI,p=GameState.player;
+      const realm=['斗之气·一段','斗王·六星','斗尊·巅峰九转','半圣·高阶','斗帝'][index];
+      ui.go('destiny',true);ui.difficulty('unlimited');
+      ui.go('foundation',true);
+      const select=(id,value)=>{
+        const field=document.getElementById(id);
+        field.value=value;field.dispatchEvent(new Event('change'));
+      };
+      select('creation-realm-major',realm.split('·')[0]);
+      if(realm!=='斗帝')select('creation-realm-minor',realm);
+      else if(document.getElementById('creation-realm-minor'))throw Error('invented emperor subdivisions');
+      if(p.initialRealm!==realm)throw Error('realm lost '+realm);
+      const expected=BattleRules.deriveStats(p).maxHp;
+      ui.go('enter');
+      const place=CreationRules.places.find(x=>x.id===['capital','holy-pill','wutan-market','ancient-city','zhongzhou'][index]);
+      const search=document.querySelector('#creation-place-search');
+      search.value=place.name.slice(0,2);search.dispatchEvent(new Event('input'));
+      document.querySelector('[data-place="'+place.id+'"]').click();
+      if(!document.querySelector('#creation-pin-'+place.id+'.selected'))throw Error('pin not located');
       document.getElementById('creation-confirm-place').click();
+      if(!document.querySelector('.creation-review').textContent.includes(realm))throw Error('preview realm');
       await confirmCreation();
       if(GameState.player.worldMode!=='free'||WorldState.specificSpot!==place.spot||
-        !getActiveChat().messages.at(-1).content.includes(place.opening))throw Error('mismatched birth location');
-      return place.id;
-    });
+        !getActiveChat().messages.at(-1).content.includes(place.opening)||!getActiveChat().messages.at(-1).content.includes(realm))
+        throw Error('mismatched birth location or realm');
+      return [place.id,realm,expected];
+    },index);
     await reload();
     assert.deepEqual(await run(async()=>{
       await FeatureRuntime.ensureConversation();WorldMapBridge.ensure();
-      return [GameState.player.startLocation,GameState.player.exploration.locationId,GameState.player.worldMode,'pendingLocation' in GameState.player];
-    }),[destination,destination,'free',false]);
+      const p=GameState.player;
+      return [p.startLocation,p.exploration.locationId,p.worldMode,'pendingLocation' in p,p.realm,BattleRules.deriveStats(p).maxHp];
+    }),[destination[0],destination[0],'free',false,...destination.slice(1)]);
     assert.deepEqual(await a.run('[GameState.player.age,getActiveChat().messages[0].content.includes("年龄："+GameState.player.age+"岁"),GameState.player.genderLabel]'),[age,true,'云游者']);
   }
   console.log('Passed: numeric inputs, custom title and exact age round trips');
+  await run(enter,'custom','26','自定旅人');
+  const signed=await run(async()=>{
+    const ui=CreationUI,p=GameState.player;
+    const check=(ok,label)=>{if(!ok)throw Error(label);};
+    ui.go('destiny',true);ui.difficulty('normal');
+    ui.go('bloodline',true);ui.pick('race','human');
+    function write(key,rank,effect){
+      const config=CreationRules.customTypes[key];
+      ui.go(config.chapter,true);
+      const editor=document.querySelector('#custom-'+key);
+      editor.open=true;
+      const form=editor.querySelector('form');
+      const set=(name,value)=>{
+        const field=form.elements.namedItem(name);field.value=value;
+        field.dispatchEvent(new Event('input',{bubbles:true}));
+      };
+      set('name','青竹'+config.title);set('desc','竹林小院传下的'+config.title);
+      set('rank',String(rank));set('effect',effect);
+      const quote=CreationRules.customValue(key,{rank,effect});
+      check(form.querySelector('output').textContent.includes(quote.cost+' 点'),'missing quote '+key);
+      form.querySelector('[type=submit]').click();
+    }
+    ui.go('foundation',true);ui.preset('balanced');
+    ui.setRealm('斗师',true);check(p.pointsSpent===78,'realm purchase');
+    ui.setRealm('斗帝',true);check(p.pointsSpent===78&&p.initialRealm==='斗师·一星','realm budget bypass');
+    ui.setRealm('斗之气·三段');check(p.pointsSpent===30,'realm refund');
+    write('family',1,'gold');check(p.pointsSpent===32,'family debit');
+    write('family',3,'gold');check(p.pointsSpent===36,'family delta');
+    document.querySelector('#custom-family [onclick*="clearCustom"]').click();
+    check(p.pointsSpent===30&&!p.customChoices.family,'clear');
+    write('family',1,'herbs');ui.pick('familyId','fallen_house');check(p.pointsSpent===30,'preset refund');
+    for(const [key,effect] of Object.entries({bloodline:'hp',family:'gold',origin:'gold',foundation:'hp',talent:'pa',body:'pd',fate:'dp',opportunity:'core',kit:'food'})){
+      write(key,2,effect);check(p.customChoices[key]?.rank===2,'custom '+key);
+    }
+    check(p.pointsSpent===88&&p.performanceStats.hp===140&&p.performanceStats.dp===120,'wrong custom totals '+p.pointsSpent);
+    write('opportunity',5,'core');
+    check(p.customChoices.opportunity.rank===2&&p.pointsSpent===88,'over-budget edit accepted');
+    ui.cancelCustom('opportunity');
+    ui.go('family',true);
+    check(document.querySelector('#custom-family [name=name]').value==='青竹家世','edit lost');
+    ui.go('enter');
+    check(document.querySelector('#creation-content').scrollWidth<=document.querySelector('#creation-content').clientWidth+1,'custom overflow');
+    check(document.querySelector('.creation-opening-preview').textContent.includes('青竹命格'),'custom preview');
+    const signature=JSON.stringify(p.customChoices);
+    await confirmCreation();
+    check(GameState.phase==='game'&&Economy.gold===45,'custom funds');
+    for(const entry of Object.values(p.customChoices))check(getActiveChat().messages[0].content.includes(entry.desc),'custom intro');
+    return signature;
+  });
+  await reload();
+  await run(async signature=>{
+    const p=GameState.player;
+    if(JSON.stringify(p.customChoices)!==signature||Economy.gold!==45||p.pointsSpent!==88||p.performanceStats.hp!==140||
+        BattleRules.deriveStats(p).maxHp!==436||!p.inventory.some(i=>i.name==='二阶木系魔核'&&i.qty===2)||
+        !p.inventory.some(i=>i.name==='干粮'&&i.qty===6))throw Error('invalid loaded custom life');
+    await switchGameView('summary');
+    if(!document.getElementById('creation-record')?.textContent.includes('青竹根骨'))throw Error('missing creation record');
+  },signed);
+  console.log('Passed: nine custom editors, adjustment, clear, refund, overrun prevention, real rewards and restored record');
   await run(enter,'quick','17','模型重试旅人');
   await run(async()=>{
     const original=window.fetch;

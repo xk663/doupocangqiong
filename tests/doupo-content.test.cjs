@@ -6,9 +6,9 @@ const crypto=require('node:crypto');
 const content=require('../assets/js/doupo-content.js');
 const userFlames=require('../assets/js/user-flames.js');
 
-// SHA-256 of JSON.stringify for each catalogue evaluated from its original index.html declaration.
-const originalHashes={
-  "DIFFICULTY": "c5b5abed56ac2c6795ee5022cedfb06c0ee6f4613f44539be491e57b7e3a6282",
+// Catalogue snapshots include the revised unlimited budget and the complete tier ladder.
+const catalogueHashes={
+  "DIFFICULTY": "0a87998409a9de0c467af5b916e1480be38e70ed0c2de1b173a9455e75f09fa9",
   "RACES": "b528dde6be0257fdb4b2a1ca84f2ee47c354b3ca0ed418b14a56882d482556a8",
   "IDENTITIES": "704a3e22c54fd117337e1c14c73032c97e6795b8736f47a8759a5624b75f388d",
   "STAT_CONFIG": "ed53099779c04669850a56c83e9823dae0a6d1e62ff698cd87a153902e885874",
@@ -21,15 +21,15 @@ const originalHashes={
   "HEAVENLY_FLAMES": "bc415965f65c37a2b4f39faad11da274c34da69957e87f893bb9c13e33206822",
   "MARKET_ITEMS": "4ddcbd1e9fe913f41897e925e411167625b8fd79a6615000491b77c5c50b5a1d",
   "MARKET_LOCATIONS": "3a027daed41d0f5aa46a360a8d3105143834357c8717a3953217fe51263ecdfa",
-  "DOUQI_REALMS": "1f111ae3a38f36caf9f49945583759dbcff796c3f7eb04f19fdae0ed44316695",
+  "DOUQI_REALMS": "cbc4de0050c212b6c146c90aa32c0879ab54bdac51e280521a66c42352e70811",
   "NPC_DYNAMIC_RULES": "3ca4ebee3cf5722896880d14d129132c505471e0fa0606352e36e3b0e8ed2f22",
   "DEFAULT_STYLE_GUIDE": "8a6f08c8497c19a8405129f7e73f7e36969e6c2c932bfba581eb0b8bad27191b"
 };
 const originalMedia=[];
 
-test('every extracted catalogue preserves the original values, ordering, numbers and text',()=>{
-  assert.deepEqual(Object.keys(content),Object.keys(originalHashes));
-  for(const [name,digest]of Object.entries(originalHashes))assert.equal(crypto.createHash('sha256').update(JSON.stringify(content[name])).digest('hex'),digest,name);
+test('catalogues match the reviewed values, ordering, numbers and text',()=>{
+  assert.deepEqual(Object.keys(content),Object.keys(catalogueHashes));
+  for(const [name,digest]of Object.entries(catalogueHashes))assert.equal(crypto.createHash('sha256').update(JSON.stringify(content[name])).digest('hex'),digest,name);
 });
 
 test('browser and CommonJS content use the same supplied flame data without any live game or media runtime',()=>{

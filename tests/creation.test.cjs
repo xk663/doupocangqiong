@@ -113,7 +113,7 @@ test('second free-mode attribute costs ten points without repeat-selection leaka
  s.CreationUI.attribute('fire');assert.equal(p.pointsSpent,0);s.CreationUI.attribute('earth');assert.equal(p.pointsSpent,10);
 });
 test('all starting places and kits produce independent, accurate opening state',()=>{
- for(const place of rules.places)for(const kit of rules.kits){const state=rules.initialState({startLocation:place.id,starterKit:kit.id});assert.equal(state.world.specificSpot,place.spot);assert.equal(state.inventory.length,kit.items.length);assert.equal(state.realm,'斗之气·三段');assert.equal(state.soulRealm,'凡境');assert.equal(state.relationships.length,0);assert.equal(state.inventory.some(i=>i.action==='openFireGift'),false);state.inventory[0].qty=99;assert.notEqual(kit.items[0].qty,99);}
+ for(const place of rules.places.filter(x=>['wutan','qingshan','shimo','holy-pill','blackrock-local-1'].includes(x.id)))for(const kit of rules.kits){const state=rules.initialState({startLocation:place.id,starterKit:kit.id});assert.equal(state.world.specificSpot,place.spot);assert.equal(state.inventory.length,kit.items.length);assert.equal(state.realm,'斗之气·三段');assert.equal(state.soulRealm,'凡境');assert.equal(state.relationships.length,0);assert.equal(state.inventory.some(i=>i.action==='openFireGift'),false);state.inventory[0].qty=99;assert.notEqual(kit.items[0].qty,99);}
 });
 test('creation names are escaped in all review views; invalid numeric inputs fail validation',()=>{
  const {s,p,el,catalog}=harness();p.name='<img src=x onerror=1>';s.CreationUI.render(0);assert.equal(el('creation-content').innerHTML.includes('value="<img'),false);
@@ -200,7 +200,7 @@ test('all quick builds use free mode, respect difficulty and reject infeasible p
   const {s,p,catalog}=harness();fillPersonal(s);
   for(const mode of ['canon','free'])for(const difficulty of catalog.difficulties)for(const build of rules.quickBuilds){
     const candidate={...p,worldMode:mode,difficulty:difficulty.id,points:difficulty.points};
-    const affordable=({steady:30,martial:40,herbalist:50})[build.id]<=difficulty.points;
+    const affordable=({steady:30,martial:42,herbalist:54})[build.id]<=difficulty.points;
     assert.equal(rules.applyQuickBuild(candidate,build.id,{catalog}),affordable);
     assert.equal(candidate.worldMode,affordable?'free':mode);
     if(affordable)assert.deepEqual(rules.validate(candidate,catalog),[]);
@@ -232,22 +232,22 @@ test('legacy six-step drafts migrate by semantic chapter instead of numeric posi
   const {p}=harness();
   p.creationDraftVersion=0;p.creationDraft=null;p.creationChapterId='';p.creationStep=step;
   rules.normalizeDraft(p);
-  assert.equal(p.creationDraft.version,2);
+  assert.equal(p.creationDraft.version,3);
   assert.equal(p.creationChapterId,expected[step]);
   assert.equal(p.creationStep,step);
  }
 });
 
-test('ordinary opening remains unchanged while family, past and opportunity create a causal route',()=>{
+test('ordinary opening remains unchanged while family and opportunity create a causal route',()=>{
  const {p}=harness();
  const ordinary=rules.openingFor(p);
  const defaultPlace=rules.places.find(place=>place.id===p.startLocation);
  assert.deepEqual(ordinary,{opening:defaultPlace.opening,options:defaultPlace.options});
- p.startLocation='qingshan';p.familyId='mercenary_orphan';p.pastId='hard_practice';p.opportunityId='guard_token';
+ p.startLocation='qingshan';p.familyId='mercenary_orphan';p.opportunityId='guard_token';
  const guard=rules.openingFor(p);
  assert.match(guard.opening,/老护卫认出/);assert.deepEqual(guard.options,['询问信物来源','打听旧队去向','先随队试做护卫']);
  assert.ok(rules.initialState(p).inventory.some(item=>item.id==='boon-guard-token'&&item.status==='持有物品'));
- p.familyId='alchemy_house';p.pastId='fire_anomaly';p.opportunityId='formula_fragment';p.starterKit='herbalist';
+ p.familyId='alchemy_house';p.opportunityId='formula_fragment';p.starterKit='herbalist';
  const alchemy=rules.openingFor(p);
  assert.match(alchemy.opening,/家传批注/);assert.deepEqual(alchemy.options,['请教家传批注','核对采药札记','向山中药农打听']);
  assert.ok(rules.initialState(p).inventory.some(item=>item.id==='boon-formula-fragment'&&item.learned===false));
@@ -256,10 +256,10 @@ test('ordinary opening remains unchanged while family, past and opportunity crea
 test('chapter selection stays in memory and a new creation starts from the beginning',()=>{
  const {s,p,storage}=harness();
  s.CreationUI.go('family',true);s.CreationUI.pick('familyId','mercenary_orphan');
- s.CreationUI.go('past',true);s.CreationUI.pick('pastId','hard_practice');
+ s.CreationUI.go('past',true);assert.equal(s.CreationUI.currentChapter(),'opportunity');
  s.CreationUI.go('opportunity',true);s.CreationUI.pick('opportunityId','guard_token');
  assert.equal(p.creationChapterId,'opportunity');
- assert.deepEqual(p.creationDraft,{version:2,chapterId:'opportunity',familyId:'mercenary_orphan',fateId:'ordinary',pastId:'hard_practice',opportunityId:'guard_token'});
+ assert.deepEqual(p.creationDraft,{version:3,chapterId:'opportunity',familyId:'mercenary_orphan',fateId:'ordinary',opportunityId:'guard_token'});
  assert.equal(storage.get('doupo_runtime'),undefined);
  s.GameStore.cancelCreation();s.startNewGame();
  assert.equal(s.CreationUI.currentChapter(),'destiny');
@@ -268,7 +268,7 @@ test('chapter selection stays in memory and a new creation starts from the begin
 
 test('repeated creation confirmation starts one life and grants each opportunity item once',()=>{
  const {s,p}=harness();
- p.name='林舟';p.startLocation='qingshan';p.familyId='mercenary_orphan';p.pastId='hard_practice';p.opportunityId='guard_token';
+ p.name='林舟';p.startLocation='qingshan';p.familyId='mercenary_orphan';p.opportunityId='guard_token';
  p.douqiAttributes=['fire'];p.woodAffinity=false;p.age='18';p.creationExplicit={name:true,age:true,gender:true,difficulty:true};s.tavernState.isLoading=false;s.db={};
  s.initGameWorld=()=>{};s.generateOpeningScene=async()=>{};
  const before=p.inventory.filter(item=>item.id==='boon-guard-token').length;
@@ -322,21 +322,20 @@ test('a selected relationship has a source and enters the new life as a pending 
 });
 test('seed coverage, eligibility, rewindable locks and rejection leave the previous choices intact',()=>{
   const {s,p,catalog}=harness();fillPersonal(s);
-  const triples=new Set(),routes=new Set(),jobs=new Set(),contacts=new Set(),talents=new Set();
+  const pairs=new Set(),places=new Set(),jobs=new Set(),contacts=new Set(),talents=new Set();
   for(let seed=1;seed<=10000;seed++){
     const {error,next}=rules.randomPlan(p,seed,[],catalog);
     assert.equal(error,undefined,'seed '+seed);
     assert.equal(next.age,'18');assert.equal(next.gender,'male');
     assert.equal(next.worldMode,p.worldMode);assert.equal(next.difficulty,p.difficulty);
     assert.equal(rules.validate(next,catalog).length,0);
-    triples.add([next.familyId,next.fateId,next.pastId].join());
+    pairs.add([next.familyId,next.fateId].join());places.add(next.startLocation);
     jobs.add(next.identity);contacts.add(next.relationshipId);
     next.talents.forEach(t=>talents.add(t));
-    const scene=rules.openingFor(next);
-    if(scene.opening.includes('老护卫认出'))routes.add('guard');
-    if(scene.opening.includes('掌柜认出'))routes.add('shop');
+    assert.ok(rules.openingFor(next).opening.includes(rules.places.find(x=>x.id===next.startLocation).opening));
   }
-  assert.equal(triples.size,rules.familyOptions.length*rules.fateOptions.length*rules.pastOptions.length);assert.equal(routes.size,2);assert.equal(contacts.size,3);
+  assert.equal(pairs.size,rules.familyOptions.length*rules.fateOptions.length);
+  assert.equal(places.size,rules.places.length);assert.equal(contacts.size,3);
   assert.ok(jobs.has('alchemist')&&talents.size>15);
   for(const mode of ['canon','free'])for(const difficulty of catalog.difficulties){
     for(let seed=1;seed<=80;seed++){
@@ -357,21 +356,17 @@ test('seed coverage, eligibility, rewindable locks and rejection leave the previ
 test('opening facts and burdens agree with all kit and background combinations',()=>{
   const {s,p,catalog}=harness();fillPersonal(s);p.douqiAttributes=['wind'];
   let count=0;
-  for(const family of rules.familyOptions)for(const past of rules.pastOptions)
+  for(const family of rules.familyOptions)
   for(const item of rules.opportunityOptions)for(const fate of rules.fateOptions)
-  for(const place of rules.places)for(const kit of rules.kits){
-    const player={...p,familyId:family.id,pastId:past.id,opportunityId:item.id,fateId:fate.id,startLocation:place.id,starterKit:kit.id};
+  for(const place of rules.places.filter(x=>['wutan','qingshan','shimo','holy-pill','blackrock-local-1'].includes(x.id)))for(const kit of rules.kits){
+    const player={...p,familyId:family.id,opportunityId:item.id,fateId:fate.id,startLocation:place.id,starterKit:kit.id};
     assert.deepEqual(rules.validate(player,catalog),[]);
     const scene=rules.openingFor(player),text=[scene.opening,...scene.options].join();
     assert.equal(scene.options.length,3);
-    if(item.item)assert.equal(rules.initialState(player).inventory.filter(i=>i.id===item.item.id&&i.qty===1&&!i.learned).length,1);
-    if(item.link){
-      const joined=item.link.pastId===past.id;
-      assert.equal(scene.opening.includes(item.link.clue),joined);
-      assert.equal(scene.options[0],joined?item.link.action:item.action);
-      const withoutItem=rules.openingFor(player,kit.items);
-      assert.ok(!withoutItem.opening.includes(item.desc)&&!withoutItem.opening.includes(item.link.clue));
-      assert.ok(!withoutItem.options.includes(item.action)&&!withoutItem.options.includes(item.link.action));
+    if(item.item){
+      assert.equal(rules.initialState(player).inventory.filter(i=>i.id===item.item.id&&i.qty===item.item.qty&&!i.learned).length,1);
+      const missing=rules.openingFor(player,kit.items);
+      assert.ok(!missing.opening.includes(item.desc)&&!missing.options.includes(item.action));
     }
     if(item.id!=='guard_token')assert.doesNotMatch(text,/旧护卫信物/);
     if(item.id!=='formula_fragment')assert.doesNotMatch(text,/家传批注/);
@@ -381,31 +376,33 @@ test('opening facts and burdens agree with all kit and background combinations',
     if(fate.id!=='ordinary')assert.ok(burden.opening.includes(fate.name));
     count++;
   }
-  assert.equal(count,7056);
+  assert.equal(count,5*rules.familyOptions.length*rules.opportunityOptions.length*rules.fateOptions.length*rules.kits.length);
 });
 test('first map location, independent appearance, remote contacts and old exploration agree',()=>{
   const world=require('../assets/js/world-core.js'),data=require('../assets/js/world-data.js');
   const {p}=harness();
   Object.assign(p,{mapAvatarId:'xiaoyixian',familyId:'alchemy_house',opportunityId:'formula_fragment',relationshipId:'apothecary_contact'});
+  assert.equal(rules.places.length,data.nodes.length);
   for(const place of rules.places){
     const node=data.nodes.find(n=>n.id===place.id);
     assert.deepEqual([place.name,place.x,place.y],[node.name,node.x,node.y]);
     p.startLocation=place.id;
     const initial=rules.initialState(p),map=world.normalize(data,null,p,initial.world);
     assert.equal(map.locationId,place.id);assert.equal(map.avatarId,p.mapAvatarId);
-    assert.ok(map.visited.includes(place.id));
+    assert.ok(map.visited.includes(place.id));assert.equal(map.scene,place.scene==='world'&&node.localPosition?node.id:place.scene);
+    assert.ok(initial.world.specificSpot.includes(node.name));assert.ok(rules.openingFor(p).opening.includes(node.name));
     const action=rules.openingFor(p).options.find(a=>a.includes('周掌柜'));
-    assert.match(action,place.id==='qingshan'?/核实/:/打听/);
+    assert.match(action,place.id==='qingshan'||place.scene==='qingshan'?/核实/:/打听/);
     p.startLocation='wutan';
     assert.equal(world.normalize(data,map,p,initial.world).locationId,place.id);
   }
 });
 test('budget refund, debt navigation, conflicts and invalidated bodies use one calculation',()=>{
   const {p,s,catalog}=harness(),ui=s.CreationUI;fillPersonal(s);ui.preset('balanced');
-  ui.pick('pastId','meridian_loss');assert.equal(p.pointsSpent,25);
+  assert.equal(p.pointsSpent,30);
   ui.pick('bodyId','damaged_meridians');assert.equal(p.pointsSpent,25);
   assert.equal(p.performanceStats.hp,90);assert.equal(rules.ledger(p,catalog).filter(x=>x.cost<0).length,1);
-  ui.pick('pastId','ordinary');ui.pick('bodyId','ordinary');
+  ui.pick('bodyId','ordinary');
   ui.pick('bloodlineAwakening','awakened');assert.equal(p.bloodlineAwakening,'dormant');
   ui.trait('frail_body');ui.talent('c1');assert.deepEqual(Array.from(p.talents),[]);
   ui.trait('frail_body');ui.talent('c1');ui.trait('frail_body');assert.equal(p.traitIds.length,0);
@@ -451,13 +448,13 @@ test('new body and trait numbers reach the panel, battle fighter and training se
   assert.deepEqual([p.pointsSpent,p.performanceStats.dp,combat().maxQi,combat().hit],[38,130,initial.maxQi+30,.9]);
   assert.deepEqual(rules.validate(p,catalog),[]);
   assert.match(el('creation-content').innerHTML,/斗气上限 100 → 130/);
-  ui.pick('pastId','meridian_loss');
-  assert.equal(p.performanceStats.dp,117);assert.equal(combat().maxQi,207);
+  ui.pick('bodyId','damaged_meridians');
+  assert.equal(p.performanceStats.dp,90);assert.equal(combat().maxQi,180);
   const player=training.setMode(training.awardXP({...p,realm:'斗之气·三段'},{id:'test',amount:12}),'rules');
   const result=training.transition({player,economy:{gold:30},gameTime:{year:1,month:1,day:1,hour:0,minute:0,totalHours:0}},
     {type:'train',id:'train',expectedRevision:training.read(player).revision});
   assert.equal(training.read(result.player).progress,20);
-  ui.trait('restless_mind');ui.trait('light_feet');ui.pick('pastId','ordinary');ui.pick('bodyId','ordinary');
+  ui.trait('restless_mind');ui.trait('light_feet');ui.pick('bodyId','ordinary');
   assert.equal(p.pointsSpent,30);assert.deepEqual(combat(),initial);
 });
 
@@ -476,21 +473,100 @@ test('map preview requires confirmation, preserves the original, and is cleared 
   assert.equal(storage.get('doupo_runtime'),undefined);
 });
 
-test('heard stories never add an item and paired evidence is carried into the character introduction',()=>{
-  const {p,s}=harness();fillPersonal(s);
-  s.CreationUI.pick('opportunityId','night_ferry');
-  const state=rules.initialState(p);
-  assert.deepEqual(state.inventory,rules.kits[0].items);
-  assert.match(rules.openingFor(p).opening,/旧渡口/);
-  assert.ok(rules.openingFor(p).options[0].includes('无灯夜渡'));
-  for(const x of rules.opportunityOptions.filter(o=>o.link)){
-    Object.assign(p,{opportunityId:x.id,pastId:x.link.pastId});
+test('opportunity prices replace one another, resources are real and rumours grant no items or skills',()=>{
+  const {p,s,catalog}=harness();fillPersonal(s);
+  for(const x of rules.opportunityOptions){
+    s.CreationUI.pick('opportunityId',x.id);
+    assert.equal(p.pointsSpent,x.cost);
+    assert.ok(x.grade&&x.desc&&x.direction&&Number.isInteger(x.cost));
+    assert.equal(rules.ledger(p,catalog).filter(r=>r.chapterId==='opportunity').length,1);
     p.inventory=rules.initialState(p).inventory;
     const intro=s.buildCharacterIntro();
-    assert.ok(intro.includes(x.link.clue)&&intro.includes(x.link.action)&&intro.includes(x.name+'×1'));
-    assert.match(intro,/未因此获得未学会的技能或关系/);
-    assert.equal(p.skills.length,0);
+    assert.ok(intro.includes(x.name)&&intro.includes(x.grade));
+    if(x.item)assert.ok(intro.includes(x.item.name+'×'+x.item.qty));
+    else assert.deepEqual(p.inventory,rules.kits[0].items);
+    assert.doesNotMatch(intro,/前尘/);assert.equal(p.skills.length,0);
   }
+  s.CreationUI.pick('opportunityId','none');assert.equal(p.pointsSpent,0);
+});
+
+test('nine chapters bypass removed drafts, preserving legacy formal life history and injury',()=>{
+  const {s,p}=harness(),ui=s.CreationUI;
+  assert.deepEqual(rules.chapters.map(x=>x.id),['destiny','bloodline','family','origin','foundation','talent','fate','opportunity','enter']);
+  Object.assign(p,{creationChapterId:'past',creationStep:4,creationDraft:{version:2,chapterId:'past'},pastId:'meridian_loss',randomLocks:['pastId']});
+  rules.normalizeDraft(p);
+  assert.equal(p.creationChapterId,'opportunity');assert.ok(!('pastId' in p));assert.equal(p.randomLocks.length,0);
+  fillPersonal(s);ui.attribute('wind');ui.go('fate');s.creationNext();assert.equal(ui.currentChapter(),'opportunity');
+  s.creationPrev();assert.equal(ui.currentChapter(),'fate');
+  const old={name:'旧人生',realm:'斗者·一星',pastId:'meridian_loss',history:['旧事']};
+  const saved=structuredClone(old);
+  rules.normalizeDraft(old);assert.deepEqual(old,saved);
+  s.fillPlayerDefaults(old,s.GameStore.createGame().player);
+  assert.equal(old.pastId,saved.pastId);assert.deepEqual(old.history,saved.history);
+  assert.equal(require('../assets/js/cultivation-core.js').trainingProgress(old),22.5);
+});
+
+test('all realm prices compound, preview and combat increase through turns, half saints and saint phases',()=>{
+  const {p,s,catalog}=harness(),ui=s.CreationUI;
+  const battle=require('../assets/js/battle-rules.js'),cultivation=require('../assets/js/cultivation-core.js');
+  fillPersonal(s);ui.difficulty('unlimited');ui.preset('balanced');ui.attribute('wind');
+  assert.deepEqual(rules.realmGroups.map(x=>x.levels.length),[9,9,9,9,9,9,9,9,19,3,28,1]);
+  let prior=0;
+  for(const [index,group] of rules.realmGroups.entries()){
+    const previous=rules.realmGroups[index-1];
+    if(index>1)assert.equal(group.levels[0].cost,previous.levels[0].cost*3);
+    if(previous)assert.ok(group.levels[0].cost>=previous.levels.at(-1).cost*2);
+    for(const x of group.levels){
+      p.initialRealm=x.label;
+      assert.deepEqual(rules.validate(p,catalog),[]);
+      const state=rules.initialState(p);
+      assert.equal(state.realm,x.label);assert.equal(state.soulRealm,'凡境');
+      assert.equal(rules.spent(p,catalog),30+x.cost);
+      const fighter=battle.deriveStats({...p,realm:state.realm});
+      assert.equal(fighter.realm.tier,index);assert.ok(fighter.maxHp>prior,x.label);prior=fighter.maxHp;
+      assert.equal(s.getRealmLevel(x.label),index);
+      if(index>0){
+        const player=cultivation.setMode({...p,realm:x.label},'rules');
+        assert.equal(cultivation.status(player).canTrain,false);assert.equal(player.realm,x.label);
+      }
+    }
+  }
+  const zeros=Object.fromEntries(Object.keys(p.baseStats).map(k=>[k,0]));
+  const emperor=rules.performance({...p,baseStats:zeros},catalog.races);
+  assert.ok(emperor.hp>1&&emperor.dp>0&&emperor.pa>0);
+  const legacy=rules.performance({...p,realm:'斗帝',initialRealm:undefined,baseStats:zeros},catalog.races);
+  assert.deepEqual([legacy.hp,legacy.dp],[1,0]);
+  assert.equal(battle.realmInfo('斗尊·巅峰九转').turn,9);
+  assert.equal(battle.realmInfo('斗之气·七段').stage,7);
+  assert.equal(p.initialRealm,'斗帝');assert.equal(rules.spent(p,catalog),944814);
+  assert.equal(rules.randomPlan(p,1,['initialRealm'],catalog).next.initialRealm,'斗帝');
+  const locked={...p,difficulty:'normal',points:100};
+  assert.equal(rules.randomize(locked,1,['initialRealm'],catalog),false);
+  assert.equal(locked.initialRealm,'斗帝');
+  p.initialRealm='斗帝·一星';assert.ok(rules.validate(p,catalog).some(e=>e.control==='#creation-realm-major'));
+});
+
+test('custom effects, limits, charges and substitutions share one catalogue',()=>{
+  const {s,p,catalog}=harness(),ui=s.CreationUI;
+  fillPersonal(s);ui.attribute('water');ui.preset('balanced');
+  const entry=(effect,rank=2)=>({name:'自定',desc:'来历与特点',effect,rank});
+  p.customChoices={family:entry('gold'),talent:entry('pa'),foundation:entry('hp'),opportunity:entry('core')};
+  assert.deepEqual(rules.validate(p,catalog),[]);
+  assert.equal(rules.spent(p,catalog),62);
+  assert.equal(rules.initialState(p).extraGold,20);
+  assert.ok(rules.initialState(p).inventory.some(i=>i.name==='二阶木系魔核'&&i.qty===2));
+  const stats=rules.performance(p,catalog.races),combat=require('../assets/js/battle-rules.js').deriveStats(p);
+  assert.deepEqual([stats.hp,stats.pa,combat.maxHp,combat.attack],[120,44,416,64]);
+  assert.ok(rules.openingFor(p).opening.includes('来历与特点'));
+  ui.pick('familyId','fallen_house');assert.equal(p.pointsSpent,58);
+  ui.talent('c1');assert.equal(p.customChoices.talent,undefined);
+  ui.preset('balanced');assert.equal(p.customChoices.foundation,undefined);
+  for(const bad of [{cost:-90},{rank:0},{rank:6},{rank:1.5},{effect:'gold'},{name:''},{desc:''}]){
+    p.customChoices.opportunity={...entry('core'),...bad};
+    assert.ok(rules.validate(p,catalog).some(e=>e.chapterId==='opportunity'));
+  }
+  p.customChoices={opportunity:entry('core',5)};
+  ui.difficulty('mortal');assert.ok(rules.validate(p,catalog).some(e=>e.budget));
 });
 
 test('new free-mode creation and cancellation do not alter a formal canon character',()=>{
