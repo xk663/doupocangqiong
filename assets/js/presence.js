@@ -106,8 +106,21 @@
     return {update, interact};
   }
 
+  // Calendar arithmetic is independent of the player's time zone.
+  const shiftDay = (date, offset) => new Date(Date.parse(date + 'T00:00Z') + offset * 86_400_000).toISOString().slice(0,10);
+  const beijingTime = at => new Date(at + 8 * 3_600_000).toISOString().slice(0,16).replace('T',' ');
+  function weekEnding({date, since, days}) {
+    const rows = [];
+    for (let i = 0; i < 7; i++) {
+      const day = shiftDay(date, -i);
+      if (!since || day < since) break;
+      rows.push(days.find(item => item.date === day) || {date:day});
+    }
+    return rows;
+  }
+
   if (typeof module === 'object' && module.exports) {
-    module.exports = {createMonitor, retryDelay};
+    module.exports = {createMonitor, retryDelay, shiftDay, beijingTime, weekEnding};
     return;
   }
   if (!/^https?:$/.test(location.protocol) ||
@@ -117,6 +130,8 @@
   const shell = get('shell'), title = document.getElementById('view-title');
   if (!shell || !title) return;
   const toggle = get('toggle'), panel = get('panel'), close = get('close');
+  const historyView = get('history'), calendar = get('date'), slider = get('hour');
+  const isBooting = () => document.body.inert || document.body.dataset.booting === 'true';
   const onTitle = () => title.classList.contains('active');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const motion = () => !reduced.matches && !title.classList.contains('motion-paused') &&
@@ -137,13 +152,152 @@
     return dot;
   });
 
+  // Only request aggregates while the reader has the panel open. Choosing a date
+  // must never send an extra heartbeat or let a slower, older response win.
+  let report, selection = null, selectedHour, historyRequest, lastSample;
+  function notice(message = '', retry = false) {
+    get('notice').hidden = !message;
+    get('message').textContent = message;
+    get('retry').hidden = !retry;
+  }
+  function clearReport() {
+    report = null;
+    get('active').textContent = get('peak').textContent = '—';
+    get('peak-time').textContent = '';
+    get('open-history').disabled = true;
+    get('results').hidden = true;
+  }
+  function showHour(hour) {
+    const point = report.hours.find(row => row.hour === hour);
+    const label = String(hour).padStart(2,'0') + ' 时';
+    const value = label + (point ? ' · 最高 ' + point.peak + ' 人 · ' + beijingTime(point.peakAt).slice(11) : ' · 暂无记录');
+    slider.value = hour;
+    slider.setAttribute('aria-valuetext', value);
+    get('hour-value').textContent = value;
+    Array.from(get('bars').children).forEach((bar,i) => bar.classList.toggle('selected', i === hour));
+  }
+  function drawHistory() {
+    const {date, today, since, hours} = report;
+    calendar.value = date;
+    calendar.min = since || today;
+    calendar.max = today;
+    get('prev').disabled = date <= calendar.min;
+    get('next').disabled = get('today').disabled = date >= today;
+    const peak = hours.reduce((top, item) => !top || item.peak > top.peak ? item : top, null);
+    const bars = Array.from({length:24}, (_,hour) => {
+      const bar = document.createElement('i');
+      const point = hours.find(item => item.hour === hour);
+      bar.style.setProperty('--height', point ? Math.max(3, 100 * point.peak / peak.peak) + '%' : '0px');
+      return bar;
+    });
+    get('bars').replaceChildren(...bars);
+    slider.disabled = !peak;
+    if (peak) showHour(selectedHour ?? peak.hour);
+    else {
+      get('hour-value').textContent = '当天暂无记录';
+      slider.setAttribute('aria-valuetext','当天暂无记录');
+    }
+    const rows = weekEnding(report).map(item => {
+      const tr = document.createElement('tr');
+      const day = document.createElement('th');
+      day.scope = 'row';
+      day.textContent = item.date.slice(5).replace('-', '/');
+      day.title = item.date;
+      tr.append(day);
+      for (const value of [item.active, item.peak, item.peak ? beijingTime(item.peakAt).slice(11) : null]) {
+        const td = document.createElement('td');
+        td.textContent = value ?? '—';
+        tr.append(td);
+      }
+      return tr;
+    });
+    get('days').replaceChildren(...rows);
+    get('since').textContent = since ? '自 ' + since + ' 起统计 · 人数按账号计' : '暂时没有记录';
+    get('results').hidden = false;
+  }
+  async function loadHistory() {
+    if (panel.hidden || lastRender?.status !== 'live' || document.hidden || !onTitle()) return;
+    historyRequest?.abort();
+    const controller = historyRequest = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 10_000);
+    if (!report || (!historyView.hidden && report.date !== (selection || report.today))) {
+      get('results').hidden = true;
+      notice('正在读取记录…');
+    }
+    try {
+      const response = await fetch('/api/presence/history' + (selection ? '?date=' + selection : ''), {
+        method:'POST', mode:'same-origin', credentials:'same-origin', cache:'no-store',
+        redirect:'error', referrerPolicy:'same-origin', signal:controller.signal
+      });
+      if (!response.ok) throw Error('History unavailable');
+      const data = await response.json();
+      if (historyRequest !== controller) return;
+      if (!Number.isSafeInteger(data.active) || data.active < 0 || !Array.isArray(data.days) ||
+          !Array.isArray(data.hours) || !/^\d{4}-\d{2}-\d{2}$/.test(data.today) ||
+          data.date !== (selection || data.today)) throw Error('Invalid history');
+      if (report?.date !== data.date) selectedHour = null;
+      report = data;
+      get('active').textContent = data.active;
+      get('peak').textContent = data.record?.peak ?? '—';
+      get('peak-time').textContent = data.record ? '首次达到 · ' + beijingTime(data.record.peakAt) + '（北京时间）' : '暂时没有记录';
+      get('open-history').disabled = false;
+      if (!historyView.hidden) drawHistory();
+      notice();
+    } catch {
+      if (historyRequest !== controller) return;
+      clearReport();
+      notice('暂时无法读取在线记录', true);
+    } finally {
+      clearTimeout(timer);
+      if (historyRequest === controller) historyRequest = null;
+    }
+  }
+  function showHistory(open, focus = true) {
+    historyView.hidden = get('back').hidden = !open;
+    get('overview').hidden = open;
+    get('title').textContent = open ? '在线记录' : '山河灯火';
+    panel.scrollTop = 0;
+    if (open && report) drawHistory();
+    if (focus) (open ? get('back') : report ? get('open-history') : close).focus({preventScroll:true});
+  }
+  function selectDate(date) {
+    if (!date || date < calendar.min || date > calendar.max) {
+      calendar.value = selection || calendar.max;
+      return;
+    }
+    calendar.value = date;
+    selection = date === calendar.max ? null : date;
+    selectedHour = null;
+    loadHistory();
+  }
+  get('open-history').addEventListener('click', () => showHistory(true));
+  get('back').addEventListener('click', () => showHistory(false));
+  get('retry').addEventListener('click', loadHistory);
+  calendar.addEventListener('change', () => selectDate(calendar.value));
+  get('prev').addEventListener('click', () => selectDate(shiftDay(selection || calendar.max, -1)));
+  get('next').addEventListener('click', () => selectDate(shiftDay(selection || calendar.max, 1)));
+  get('today').addEventListener('click', () => selectDate(calendar.max));
+  slider.addEventListener('input', () => { selectedHour = slider.valueAsNumber; showHour(selectedHour); });
+
+  function stopHistory() {
+    historyRequest?.abort();
+    historyRequest = lastSample = null;
+    clearReport();
+    notice();
+  }
+
   function expanded(open, restore = true) {
     panel.hidden = !open;
     toggle.setAttribute('aria-expanded', String(open));
     toggle.setAttribute('aria-label', '山河灯火，' + label + (open ? '，收起详情' : '，展开详情'));
     if (open) close.focus({preventScroll:true});
     else if (restore) toggle.focus({preventScroll:true});
-    if (!open) stopEffect();
+    if (!open) {
+      stopEffect();
+      stopHistory();
+      selection = selectedHour = null;
+      showHistory(false, false);
+    }
   }
   function stopEffect() {
     clearTimeout(animation);
@@ -152,11 +306,11 @@
   }
 
   function paint(status, sample, age, arrival) {
-    if (!onTitle() || status === 'disabled' || document.hidden) {
+    if (!onTitle() || status === 'disabled' || document.hidden || isBooting() || leaving) {
       if (!panel.hidden) expanded(false, false);
       stopEffect();
     }
-    shell.hidden = status === 'disabled' || document.body.inert || leaving;
+    shell.hidden = status === 'disabled' || isBooting() || leaving;
     clearTimeout(ageTimer);
     if (shell.hidden || !onTitle() || document.hidden) return;
     const live = status === 'live', recent = status === 'recent';
@@ -206,6 +360,15 @@
       dots.forEach((dot,index) => { dot.style.opacity = index < lit ? '1' : '0'; });
     } else if (recent) get('summary').textContent = summary;
     lastRender = {status, n, caption};
+    if (!panel.hidden) {
+      if (!live) {
+        stopHistory();
+        showHistory(false, false);
+      } else if (sample !== lastSample) {
+        lastSample = sample;
+        loadHistory();
+      }
+    }
     get('updated').textContent = updated || '';
     if (arrival && motion()) {
       shell.classList.add(panel.hidden ? 'presence-spark' : 'presence-arrival');
@@ -215,7 +378,7 @@
   }
 
   const monitor = createMonitor({
-    ready:() => !leaving && !document.body.inert && GameTabs.canWrite(),
+    ready:() => !leaving && !isBooting() && GameTabs.canWrite(),
     visible:() => !document.hidden, connected:() => navigator.onLine !== false,
     generating:() => !!tavernState.isSending, onTitle, request:window.fetch.bind(window), paint
   });
@@ -232,10 +395,10 @@
       if (e.isTrusted && !document.hidden) monitor.interact();
     }, {capture:true, passive:true});
   }
-  // GameTabs only releases inert after boot completes, including a reader takeover.
+  // Wait for the writer to finish booting, including a reader takeover.
   const sync = () => monitor.update();
   const observer = new MutationObserver(sync);
-  observer.observe(document.body, {attributes:true, attributeFilter:['inert']});
+  observer.observe(document.body, {attributes:true, attributeFilter:['inert','data-booting']});
   observer.observe(title, {attributes:true, attributeFilter:['class']});
   document.addEventListener('visibilitychange', sync);
   window.addEventListener('offline', sync);

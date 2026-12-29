@@ -176,7 +176,7 @@
 /* 山河灯火 */
 #view-title > .landing-masthead { z-index:4 }
 #presence-shell { margin-left:auto; flex:none; position:relative; letter-spacing:0; color:#f1dfbb }
-#presence-shell[hidden], #presence-panel[hidden], #presence-label[hidden] { display:none }
+#presence-shell[hidden], #presence-panel[hidden], #presence-label[hidden], #presence-panel [hidden] { display:none }
 #presence-toggle {
   position:relative; display:flex; align-items:center; justify-content:flex-end; gap:5px;
   height:44px; min-width:140px; padding:0 14px; border:1px solid #dbc18c77; border-radius:24px;
@@ -192,7 +192,7 @@
 .presence-arrow { width:11px; margin-left:4px; color:#c9b384 }
 #presence-toggle[aria-expanded=true] .presence-arrow { transform:rotate(180deg) }
 #presence-panel {
-  position:absolute; top:calc(100% + 12px); right:0; width:304px; max-height:calc(100dvh - 135px);
+  position:absolute; top:calc(100% + 12px); right:0; width:344px; max-height:calc(100dvh - 135px);
   overflow:auto; overscroll-behavior:contain; padding:8px 20px 10px;
   border:1px solid #bea46c99; border-radius:10px; background:linear-gradient(150deg,#253038,#141c24 60%,#11181f);
   box-shadow:0 14px 44px #080a0e99, inset 0 0 0 4px #e4cc9707; text-align:left; font:14px/1.65 var(--font-serif);
@@ -218,6 +218,55 @@
 .presence-light.distant { width:2px; height:2px; box-shadow:0 0 4px #ffb046 }
 #presence-caption { color:#f0dfc0; margin:0; text-wrap:pretty }
 #presence-updated { margin:7px 0 11px; color:#afc5bb; font:13px/1.6 var(--font-sans) }
+#presence-totals {
+  display:grid; grid-template-columns:1fr 1fr; padding:13px 0 9px; border-top:1px solid #d2bd8533;
+  color:#d9cab0; font:13px/1.5 var(--font-sans); text-align:center;
+}
+#presence-totals > div + div { border-left:1px solid #d2bd8533 }
+#presence-totals strong { display:block; margin-top:4px; color:#ffda92; font:500 24px/1.2 Georgia,serif; font-variant-numeric:tabular-nums }
+#presence-peak-time,#presence-since { color:#afc5bb; font:12px/1.6 var(--font-sans); margin:0 0 11px; text-align:center }
+#presence-panel :is(#presence-back,#presence-retry,.presence-calendar button,#presence-open-history) {
+  min-height:40px; padding:0; border:0; background:none; color:#f1d29b; font:14px/1.4 var(--font-serif);
+}
+#presence-panel #presence-open-history {
+  width:100%; display:flex; align-items:center; justify-content:space-between; padding:0 14px; margin-bottom:12px;
+  letter-spacing:1px; color:#fae2b1; border:1px solid #b395635c; border-radius:5px; background:#b9945612;
+}
+#presence-open-history span,#presence-panel .presence-calendar :is(#presence-prev,#presence-next) { font:22px/1 Georgia,serif }
+#presence-panel #presence-open-history:enabled:hover,.presence-calendar button:enabled:hover { background:#b994562b }
+#presence-panel button:disabled { opacity:.4; cursor:default }
+#presence-panel #presence-back { margin-left:-6px; width:54px; text-align:left }
+#presence-history { font:13px/1.5 var(--font-sans); font-variant-numeric:tabular-nums }
+.presence-calendar { display:grid; grid-template-columns:40px minmax(0,1fr) 40px 48px; align-items:center; margin:4px -5px 12px }
+#presence-date {
+  width:100%; min-width:0; height:39px; padding:0 5px; text-align:center; font:14px/1 var(--font-sans);
+  border-radius:5px; border:1px solid #d2bd8555; background:#101820; color:#f9e0b1; color-scheme:dark;
+}
+#presence-date:focus-visible,#presence-chart:focus-within { outline:2px solid var(--focus); outline-offset:2px }
+.presence-chart-heading,.presence-axis,#presence-notice { display:flex; align-items:center; justify-content:space-between }
+.presence-chart-heading strong,.presence-days caption { color:#f7e1b4; font:600 14px/1.6 var(--font-serif) }
+.presence-chart-heading span,.presence-axis { color:#acc3ba; font-size:12px }
+#presence-chart { position:relative; margin-top:9px }
+#presence-bars {
+  height:76px; display:grid; grid-template-columns:repeat(24,1fr); align-items:end; border-bottom:1px solid #a8b5a94d;
+  background:repeating-linear-gradient(to bottom,#9cb0b221 0 1px,transparent 1px 25px);
+}
+#presence-bars i { height:var(--height); margin:0 2px; background:linear-gradient(#b7d1bb,#668d83); border-radius:2px 2px 0 0 }
+#presence-bars i.selected { min-height:3px; background:linear-gradient(#ffdf9c,#bd8643); box-shadow:0 0 7px #ffbe5544 }
+#presence-hour {
+  position:absolute; inset:0; width:100%; height:100%; padding:0; margin:0; opacity:0;
+  cursor:ew-resize; touch-action:pan-y;
+}
+.presence-axis { margin-top:3px; font-family:Georgia,serif }
+#presence-hour-value { display:block; text-align:center; margin:6px 0 14px; color:#ffda92; min-height:20px }
+.presence-days { border-collapse:collapse; width:100%; color:#f2e4c9; text-align:right; margin:0 0 9px }
+.presence-days caption { text-align:left; padding:9px 0 4px; border-top:1px solid #d2bd8533 }
+.presence-days :is(th,td) { text-align:right; line-height:2.05; font-weight:400; padding:0 }
+.presence-days thead th { color:#adc4ba; font-size:12px }
+.presence-days th:first-child { text-align:left }
+.presence-days tbody tr:first-child { color:#ffda92; background:linear-gradient(90deg,transparent,#bd8d431c,transparent) }
+#presence-notice { color:#d3c7b3; font:13px/1.5 var(--font-sans); min-height:44px; gap:8px }
+#presence-panel #presence-retry { min-width:44px }
 .presence-help { border-top:1px solid #d2bd8533; font-size:13px; color:#d6c7a7 }
 .presence-help summary { cursor:pointer; line-height:44px }
 .presence-help p { margin:0 0 10px; color:#d1cbbf; line-height:1.7 }

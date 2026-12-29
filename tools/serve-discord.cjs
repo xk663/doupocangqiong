@@ -16,7 +16,7 @@ if(require.main===module){
   if(!fs.existsSync(path.join(root,'index.html')))throw Error('Build the release first or set STATIC_ROOT to a release directory');
   const hasRedis=!!(process.env.UPSTASH_REDIS_REST_URL||process.env.UPSTASH_REDIS_REST_TOKEN);
   const store=hasRedis?createRedisStore({url:process.env.UPSTASH_REDIS_REST_URL,token:process.env.UPSTASH_REDIS_REST_TOKEN,namespace:[config.origin,config.clientId,config.requirements.guildId].join('|')}):undefined;
-  const presence=configurePresence();
+  const presence=configurePresence(process.env,{origin:config.origin,root});
   const relayOptions={};
   for(const [key,name]of Object.entries({uploadMs:'RELAY_UPLOAD_MS',firstByteMs:'RELAY_FIRST_BYTE_MS',idleMs:'RELAY_IDLE_MS',totalMs:'RELAY_TOTAL_MS',maxConcurrent:'RELAY_MAX_CONCURRENT'}))if(process.env[name])relayOptions[key]=Number(process.env[name]);
   const server=createServer({root,gate:createGate({...config,store}),presence,publicOrigin:config.origin,enableRelay:loopback,relayOptions});

@@ -1,8 +1,18 @@
 'use strict';
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
-const {createMonitor, retryDelay} = require('../assets/js/presence.js');
+const {createMonitor, retryDelay, beijingTime, shiftDay, weekEnding} = require('../assets/js/presence.js');
 const flush = () => new Promise(resolve => setImmediate(resolve));
+
+test('history uses Beijing time and leaves missing days blank, including leap days and year boundaries', () => {
+  assert.equal(beijingTime(Date.parse('2026-12-31T16:00:00Z')), '2027-01-01 00:00');
+  assert.equal(shiftDay('2028-03-01',-1),'2028-02-29');
+  assert.equal(shiftDay('2027-01-01',-1),'2026-12-31');
+  const report={date:'2027-01-02',since:'2026-12-31',days:[{date:'2027-01-02',active:1},{date:'2026-12-31',active:2}]};
+  assert.deepEqual(weekEnding(report), [report.days[0],{date:'2027-01-01'},report.days[1]]);
+  assert.equal(weekEnding({...report,since:'2026-12-01'}).length,7);
+  assert.deepEqual(weekEnding({...report,since:null}),[]);
+});
 
 function fixture() {
   let clock = 0, seq = 0;

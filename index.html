@@ -7,6 +7,15 @@
 <meta name="doupo-presence" content="0">
 <meta name="theme-color" content="#13151b" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#f3f0e9" media="(prefers-color-scheme: light)">
+<style id="boot-fallback">
+  html,body{min-height:100%;margin:0}
+  #boot-screen{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;padding:24px;background:#132d30;color:#faf8ee;font:16px/1.8 system-ui,sans-serif}
+  #boot-screen .boot-card{width:min(100%,420px);padding:28px 30px;border:1px solid #c9ac75;border-radius:8px;background:#1d3b3d;box-shadow:0 18px 65px #071b2180}
+  #boot-screen strong{display:block;color:#fff1c9;font:600 22px/1.4 "Songti SC",SimSun,serif}
+  #boot-screen p{margin:10px 0 18px;color:#d7e0d3}
+  #boot-screen button{min-height:42px;padding:8px 18px;border:1px solid #d8bf83;border-radius:5px;background:#315b4e;color:#fff8e6;font:inherit;cursor:pointer}
+  body[data-booting="true"]> :not(#boot-screen){pointer-events:none}
+</style>
 <link rel="icon" type="image/png" sizes="32x32" href="assets/images/title/favicon-32.png">
 <link rel="apple-touch-icon" href="assets/images/title/favicon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -85,7 +94,14 @@
 <script defer src="assets/js/responsive-keyboard.js"></script>
 <script defer src="assets/js/presence.js"></script>
 </head>
-<body inert>
+<body data-booting="true" aria-busy="true">
+<div id="boot-screen" role="status" aria-live="polite">
+  <div class="boot-card">
+    <strong>正在打开修炼界面</strong>
+    <p id="boot-message">正在确认当前页面的写入权和本地进度。</p>
+    <button type="button" onclick="location.reload()">重新加载</button>
+  </div>
+</div>
 <a href="#view-title" id="skip-link" class="skip-link">跳到主要内容</a>
 <dialog id="game-tab-reader" aria-labelledby="game-tab-title">
   <header>
@@ -120,7 +136,12 @@
         <svg class="presence-arrow" aria-hidden="true" viewBox="0 0 12 8" fill="none" stroke="currentColor"><path d="m1 1 5 5 5-5"/></svg>
       </button>
       <section id="presence-panel" hidden aria-labelledby="presence-title">
-        <header><h2 id="presence-title">山河灯火</h2><button id="presence-close" type="button" aria-label="关闭山河灯火详情">×</button></header>
+        <header>
+          <button id="presence-back" type="button" hidden>‹ 返回</button>
+          <h2 id="presence-title">山河灯火</h2>
+          <button id="presence-close" type="button" aria-label="关闭山河灯火详情">×</button>
+        </header>
+        <div id="presence-overview">
         <p id="presence-summary"></p>
         <div id="presence-lights" aria-hidden="true">
           <svg viewBox="0 0 300 98" preserveAspectRatio="none" fill="none">
@@ -133,7 +154,42 @@
         </div>
         <p id="presence-caption"></p>
         <p id="presence-updated"></p>
-        <details class="presence-help"><summary>统计说明</summary><p>近 90 秒内在本站活动的已登录账号，包含你自己。同一账号只计一次，离开后人数可能稍有延迟。</p></details>
+        <div id="presence-totals">
+          <div>今日活跃<strong id="presence-active">—</strong></div>
+          <div>历史最高在线<strong id="presence-peak">—</strong></div>
+        </div>
+        <p id="presence-peak-time"></p>
+        <button id="presence-open-history" type="button" aria-controls="presence-history" disabled>查看在线记录 <span aria-hidden="true">›</span></button>
+        </div>
+        <div id="presence-history" hidden>
+          <div class="presence-calendar">
+            <button type="button" id="presence-prev" aria-label="前一天">‹</button>
+            <input type="date" id="presence-date" aria-label="查询日期（北京时间）">
+            <button type="button" id="presence-next" aria-label="后一天">›</button>
+            <button type="button" id="presence-today">今天</button>
+          </div>
+          <div id="presence-results" hidden>
+            <div class="presence-chart-heading"><strong>每小时在线峰值</strong><span>北京时间 · 滑动查看</span></div>
+            <div id="presence-chart">
+              <div id="presence-bars" aria-hidden="true"></div>
+              <input id="presence-hour" type="range" min="0" max="23" step="1" aria-label="选择小时查看在线峰值">
+            </div>
+            <div class="presence-axis" aria-hidden="true"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
+            <output id="presence-hour-value" for="presence-hour"></output>
+            <table class="presence-days">
+              <caption>截至所选日 · 近七天</caption>
+              <thead><tr><th scope="col">日期</th><th scope="col">日活</th><th scope="col">最高在线</th><th scope="col">首次达到</th></tr></thead>
+              <tbody id="presence-days"></tbody>
+            </table>
+            <p id="presence-since"></p>
+          </div>
+        </div>
+        <div id="presence-notice" role="status" hidden><span id="presence-message"></span><button id="presence-retry" type="button" hidden>重试</button></div>
+        <details class="presence-help"><summary>统计说明</summary>
+          <p>在线人数包含近 90 秒发过有效心跳的登录账号，包括你自己。离开后人数可能稍有延迟。</p>
+          <p>每日活跃按北京时间零点划分，同一账号当天只计一次。在线峰值取收到心跳时的最高在线人数，并保留首次达到的时间。没有记录的时段显示为「—」。</p>
+          <p>服务器仅为当日去重暂存账号代号，长期保留按小时及按天汇总的人数和峰值时间。</p>
+        </details>
       </section>
     </div>
   </header>

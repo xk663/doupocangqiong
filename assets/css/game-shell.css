@@ -1,4 +1,11 @@
 /* 玄墨导航与通知。宽屏为侧栏，手机为底部工具栏，矮屏横放时移至顶部。 */
+/* The inline fallback in index.html covers a missing stylesheet. These rules
+   keep the startup state consistent after the rest of the application loads. */
+#boot-screen { font-family:var(--font-sans,system-ui,sans-serif); }
+#boot-screen .boot-card { text-align:center; }
+#boot-screen button:hover { background:#3e715f; }
+#boot-screen button:focus-visible { outline:2px solid var(--focus,#f5d994); outline-offset:3px; }
+body:not([data-booting="true"]) #boot-screen { display:none; }
 /* Skip link: visually hidden until focused, then sits above the scene. */
 .skip-link {
   position: fixed;

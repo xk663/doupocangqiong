@@ -2,7 +2,7 @@
 const { AsyncLocalStorage } = require('node:async_hooks');
 const { randomUUID } = require('node:crypto');
 const context = new AsyncLocalStorage();
-const events = new Set(['request', 'redis-command', 'redis-failed', 'membership-check', 'session-invalid', 'login-limited', 'authorization-unavailable', 'relay-failed', 'refresh-wait', 'static-cache']);
+const events = new Set(['request', 'redis-command', 'redis-failed', 'membership-check', 'session-invalid', 'login-limited', 'authorization-unavailable', 'relay-failed', 'refresh-wait', 'static-cache', 'presence-history-unavailable']);
 const reasons = new Set(['timeout', 'upstream', 'invalid-record', 'missing-address', 'ip-limit', 'browser-limit', 'capacity', 'rate-limited', 'unavailable', 'cancelled', 'upload-timeout', 'first-byte-timeout', 'idle-timeout', 'total-timeout', 'too-large', 'concurrency', 'cache-hit', 'cache-miss']);
 function route(pathname) {
  if (pathname.startsWith('/auth/discord/')) return 'auth';

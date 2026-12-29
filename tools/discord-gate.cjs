@@ -6,6 +6,7 @@ const {createMemoryStore}=require('./discord-session-store.cjs');
 const {validSession}=require('./session-record.cjs');
 const {clientAddress,trustedProxyConfiguration}=require('./client-address.cjs');
 const {emit,context}=require('./backend-observability.cjs');
+const {HISTORY_PATH}=require('./presence.cjs');
 const random=()=>randomBytes(32).toString('base64url');
 const opaque=value=>typeof value==='string'&&/^[A-Za-z0-9_-]{43}$/.test(value);
 const snowflake=value=>typeof value==='string'&&/^[0-9]{15,20}$/.test(value);
@@ -220,6 +221,10 @@ ${canLogin ? '<form method="post" action="/auth/discord/login"><button type="sub
   if(presence){
    if(req.headers.origin!==origin)return json(res,403,{error:'Origin denied'}),true;
    if(!result.allowed)return json(res,status,{error:temporary?'Unavailable':'Authorization required'}),true;
+   if(url.pathname===HISTORY_PATH){
+    const report=presence.history(url.searchParams.get('date'));
+    return json(res,report.status,report.body),true;
+   }
    // Keep the verified account and all session material inside this boundary.
    const key=createHmac('sha256',presence.secret).update('presence:v1|'+origin+'|'+result.userId).digest('base64url');
    const pulse=presence.heartbeat(key);

@@ -8,6 +8,22 @@ const GameTabs = (() => {
   const el = id => document.getElementById(id);
   const dialog = () => el('game-tab-reader');
   const message = text => { el('game-tab-status').textContent = text; };
+  const bootScreen = () => el('boot-screen');
+  const bootMessage = () => el('boot-message');
+  function showBoot(text) {
+    document.body.dataset.booting = 'true';
+    document.body.setAttribute('aria-busy', 'true');
+    const screen = bootScreen();
+    if (screen) screen.hidden = false;
+    const label = bootMessage();
+    if (label) label.textContent = text;
+  }
+  function finishBoot() {
+    document.body.removeAttribute('data-booting');
+    document.body.removeAttribute('aria-busy');
+    const screen = bootScreen();
+    if (screen) screen.hidden = true;
+  }
 
   function rememberDraft() {
     const input = el('tavern-input');
@@ -101,25 +117,34 @@ const GameTabs = (() => {
   async function hold(lock) {
     if (!lock) {
       mode = 'reader';
+      document.body.inert = true;
+      finishBoot();
       openReader('另一个页面正在游玩。这里可以阅读已保存的剧情。');
       await refresh();
       return;
     }
     if (mode === 'leaving') return;
     mode = 'writer';
+    if (dialog().open) dialog().close();
+    document.body.inert = false;
+    showBoot('正在读取本地进度，首次进入可能需要几秒钟。');
+    const slowNotice = setTimeout(() => showBoot('本地进度读取较慢，仍在继续。若长时间没有进入，可以点击重新加载。'), 6000);
     try {
       try { localStorage.setItem(ownerKey,id); } catch {}
       await boot();
+      clearTimeout(slowNotice);
       if (mode !== 'writer') return;
       document.body.inert = false;
-      if (dialog().open) dialog().close();
+      finishBoot();
       await new Promise(resolve => { release = resolve; });
     } finally {
+      clearTimeout(slowNotice);
       release = null;
       if (mode === 'writer') {
         mode = 'reader';
         document.body.inert = true;
-        openReader('游戏启动未完成，请刷新后重试。');
+        finishBoot();
+        openReader('游戏启动未完成，原数据已保留。请刷新此页重试。');
       }
     }
   }
@@ -144,6 +169,7 @@ const GameTabs = (() => {
   }
   function start(initialize) {
     boot = initialize;
+    showBoot('正在确认当前页面的写入权。');
     dialog().addEventListener('cancel', e => e.preventDefault());
     el('game-tab-take').addEventListener('click', take);
     el('game-tab-refresh').addEventListener('click', refresh);
@@ -159,12 +185,16 @@ const GameTabs = (() => {
     window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
     if (!navigator.locks) {
       mode = 'reader';
+      document.body.inert = true;
+      finishBoot();
       openReader('当前环境无法取得浏览器写入锁。请使用 HTTPS 或 localhost 打开游戏。');
       refresh();
       return;
     }
     navigator.locks.request(lockName,{ifAvailable:true},hold).catch(() => {
       mode = 'reader';
+      document.body.inert = true;
+      finishBoot();
       openReader('浏览器未能取得写入权，请刷新后重试。');
     });
   }
