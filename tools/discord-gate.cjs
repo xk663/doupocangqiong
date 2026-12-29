@@ -1,6 +1,6 @@
 /* Discord OAuth and community access live on the server. Nothing is persisted to game storage. */
 'use strict';
-const {randomBytes}=require('node:crypto');
+const {randomBytes,createHmac}=require('node:crypto');
 const access=require('./discord-access.cjs');
 const {createMemoryStore}=require('./discord-session-store.cjs');
 const {validSession}=require('./session-record.cjs');
@@ -147,7 +147,7 @@ ${canLogin ? '<form method="post" action="/auth/discord/login"><button type="sub
     const current=await store.getSession(id);
     if(!validSession(current,now())){if(current)await store.deleteSession(id);return {allowed:false,reason:'login-expired'};}
     if(cooling(current))return cooling(current);
-    if(now()-current.checked<recheck)return {allowed:true};
+    if(now()-current.checked<recheck)return {allowed:true,userId:current.userId};
     const result=await access.verify({accessToken:current.token,requirements,userId:current.userId,fetcher,signal});
     if(!result.allowed){
      if(['rate-limited','unavailable','cancelled','invalid-member','wrong-user'].includes(result.reason)){
@@ -160,12 +160,12 @@ ${canLogin ? '<form method="post" action="/auth/discord/login"><button type="sub
     }
     const {retryAt,retryReason,...clean}=current;
     const updated=current.expires>now()&&await store.setSession(id,{...clean,checked:now()},true);
-    return updated?{allowed:true}:{allowed:false,reason:'login-expired'};
+    return updated?{allowed:true,userId:current.userId}:{allowed:false,reason:'login-expired'};
    });
   }
-  return {allowed:true};
+  return {allowed:true,userId:session.userId};
  }
- return async function gate(req,res,url){
+ return async function gate(req,res,url,presence){
   if(url.pathname==='/auth/discord/login'){
    if(req.method!=='POST')return json(res,405,{error:'Use POST to sign in'}),true;
    if(req.headers.origin!==origin)return json(res,403,{error:'Origin denied'}),true;
@@ -217,6 +217,15 @@ ${canLogin ? '<form method="post" action="/auth/discord/login"><button type="sub
   const status=result.allowed?200:temporary?503:['not-member','permission-denied','membership-pending','missing-role'].includes(result.reason)?403:401;
   if(temporary)res.setHeader('Retry-After',String(result.retryAfter||5));
   if(url.pathname==='/auth/discord/status')return json(res,status,{authenticated:result.allowed,community:'类脑',...(!result.allowed?{reason:result.reason}:{}),...(temporary?{retryAfter:result.retryAfter||5}:{})}),true;
+  if(presence){
+   if(req.headers.origin!==origin)return json(res,403,{error:'Origin denied'}),true;
+   if(!result.allowed)return json(res,status,{error:temporary?'Unavailable':'Authorization required'}),true;
+   // Keep the verified account and all session material inside this boundary.
+   const key=createHmac('sha256',presence.secret).update('presence:v1|'+origin+'|'+result.userId).digest('base64url');
+   const pulse=presence.heartbeat(key);
+   if(pulse.retry)res.setHeader('Retry-After',String(pulse.retry));
+   return json(res,pulse.status,pulse.body||{error:'Presence unavailable'}),true;
+  }
   if(!result.allowed){
    if(!temporary)res.setHeader('Set-Cookie',cookie(sessionName,'',0));
    if(req.method==='GET'&&String(req.headers.accept||'').includes('text/html'))page(res,status,reasons[result.reason]||'请使用 Discord 登录，加入类脑社区并通过验证后进入。',!temporary);

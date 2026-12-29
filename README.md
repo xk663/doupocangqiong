@@ -56,6 +56,8 @@ node tools/serve.cjs
 
 正式服务器部署使用 Node 授权入口。生产环境可通过 `STATIC_ROOT` 指向已验收的本地发布目录，并配置共享 Redis 支持多进程或多服务器。更换域名或端口前，请先导出旧站存档，再到新站的「存档」中导入。
 
+单进程授权站点可选用[山河灯火](docs/hosting/presence.md)，在首页查看近 90 秒内活跃的登录账号数。功能默认关闭，同一账号跨标签页和设备只计一次。纯静态版不发送心跳。
+
 ### Gemini / AI Studio 本机反代
 
 接口类型选择 **Gemini 原生 / AI Studio 反代**，地址填写自己的本机服务（例如 http://localhost:8080），密钥仅在本机设置中输入。需要解决浏览器跨域时，使用本项目服务器并勾选“本机反代同源通道”。该通道固定转发至 localhost:8080 的 Gemini 原生路径，不是任意目标代理。GitHub Pages 等纯静态托管没有此通道。详见 [Gemini 原生接入](docs/chat/gemini-native.md)。

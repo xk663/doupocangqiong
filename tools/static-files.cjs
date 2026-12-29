@@ -48,19 +48,25 @@ function isFresh(requestHeaders, stat, etag) {
  const since = Date.parse(requestHeaders['if-modified-since']);
  return Math.floor(stat.mtimeMs / 1000) <= since / 1000;
 }
-function createStaticFiles({ root, protectedSite = false, cacheBytes = 32 * 1024 * 1024, maxCompressBytes = 4 * 1024 * 1024 }) {
+function createStaticFiles({ root, protectedSite = false, cacheBytes = 32 * 1024 * 1024, maxCompressBytes = 4 * 1024 * 1024, enablePresence = false }) {
  const absoluteRoot = path.resolve(root), cache = new Map(), pending = new Map();
  if(!Number.isSafeInteger(cacheBytes)||cacheBytes<0||!Number.isSafeInteger(maxCompressBytes)||maxCompressBytes<0)throw Error('Invalid static cache limits');
  let bytes = 0;
  const within = (parent, file) => file.startsWith(parent + path.sep);
- async function compressed(file, stat, encoding) {
-  const key = [file, stat.size, stat.mtimeMs, encoding].join('|');
+ async function read(file, mark) {
+  if (!mark) return fs.readFile(file);
+  // A fixed-size, identity-free flag keeps HEAD and compressed representations consistent.
+  const source = await fs.readFile(file, 'utf8');
+  return Buffer.from(source.replace('<meta name="doupo-presence" content="0">','<meta name="doupo-presence" content="1">'));
+ }
+ async function compressed(file, stat, encoding, mark) {
+  const key = [file, stat.size, stat.mtimeMs, encoding, mark].join('|');
   if (cache.has(key)) { const body=cache.get(key);cache.delete(key);cache.set(key,body);emit('static-cache',{reason:'cache-hit'});return body; }
   if (pending.has(key)) return pending.get(key);
   if (pending.size >= 4) return null;
   const task = (async () => {
    emit('static-cache',{reason:'cache-miss'});
-   const source = await fs.readFile(file);
+   const source = await read(file, mark);
    const body = await compress[encoding](source, encoding === 'br' ? { params:{[zlib.constants.BROTLI_PARAM_QUALITY]:5} } : {level:6});
    if (body.length > cacheBytes) return body;
    while (bytes + body.length > cacheBytes && cache.size) { const oldest=cache.keys().next().value;bytes-=cache.get(oldest).length;cache.delete(oldest); }
@@ -83,14 +89,16 @@ function createStaticFiles({ root, protectedSite = false, cacheBytes = 32 * 1024
   try { const realRoot=await fs.realpath(absoluteRoot);real=await fs.realpath(target);if(!within(realRoot,real))return fail(403,'Path denied');stat=await fs.stat(real);if(!stat.isFile())return fail(404,'Not found'); }
   catch { return fail(404,'Not found'); }
   const ext=path.extname(real).toLowerCase(), html=ext==='.html', quality=qualities(req.headers['accept-encoding']);
+  const mark=protectedSite && enablePresence && (name==='/' || name==='/index.html');
   let range=null;
-  if (req.method==='GET' && req.headers.range) {
+  if (!mark && req.method==='GET' && req.headers.range) {
    const condition=req.headers['if-range'];
    if (!condition || (!condition.startsWith('"')&&!condition.startsWith('W/')&&Number.isFinite(Date.parse(condition))&&Math.floor(stat.mtimeMs/1000)<=Date.parse(condition)/1000)) range=rangeOf(req.headers.range,stat.size);
   }
   const headers={'Content-Type':mime[ext]||'application/octet-stream','Cache-Control':html?'no-store':'private, no-cache','X-Content-Type-Options':'nosniff','Last-Modified':stat.mtime.toUTCString(),'Accept-Ranges':'bytes'};
   if (protectedSite) headers.Vary='Cookie';
   if(range===false){res.setHeader('Content-Range','bytes */'+stat.size);return fail(416,'Range not satisfiable');}
+  if (mark) headers['Accept-Ranges']='none';
   let body, encoding='identity';
   if (!range && compressible.has(ext) && stat.size>=1024 && stat.size<=maxCompressBytes) {
    headers.Vary=[headers.Vary,'Accept-Encoding'].filter(Boolean).join(', ');
@@ -111,7 +119,7 @@ function createStaticFiles({ root, protectedSite = false, cacheBytes = 32 * 1024
 
   if (revalidated()) return;
   if (encoding !== 'identity') {
-   body = await compressed(real, stat, encoding);
+   body = await compressed(real, stat, encoding, mark);
    if (body === null) {
     if (!quality('identity')) {
      res.setHeader('Retry-After','1');
@@ -126,6 +134,7 @@ function createStaticFiles({ root, protectedSite = false, cacheBytes = 32 * 1024
   res.writeHead(range?206:200,headers);
   if(req.method==='HEAD')return res.end();
   if(body)return res.end(body);
+  if(mark)return res.end(await read(real, true));
   await pipeline(createReadStream(real,range||{}),res);
  };
 }

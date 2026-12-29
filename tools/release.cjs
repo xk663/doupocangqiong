@@ -5,7 +5,7 @@ const {writeBundle}=require('./bundle.cjs');
 const root=path.resolve(__dirname,'..');
 const excluded=/^assets\/images\/xiaoyan-xuner\//;
 const extensions=new Set(['.html','.css','.js','.json','.png','.jpg','.jpeg','.webp','.svg','.mp4','.woff','.woff2','.ttf','.txt','.webmanifest']);
-const backendFiles=['package.json','package-lock.json',...['serve','serve-discord','discord-gate','discord-access','discord-session-store','discord-redis-store','session-record','client-address','backend-observability','static-files','gemini-relay','release','bundle'].map(name=>'tools/'+name+'.cjs')];
+const backendFiles=['package.json','package-lock.json',...['serve','serve-discord','discord-gate','discord-access','discord-session-store','discord-redis-store','session-record','client-address','backend-observability','static-files','presence','gemini-relay','release','bundle'].map(name=>'tools/'+name+'.cjs')];
 function files(dir='assets'){
  return fs.readdirSync(path.join(root,dir),{withFileTypes:true}).flatMap(e=>{
   const name=dir+'/'+e.name;

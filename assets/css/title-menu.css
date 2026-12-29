@@ -172,3 +172,77 @@
   #view-title .landing-links button:hover i {transform:none}
   #view-title #title-menu .title-btn::after {content:none}
 }
+
+/* 山河灯火 */
+#view-title > .landing-masthead { z-index:4 }
+#presence-shell { margin-left:auto; flex:none; position:relative; letter-spacing:0; color:#f1dfbb }
+#presence-shell[hidden], #presence-panel[hidden], #presence-label[hidden] { display:none }
+#presence-toggle {
+  position:relative; display:flex; align-items:center; justify-content:flex-end; gap:5px;
+  height:44px; min-width:140px; padding:0 14px; border:1px solid #dbc18c77; border-radius:24px;
+  color:#f8e8c5; background:linear-gradient(115deg,#322c25ed,#141b22f2 56%);
+  font:500 14px/1 var(--font-serif); letter-spacing:1px; white-space:nowrap;
+  box-shadow:inset 0 0 0 3px #edd18408,0 3px 12px #10111640;
+}
+#presence-toggle:hover,#presence-toggle[aria-expanded=true] { border-color:#e5c98d; background:#1a2129 }
+.presence-lantern { width:25px; height:36px; margin-right:3px; color:#f5ce83; filter:drop-shadow(0 0 5px #fba13680) }
+#presence-count { min-width:2ch; text-align:right; font:600 19px/1 Georgia,serif; font-variant-numeric:tabular-nums; color:#ffdd98 }
+#presence-shell:not([data-state=live]) #presence-count { font:500 13px/1.4 var(--font-serif); color:#ebddc4; letter-spacing:0 }
+#presence-shell:not([data-state=live]) .presence-lantern { filter:saturate(.45) }
+.presence-arrow { width:11px; margin-left:4px; color:#c9b384 }
+#presence-toggle[aria-expanded=true] .presence-arrow { transform:rotate(180deg) }
+#presence-panel {
+  position:absolute; top:calc(100% + 12px); right:0; width:304px; max-height:calc(100dvh - 135px);
+  overflow:auto; overscroll-behavior:contain; padding:8px 20px 10px;
+  border:1px solid #bea46c99; border-radius:10px; background:linear-gradient(150deg,#253038,#141c24 60%,#11181f);
+  box-shadow:0 14px 44px #080a0e99, inset 0 0 0 4px #e4cc9707; text-align:left; font:14px/1.65 var(--font-serif);
+}
+#presence-panel header { display:flex; justify-content:space-between; align-items:center }
+#presence-title { font:600 18px/1.4 var(--font-serif); letter-spacing:3px; color:#f6d9a0 }
+#presence-close { width:44px; height:44px; margin-right:-12px; padding:0; border:0; background:none; color:#d2c5a9; font:24px/1 sans-serif }
+#presence-close:hover { color:#fff1cd }
+#presence-summary { font-size:16px; color:#fff1d3; margin:0 0 10px }
+#presence-summary small { margin-left:10px; font-size:13px; color:#b6cdbe }
+#presence-lights {
+  position:relative; margin:0 -20px 12px; height:98px; overflow:hidden;
+  background:radial-gradient(ellipse 53px 46px at 67% 25%,#ffe7ac80,transparent),linear-gradient(#1e303c,#799189);
+}
+#presence-lights svg { display:block; width:100%; height:100% }
+.presence-light {
+  position:absolute; width:4px; height:4px; border-radius:50%; background:#fff0bc;
+  box-shadow:0 0 4px 1px #ffc162,0 0 10px 3px #f5a33790; transition:opacity .65s;
+}
+.presence-light.near { width:8px; height:10px; border-radius:3px; background:#fff2ba; border:1px solid #ffd084; box-shadow:0 0 9px 3px #ffb044,0 0 24px 8px #ed922f88 }
+.presence-light.near::before { content:""; position:absolute; inset:-3px -2px; border-block:2px solid #b67936 }
+.presence-light.near::after { content:""; position:absolute; left:3px; top:12px; height:5px; border-left:1px solid #b2cdac }
+.presence-light.distant { width:2px; height:2px; box-shadow:0 0 4px #ffb046 }
+#presence-caption { color:#f0dfc0; margin:0; text-wrap:pretty }
+#presence-updated { margin:7px 0 11px; color:#afc5bb; font:13px/1.6 var(--font-sans) }
+.presence-help { border-top:1px solid #d2bd8533; font-size:13px; color:#d6c7a7 }
+.presence-help summary { cursor:pointer; line-height:44px }
+.presence-help p { margin:0 0 10px; color:#d1cbbf; line-height:1.7 }
+@media (prefers-reduced-motion:no-preference) {
+  :root:not(.has-user-background) #view-title:not(.motion-paused) .presence-spark #presence-toggle::after {
+    content:""; position:absolute; top:15px; left:24px; width:4px; height:4px; border-radius:50%;
+    background:#fffbd5; box-shadow:0 0 8px 3px #f5bf5c; animation:presence-spark 1.4s ease-out both;
+  }
+  :root:not(.has-user-background) #view-title:not(.motion-paused) .presence-arrival .presence-light:nth-of-type(2) { animation:presence-arrival 1s ease-out }
+}
+@keyframes presence-spark { from { opacity:0 } 25% {opacity:1} to {opacity:0;transform:translate(15px,-25px)} }
+@keyframes presence-arrival { from { opacity:0;transform:scale(.3) } 70% {transform:scale(1.6)} }
+@media (prefers-reduced-motion:reduce) { .presence-light {transition:none} }
+.motion-paused .presence-light,.has-user-background .presence-light { transition:none }
+@media (max-width:700px), (max-height:500px) {
+  #presence-panel { position:fixed; inset:auto 0 0; width:100%; max-height:92dvh; border-radius:16px 16px 0 0; padding-bottom:max(8px,env(safe-area-inset-bottom)) }
+  #presence-lights { height:clamp(58px,19dvh,110px) }
+  #presence-toggle { min-width:0; padding:0 11px; gap:4px; font-size:13px }
+  #presence-label span,.presence-arrow {display:none}
+  .presence-lantern { margin-right:0; width:22px }
+  .landing-brand {min-width:0}
+  #presence-shell {padding-left:6px}
+  #presence-count {font-size:17px}
+}
+@media (orientation:landscape) and (max-height:500px) {
+  #presence-toggle { height:44px; margin-block:-4px }
+  .presence-lantern { height:31px }
+}

@@ -6,6 +6,7 @@ const events = new Set(['request', 'redis-command', 'redis-failed', 'membership-
 const reasons = new Set(['timeout', 'upstream', 'invalid-record', 'missing-address', 'ip-limit', 'browser-limit', 'capacity', 'rate-limited', 'unavailable', 'cancelled', 'upload-timeout', 'first-byte-timeout', 'idle-timeout', 'total-timeout', 'too-large', 'concurrency', 'cache-hit', 'cache-miss']);
 function route(pathname) {
  if (pathname.startsWith('/auth/discord/')) return 'auth';
+ if (pathname.startsWith('/api/presence/')) return 'presence';
  if (pathname.startsWith('/__gemini_proxy')) return 'relay';
  if (pathname.startsWith('/assets/')) return 'asset';
  return 'page';
@@ -21,6 +22,7 @@ function emit(event, fields = {}, sink = context.getStore()?.sink || diagnostic)
  if (ctx) { output.requestId = ctx.id; output.route = ctx.route; }
  if (reasons.has(fields.reason)) output.reason = fields.reason;
  for (const key of ['durationMs', 'status', 'redisCommands', 'bytes', 'activeConnections', 'rssBytes']) {
+  if (ctx?.route === 'presence' && !['durationMs','status','redisCommands'].includes(key)) continue;
   if (Number.isFinite(fields[key]) && fields[key] >= 0) output[key] = Math.round(fields[key]);
  }
  if (event === 'redis-command' && ctx) ctx.redisCommands++;

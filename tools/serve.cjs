@@ -2,11 +2,12 @@
 'use strict';
 const http=require('node:http'),path=require('node:path');
 const {createStaticFiles}=require('./static-files.cjs');
+const {HEARTBEAT_PATH}=require('./presence.cjs');
 const {createRelay}=require('./gemini-relay.cjs');
 const {context,requestContext,finish,emit,diagnostic}=require('./backend-observability.cjs');
-function createServer({root=path.resolve(__dirname,'..'),fetcher=fetch,gate,publicOrigin,enableRelay=true,relayOptions={},onDiagnostic=diagnostic,staticOptions={}}={}){
+function createServer({root=path.resolve(__dirname,'..'),fetcher=fetch,gate,publicOrigin,enableRelay=true,relayOptions={},presence,onDiagnostic=diagnostic,staticOptions={}}={}){
  const trusted=publicOrigin?new URL(publicOrigin):null;
- const serve=createStaticFiles({...staticOptions,root,protectedSite:!!gate});
+ const serve=createStaticFiles({...staticOptions,root,protectedSite:!!gate,enablePresence:!!(gate&&presence)});
  const relay=createRelay({...relayOptions,fetcher});
  let connections=0;
  const server=http.createServer({requestTimeout:30000,headersTimeout:15000,keepAliveTimeout:5000},(req,res)=>{
@@ -24,13 +25,24 @@ function createServer({root=path.resolve(__dirname,'..'),fetcher=fetch,gate,publ
     const origins=trusted?[trusted.origin]:['http://'+host,'http://localhost:'+host.split(':')[1],'http://127.0.0.1:'+host.split(':')[1]];
     if(req.headers.origin&&!origins.includes(req.headers.origin))return deny(403,'Origin denied');
     if(trusted&&url.origin!==trusted.origin)return deny(400,'Invalid URL');
-    if(gate){try{if(await gate(req,res,url))return;}catch{emit('authorization-unavailable',{reason:'unavailable'});res.setHeader('Retry-After','5');return deny(503,'Authorization unavailable');}}
+    const heartbeat=url.pathname===HEARTBEAT_PATH;
+    if(heartbeat){
+     if(!gate||!presence)return deny(404,'Presence disabled');
+     if(req.method!=='POST'){res.setHeader('Allow','POST');return deny(405,'Method not allowed');}
+     if(req.headers.origin!==(trusted?.origin||'http://'+host))return deny(403,'Origin denied');
+     if(req.url!==HEARTBEAT_PATH||req.headers['transfer-encoding']!==undefined||(req.headers['content-length']||'0')!=='0'){
+      req.resume();return deny(400,'Expected empty heartbeat');
+     }
+    }
+    if(gate){try{if(await gate(req,res,url,heartbeat?presence:undefined))return;}catch{emit('authorization-unavailable',{reason:'unavailable'});res.setHeader('Retry-After','5');return deny(503,'Authorization unavailable');}}
+    if(heartbeat)return deny(403,'Authorization required');
     if(url.pathname.startsWith('/__gemini_proxy'))return enableRelay?await relay(req,res,url):deny(404,'Relay disabled');
     await serve(req,res,url);
    }catch{if(!res.headersSent&&!res.destroyed)deny(500,'Request unavailable');else if(!res.destroyed)res.destroy();}
   });
  });
  server.on('connection',socket=>{connections++;socket.once('close',()=>connections--);});
+ if(presence)server.once('close',()=>presence.close());
  server.maxRequestsPerSocket=1000;
  return server;
 }
