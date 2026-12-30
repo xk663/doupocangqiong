@@ -18,7 +18,7 @@ function harness(reduce=false,options={}){
         this.context=c;contexts.push(c);return c;}
     };
   }
-  const root=element(),html=element(),footer=element(),image=Object.assign(element(),{naturalWidth:1672,complete:true}),surface=element(),petals=element();root.classList.add('active');
+  const root=element(),html=element(),footer=element(),image=Object.assign(element(),{naturalWidth:1672,complete:options.complete??true}),surface=element(),petals=element();root.classList.add('active');
   let scene=null;
   root.querySelector=s=>s==='.landing-footer'?footer:scene;
   const doc={readyState:'complete',hidden:false,documentElement:html,listeners:{},getElementById:()=>root,addEventListener(name,fn){this.listeners[name]=fn;},createElement(tag){const e=element();if(tag==='div'){scene=e;e.querySelector=s=>s==='img'?image:s==='.title-motion-petals'?petals:surface;}return e;}};
@@ -31,8 +31,19 @@ function harness(reduce=false,options={}){
   const toggle=footer.children[0];
   // One display frame at time t: due timers fire first, then animation-frame callbacks run.
   function frame(t){clock=t;for(const [id,timer] of [...timers])if(timer.due<=t){timers.delete(id);timer.fn();}const pending=[...frames.values()];frames.clear();pending.forEach(fn=>fn(t));}
-  return {root,doc,frames,timers,pending:()=>frames.size+timers.size,frame,toggle,surface,petals,contexts,refresh:()=>observers[0](),resize(width,height){options.width=width;options.height=height;resizers.forEach(fn=>fn());}};
+  return {root,doc,image,frames,timers,pending:()=>frames.size+timers.size,frame,toggle,surface,petals,contexts,refresh:()=>observers[0](),resize(width,height){options.width=width;options.height=height;resizers.forEach(fn=>fn());}};
 }
+test('a partial WebP with known dimensions waits for load before trying WebGL',()=>{
+  const h=harness(false,{complete:false});
+  let attempts=0;
+  h.surface.getContext=type=>{assert.equal(type,'webgl');attempts++;return null;};
+  h.refresh();h.frame(0);
+  assert.equal(attempts,0);
+  h.image.complete=true;
+  h.image.listeners.load();
+  h.refresh();
+  assert.equal(attempts,1);
+});
 test('title animation stops outside the title view and resumes with one frame loop',()=>{
   const h=harness();assert.equal(h.pending(),1);h.frame(0);assert.equal(h.pending(),1);
   h.root.classList.remove('active');h.refresh();assert.equal(h.pending(),0);

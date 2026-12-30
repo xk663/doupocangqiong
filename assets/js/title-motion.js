@@ -51,7 +51,8 @@
       if (gl) gl.viewport(0,0,surface.width,surface.height);
     }
     function initRenderer() {
-      if (rendererAttempted || !image.naturalWidth) return;
+      // Firefox may expose dimensions before the WebP is ready for texture upload.
+      if (rendererAttempted || !image.complete || !image.naturalWidth) return;
       rendererAttempted = true;
       try {
         gl = surface.getContext('webgl', {alpha:false, antialias:false, depth:false, stencil:false, powerPreference:'low-power'});
@@ -93,6 +94,7 @@ vec3 col=texture2D(image,clamp(uv,.001,.999)).rgb;float warm=(.5+.5*sin(t*.3))*.
         gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
         gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
         gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,image);
+        if (gl.getError() !== gl.NO_ERROR) return; // Keep the static image visible.
         gl.uniform1i(gl.getUniformLocation(program,'image'),0);
         renderer = {program:program, clock:gl.getUniformLocation(program,'t'), ratio:gl.getUniformLocation(program,'ratio'), pointer:gl.getUniformLocation(program,'mouse')};
         gl.viewport(0,0,surface.width,surface.height);
