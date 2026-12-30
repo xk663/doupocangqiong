@@ -3,8 +3,9 @@ const GameTabs = (() => {
   const lockName = 'doupo-game-writer-v1';
   const ownerKey = lockName + '-owner', signalKey = lockName + '-signal';
   const draftKey = 'doupo-tab-composer';
+  const bootTimeoutMs = 30000;
   const id = Math.random().toString(36).slice(2) + Date.now();
-  let mode = 'starting', boot, pending, release, viewRevision = 0, activeWrites = 0;
+  let mode = 'starting', boot, bootController, pending, release, viewRevision = 0, activeWrites = 0;
   const el = id => document.getElementById(id);
   const dialog = () => el('game-tab-reader');
   const message = text => { el('game-tab-status').textContent = text; };
@@ -23,6 +24,19 @@ const GameTabs = (() => {
     document.body.removeAttribute('aria-busy');
     const screen = bootScreen();
     if (screen) screen.hidden = true;
+  }
+  function closeDatabase() {
+    try {
+      if (typeof db !== 'undefined' && db) {
+        db.close();
+        db = null;
+      }
+    } catch {}
+  }
+  function bootTimeout() {
+    const error = Error('游戏启动超时');
+    error.name = 'BootTimeoutError';
+    return error;
   }
 
   function rememberDraft() {
@@ -126,27 +140,40 @@ const GameTabs = (() => {
     if (mode === 'leaving') return;
     mode = 'writer';
     if (dialog().open) dialog().close();
-    document.body.inert = false;
+    // Keep every control fenced until the database has finished booting. The
+    // writer lock alone does not mean the page is ready for a user action.
+    document.body.inert = true;
     showBoot('正在读取本地进度，首次进入可能需要几秒钟。');
-    const slowNotice = setTimeout(() => showBoot('本地进度读取较慢，仍在继续。若长时间没有进入，可以点击重新加载。'), 6000);
+    const slowNotice = setTimeout(() => showBoot('本地进度读取较慢，仍在继续。超时后可接管重试。'), 6000);
+    const controller = bootController = new AbortController();
+    let deadline;
     try {
       try { localStorage.setItem(ownerKey,id); } catch {}
-      await boot();
-      clearTimeout(slowNotice);
-      if (mode !== 'writer') return;
-      document.body.inert = false;
+      const stopped = new Promise((_, reject) => {
+        controller.signal.addEventListener('abort', () => reject(controller.signal.reason), {once:true});
+        deadline = setTimeout(() => controller.abort(bootTimeout()), bootTimeoutMs);
+      });
+      await Promise.race([Promise.resolve().then(() => boot(controller.signal)), stopped]);
+    } catch (error) {
+      controller.abort();
+      if (mode === 'leaving') return;
+      closeDatabase();
+      mode = 'reader';
       finishBoot();
-      await new Promise(resolve => { release = resolve; });
+      openReader(error?.name === 'BootTimeoutError'
+        ? '游戏启动超过 30 秒，已释放写入权。原数据已保留，可点击接管重试。'
+        : '游戏启动未完成，原数据已保留。可点击接管重试。');
+      return;
     } finally {
+      bootController = null;
       clearTimeout(slowNotice);
-      release = null;
-      if (mode === 'writer') {
-        mode = 'reader';
-        document.body.inert = true;
-        finishBoot();
-        openReader('游戏启动未完成，原数据已保留。请刷新此页重试。');
-      }
+      clearTimeout(deadline);
     }
+    if (mode !== 'writer') return;
+    document.body.inert = false;
+    finishBoot();
+    await new Promise(resolve => { release = resolve; });
+    release = null;
   }
   function take() {
     if (mode !== 'reader' || pending || !navigator.locks) return;
@@ -179,7 +206,8 @@ const GameTabs = (() => {
       mode = 'leaving';
       document.body.inert = true;
       pending?.controller.abort();
-      if (typeof db !== 'undefined') db?.close();
+      bootController?.abort();
+      closeDatabase();
       release?.();
     });
     window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });

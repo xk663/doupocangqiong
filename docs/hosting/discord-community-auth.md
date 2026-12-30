@@ -15,7 +15,7 @@
 
 `tools/discord-gate.cjs` 在可信服务端处理 code、随机 state、浏览器绑定、HttpOnly 会话 Cookie；`tools/discord-access.cjs` 查询 Discord 官方 `GET /users/@me/guilds/{guild.id}/member`。确认当前用户身份后才建立会话，不信任前端 `discordConnected` 或本地存储标记。
 
-未授权时游戏入口、脚本、图片及 Gemini 同源通道均不放行；Node 登录后只允许 index.html、map.html 和 assets 资源，不公开 tools、tests、文档、根目录备份或隐藏文件。登录失败和取消会跳转到不含授权 code 的固定路径。登录页不引入第三方图片、脚本或字体。2026-12-05 的会话恢复、限流、资源缓存和发布验收流程见[后端维护与验收](backend-operations.md)。
+未授权时，静态资源中仅允许通过 GET 或 HEAD 读取登录背景 `/assets/images/backgrounds/discord-moon.webp`（固定路径，不带查询参数）。游戏入口、脚本、其他图片及 Gemini 同源通道仍不放行。Node 登录后只允许 index.html、map.html 和 assets 资源，不公开 tools、tests、文档、根目录备份或隐藏文件。登录失败和取消会跳转到不含授权 code 的固定路径。登录页不引入第三方图片、脚本或字体；背景未加载时保留深色底和原生登录表单。2026-12-05 的会话恢复、限流、资源缓存和发布验收流程见[后端维护与验收](backend-operations.md)。
 
 登录文档采用 `Referrer-Policy: same-origin`，避免 Chromium 原生表单因 `no-referrer` 将 POST Origin 变成 `null`。仍严格拒绝缺失、null 或异站 Origin；CSP 的 form-action 仅允许本站及 Discord 官方域名，以支持官方授权重定向。回调等重定向响应仍用 `no-referrer`。
 

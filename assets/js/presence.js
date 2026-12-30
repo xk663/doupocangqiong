@@ -130,13 +130,22 @@
   const shell = get('shell'), title = document.getElementById('view-title');
   if (!shell || !title) return;
   const toggle = get('toggle'), panel = get('panel'), close = get('close');
+  const lanternArt = toggle.querySelector('.presence-lantern-art');
+  lanternArt.addEventListener('load', () => {
+    toggle.querySelector('.presence-lantern-fallback').setAttribute('hidden', '');
+    lanternArt.hidden = false;
+    // The cord at 80% lets the tassel follow the swing using the same image.
+    const tassel = lanternArt.cloneNode();
+    tassel.className = 'presence-tassel';
+    lanternArt.after(tassel);
+  }, {once:true});
   const historyView = get('history'), calendar = get('date'), slider = get('hour');
   const isBooting = () => document.body.inert || document.body.dataset.booting === 'true';
   const onTitle = () => title.classList.contains('active');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const motion = () => !reduced.matches && !title.classList.contains('motion-paused') &&
     !document.documentElement.classList.contains('has-user-background');
-  let label, ageTimer, animation, lastRender, leaving = false;
+  let ageTimer, animation, lastRender, leaving = false;
   const points = [[20,65],[74,54],[37,55],[86,46],[53,60],[10,48],
                   [67,48],[92,42],[31,63],[61,64],[47,50],[78,61]];
   // Extra distant lights gradually form a band. Their positions are purely decorative.
@@ -289,7 +298,7 @@
   function expanded(open, restore = true) {
     panel.hidden = !open;
     toggle.setAttribute('aria-expanded', String(open));
-    toggle.setAttribute('aria-label', '山河灯火，' + label + (open ? '，收起详情' : '，展开详情'));
+    toggle.setAttribute('aria-label', open ? '山河灯火，收起详情' : '山河灯火，展开详情');
     if (open) close.focus({preventScroll:true});
     else if (restore) toggle.focus({preventScroll:true});
     if (!open) {
@@ -301,7 +310,7 @@
   }
   function stopEffect() {
     clearTimeout(animation);
-    shell.classList.remove('presence-arrival','presence-spark');
+    shell.classList.remove('presence-arrival','presence-spark','presence-glint');
     if (lastRender?.status === 'live') get('caption').textContent = lastRender.caption;
   }
 
@@ -313,40 +322,39 @@
     shell.hidden = status === 'disabled' || isBooting() || leaving;
     clearTimeout(ageTimer);
     if (shell.hidden || !onTitle() || document.hidden) return;
+    if (!lanternArt.hasAttribute('src')) lanternArt.src = lanternArt.dataset.src;
     const live = status === 'live', recent = status === 'recent';
     const n = live || recent ? sample.online : 0;
+    const animate = motion();
+    const countChanged = live && lastRender?.status === 'live' && lastRender.n !== n;
     const seconds = Math.floor(age / 1000);
     const ago = seconds < 5 ? '刚刚更新' : seconds + ' 秒前';
-    let short, summary, caption, updated;
+    let summary, caption, updated;
     if (live) {
-      short = String(n);
       summary = n + ' 人在线';
       caption = n === 1 ? '山河静好，一盏灯也照得见归路。' :
         n === 2 ? '隔着万里山河，也有人与你同游。' : '近处这一盏是你。远山那边，还有 ' + (n-1) + ' 人。';
       updated = ago + ' · 约每 ' + sample.seconds + ' 秒刷新';
       if (!panel.hidden) ageTimer = setTimeout(monitor.update, 1000);
     } else if (recent) {
-      short = '上次 ' + n + ' 人';
-      summary = short + ' · ' + ago;
+      summary = '上次 ' + n + ' 人 · ' + ago;
       caption = '暂时无法获取在线人数';
       updated = '灯讯恢复后会自动更新';
     } else if (status === 'expired') {
-      short = '登录已过期'; summary = '登录已过期，统计已暂停';
+      summary = '登录已过期，统计已暂停';
       caption = '重新登录后，山河灯火会恢复。';
     } else if (status === 'idle') {
-      short = summary = '统计已暂停'; caption = '继续游玩即可恢复灯讯。';
+      summary = '统计已暂停'; caption = '继续游玩即可恢复灯讯。';
     } else if (status === 'initial') {
-      short = '—'; summary = '正在获取在线人数…'; caption = '近处这一盏，正在等你点亮。';
+      summary = '正在获取在线人数…'; caption = '近处这一盏，正在等你点亮。';
     } else {
-      short = summary = '灯讯暂断'; caption = '暂时无法获取在线人数';
+      summary = '灯讯暂断'; caption = '暂时无法获取在线人数';
       updated = '灯讯恢复后会自动更新';
     }
-    if (!live || lastRender?.n !== n || !motion()) stopEffect();
-    // Only the visible timestamp ticks. Keep the focused button's accessible name stable.
+    if (!live || lastRender?.n !== n || !animate) stopEffect();
+    // Only the timestamp needs to tick between samples.
     if (lastRender?.status !== status || lastRender?.n !== n) {
       shell.dataset.state = status;
-      get('count').textContent = short;
-      get('label').hidden = !live;
       get('summary').textContent = summary;
       if (live) {
         const self = document.createElement('small');
@@ -354,8 +362,6 @@
         get('summary').append(self);
       }
       get('caption').textContent = caption;
-      label = recent ? short : (live ? '当前 ' : '') + summary;
-      toggle.setAttribute('aria-label', '山河灯火，' + label + (panel.hidden ? '，展开详情' : '，收起详情'));
       const lit = n <= 12 ? n : 12 + Math.ceil(5 * Math.log2(1 + (n - 12) / 5));
       dots.forEach((dot,index) => { dot.style.opacity = index < lit ? '1' : '0'; });
     } else if (recent) get('summary').textContent = summary;
@@ -370,9 +376,13 @@
       }
     }
     get('updated').textContent = updated || '';
-    if (arrival && motion()) {
-      shell.classList.add(panel.hidden ? 'presence-spark' : 'presence-arrival');
-      if (!panel.hidden) get('caption').textContent = '远处，也亮起了一盏灯。';
+    if (animate && (countChanged || arrival)) {
+      shell.classList.add('presence-glint');
+      if (arrival) {
+        shell.classList.add(panel.hidden ? 'presence-spark' : 'presence-arrival');
+        if (!panel.hidden) get('caption').textContent = '远处，也亮起了一盏灯。';
+      }
+      clearTimeout(animation);
       animation = setTimeout(stopEffect, 2600);
     }
   }

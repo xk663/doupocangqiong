@@ -2809,15 +2809,11 @@ async function confirmReturnToTitle() {
 // TAVERN / SILLYTAVERN INTEGRATION (Vanilla JS)
 // ==============================
 
-// -- Database (guarded: Dexie loads via defer, may not be ready at script parse time) --
-var db;
-try {
-  db = GameStorage.openDatabase();
-} catch(e) {
-  // Dexie not available yet — db operations will retry on DOMContentLoaded
-  db = null;
-  console.warn('Dexie not ready, will initialize later:', e.message);
-}
+// -- Database (opened only after GameTabs grants the writer lock) --
+// Opening IndexedDB before the lock is acquired lets a stalled page keep a
+// connection alive while another tab is trying to start. initTavernDB opens it
+// after the writer has been selected.
+var db = null;
 
 // -- Types (as factory functions) --
 function createLorebookEntry(overrides) {
@@ -3121,31 +3117,31 @@ async function callLLMStream(messages, opts, onChunk) {
 }
 
 // -- Tavern Database Operations --
-async function initTavernDB() {
-  if(typeof GameTabs!=='undefined'&&!GameTabs.canWrite())return;
+async function initTavernDB(signal) {
+  const active=()=>!signal?.aborted&&(typeof GameTabs==='undefined'||GameTabs.canWrite());
+  if(!active())return;
+  tavernState.isLoading = true;
   try {
-    // If Dexie wasn't ready at parse time, retry now (defer script should have loaded by DOMContentLoaded)
-    if (!db) {
-      try {
-        db = GameStorage.openDatabase();
-      } catch(e) {
-        console.error('Dexie still unavailable:', e);
-        tavernState.isLoading = false;
-        return;
-      }
-    }
-    var {books:l, presets:p, card, settings:s, chats:c} = await GameStorage.readLibrary(db);
+    const database = db || (db = GameStorage.openDatabase());
+    var {books:l, presets:p, card, settings:s, chats:c} = await GameStorage.readLibrary(database);
+    if(!active())return;
 
-    if (!l.length) { var defaultBook = createDefaultLorebook(); await db.lorebooks.put(defaultBook); l = [defaultBook]; }
-    if(typeof upgradeLoreCatalogBooks==='function')l=await upgradeLoreCatalogBooks(l);
+    if (!l.length) { var defaultBook = createDefaultLorebook(); await database.lorebooks.put(defaultBook); l = [defaultBook]; }
+    if(!active())return;
+    if(typeof upgradeLoreCatalogBooks==='function')l=await upgradeLoreCatalogBooks(l,signal,database);
+    if(!active())return;
     for (var bi = 0; bi < l.length; bi++) {
+      if(!active())return;
       if(l[bi].catalogVersion>=3||l[bi].catalogArchive)continue;
-      if (DoupoUserFlames.migrateBook(l[bi])) await db.lorebooks.put(l[bi]);
-      if (typeof LoreCanon!=='undefined' && LoreCanon.migrateBook(l[bi])) await db.lorebooks.put(l[bi]);
+      if (DoupoUserFlames.migrateBook(l[bi])) await database.lorebooks.put(l[bi]);
+      if(!active())return;
+      if (typeof LoreCanon!=='undefined' && LoreCanon.migrateBook(l[bi])) await database.lorebooks.put(l[bi]);
+      if(!active())return;
       if (l[bi].engineVersion === 2) continue;
       (l[bi].entries || []).forEach(function(e) { if (e.selective && !(e.secondaryKeys || []).length) { e.excludeRecursion = true; e.selective = false; } });
-      l[bi].engineVersion = 2; await db.lorebooks.put(l[bi]);
+      l[bi].engineVersion = 2; await database.lorebooks.put(l[bi]);
     }
+    if(!active())return;
     tavernState.lorebooks = l;
 
     tavernState.presets = p.length > 0 ? p : [createPreset()];
@@ -3156,56 +3152,65 @@ async function initTavernDB() {
     if (tavernState.tavernSettings.pureTextMode === undefined) tavernState.tavernSettings.pureTextMode = false;
     if(!GameState.player.lifeId && GameState.player.name && GameState.player.race)GameState.player.lifeId=c.find(chat=>chat.id===s?.activeChatId)?.lifeId||crypto.randomUUID();
     if(GameState.player.lifeId && typeof TimeRewind!=='undefined' && typeof SaveManager!=='undefined'){
-      try{TimeRewind.snapshots=SaveManager.loadRewind(await db.tavernSettings.get('rewind:'+GameState.player.lifeId));}
-      catch{showToast('旧回溯点无法读取，可从完整备份恢复','error');}
+      try{
+        const rewind = await database.tavernSettings.get('rewind:'+GameState.player.lifeId);
+        if(!active())return;
+        TimeRewind.snapshots=SaveManager.loadRewind(rewind);
+      } catch{if(active())showToast('旧回溯点无法读取，可从完整备份恢复','error');}
     }
+    if(!active())return;
     var legacyChats=GameState.player.lifeId?c.filter(function(chat){return !chat.lifeId;}):[];
     legacyChats.forEach(function(chat){chat.lifeId=GameState.player.lifeId;});
-    if(legacyChats.length)await db.chats.bulkPut(legacyChats);
+    if(legacyChats.length)await database.chats.bulkPut(legacyChats);
+    if(!active())return;
     tavernState.chats = c;
     var lifeChats=GameState.player.lifeId?c.filter(function(chat){return !chat.lifeId||chat.lifeId===GameState.player.lifeId;}):[];
     tavernState.activeChatId = s && lifeChats.some(function(chat) { return chat.id === s.activeChatId; }) ? s.activeChatId : (lifeChats[0] ? lifeChats[0].id : null);
     tavernState.activeLorebookIds = tavernState.tavernSettings.activeLorebookIds || [];
     // Restore tavern settings from localStorage (dual-save — takes priority over DB defaults)
     syncTavernSettingsFromLocal();
-    if (typeof LorebookCore!=='undefined') {
+    if (typeof LorebookCore!=='undefined' && active()) {
       var assignments=LorebookCore.cardAssignments(tavernState.characterCard,c,l,()=>crypto.randomUUID());
       var changedCard=assignments.card!==tavernState.characterCard;
-      if(changedCard||assignments.chats.length||assignments.books.length)await GameTransactions.write([db.characterCard,db.chats,db.lorebooks],async function(){
-        if(changedCard)await db.characterCard.put(assignments.card);
-        if(assignments.chats.length)await db.chats.bulkPut(assignments.chats);
-        if(assignments.books.length)await db.lorebooks.bulkPut(assignments.books);
-      });
+      if(changedCard||assignments.chats.length||assignments.books.length)await GameTransactions.write([database.characterCard,database.chats,database.lorebooks],async function(){
+        if(changedCard)await database.characterCard.put(assignments.card);
+        if(assignments.chats.length)await database.chats.bulkPut(assignments.chats);
+        if(assignments.books.length)await database.lorebooks.bulkPut(assignments.books);
+      },{signal});
+      if(!active())return;
       tavernState.characterCard=assignments.card;
       tavernState.lorebooks.push(...assignments.books);
     }
+    if (p.length === 0) await database.presets.put(tavernState.presets[0]);
+    if(!active())return;
+    if (!card) await database.characterCard.put(tavernState.characterCard);
+    if(!active())return;
+    if (!s) await database.tavernSettings.put(tavernState.tavernSettings);
+    if(!active())return;
     saveToLocalStorage();
     tavernState.isLoading = false;
-
-    // Save defaults if they were created
-    if (p.length === 0) await db.presets.put(tavernState.presets[0]);
-    if (!card) await db.characterCard.put(tavernState.characterCard);
-    if (!s) await db.tavernSettings.put(tavernState.tavernSettings);
   } catch(e) {
+    if(!active())return;
     console.error('Tavern DB init error:', e);
-    tavernState.isLoading = false;
+    throw e;
   }
 }
 
-async function upgradeLoreCatalogBooks(books) {
+async function upgradeLoreCatalogBooks(books, signal, database=db) {
   if(typeof LoreCatalog==='undefined')return books;
   var output=[],archives=[];
   for(var book of books){
     try{
       var upgraded=await LoreCatalog.upgrade(book);
+      if(signal?.aborted)return books;
       if(!upgraded){output.push(book);continue;}
-      await GameTransactions.write([db.lorebooks],async function(){
-        if(!await db.lorebooks.get(upgraded.archive.id))await db.lorebooks.put(upgraded.archive);
-        await db.lorebooks.put(upgraded.book);
-      });
+      await GameTransactions.write([database.lorebooks],async function(){
+        if(!await database.lorebooks.get(upgraded.archive.id))await database.lorebooks.put(upgraded.archive);
+        await database.lorebooks.put(upgraded.book);
+      },{signal});
       output.push(upgraded.book);
       if(!books.some(function(b){return b.id===upgraded.archive.id;}))archives.push(upgraded.archive);
-    }catch(error){console.warn('世界书升级未写入，保留旧版：'+error.message);output.push(book);}
+    }catch(error){if(signal?.aborted)return books;console.warn('世界书升级未写入，保留旧版：'+error.message);output.push(book);}
   }
   return output.concat(archives);
 }
@@ -4071,14 +4076,16 @@ if(typeof window!=='undefined')window.addEventListener?.('pagehide',()=>{
 });
 document.addEventListener('DOMContentLoaded', () => GameTabs.start(initializeGamePage));
 
-async function initializeGamePage() {
-  if(typeof GameTabs!=='undefined'&&!GameTabs.canWrite())return;
+async function initializeGamePage(signal) {
+  const active=()=>!signal?.aborted&&(typeof GameTabs==='undefined'||GameTabs.canWrite());
+  if(!active())return;
   if(!loadFromLocalStorage()){
     try { getSaves(); }
     catch(e){showToast('存档库数据异常，请在存档管理中检查；原数据未被覆盖','error');}
   }
   initializeGamePage.pending=true;
-  try { await initTavernDB(); } finally {initializeGamePage.pending=false;}
+  try { await initTavernDB(signal); } finally {if(!signal?.aborted)initializeGamePage.pending=false;}
+  if(!active())return;
   if (typeof TitleMenu !== 'undefined') TitleMenu.render();
   // Auto-detect Discord OAuth code in URL
   var urlParams = new URLSearchParams(window.location.search);

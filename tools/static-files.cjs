@@ -6,6 +6,7 @@ const zlib = require('node:zlib');
 const { promisify } = require('node:util');
 const { pipeline } = require('node:stream/promises');
 const { emit } = require('./backend-observability.cjs');
+const LOGIN_BACKGROUND_PATH = '/assets/images/backgrounds/discord-moon.webp';
 const compress = { br: promisify(zlib.brotliCompress), gzip: promisify(zlib.gzip) };
 const compressible = new Set(['.html', '.js', '.css', '.json', '.svg', '.txt']);
 const mime = { '.html':'text/html; charset=utf-8', '.js':'text/javascript; charset=utf-8', '.css':'text/css; charset=utf-8', '.json':'application/json; charset=utf-8', '.svg':'image/svg+xml', '.txt':'text/plain; charset=utf-8', '.png':'image/png', '.jpg':'image/jpeg', '.jpeg':'image/jpeg', '.webp':'image/webp', '.gif':'image/gif', '.ico':'image/x-icon', '.mp4':'video/mp4', '.webm':'video/webm', '.mp3':'audio/mpeg', '.ogg':'audio/ogg', '.woff':'font/woff', '.woff2':'font/woff2', '.ttf':'font/ttf' };
@@ -86,7 +87,11 @@ function createStaticFiles({ root, protectedSite = false, cacheBytes = 32 * 1024
   const target=path.resolve(absoluteRoot,'.'+(name==='/'?'/index.html':name));
   if (!within(absoluteRoot,target)) return fail(403,'Path denied');
   let real, stat;
-  try { const realRoot=await fs.realpath(absoluteRoot);real=await fs.realpath(target);if(!within(realRoot,real))return fail(403,'Path denied');stat=await fs.stat(real);if(!stat.isFile())return fail(404,'Not found'); }
+  try {
+   const realRoot=await fs.realpath(absoluteRoot);real=await fs.realpath(target);
+   if(!within(realRoot,real)||(protectedSite&&name===LOGIN_BACKGROUND_PATH&&real!==path.join(realRoot,LOGIN_BACKGROUND_PATH)))return fail(403,'Path denied');
+   stat=await fs.stat(real);if(!stat.isFile())return fail(404,'Not found');
+  }
   catch { return fail(404,'Not found'); }
   const ext=path.extname(real).toLowerCase(), html=ext==='.html', quality=qualities(req.headers['accept-encoding']);
   const mark=protectedSite && enablePresence && (name==='/' || name==='/index.html');
@@ -138,4 +143,4 @@ function createStaticFiles({ root, protectedSite = false, cacheBytes = 32 * 1024
   await pipeline(createReadStream(real,range||{}),res);
  };
 }
-module.exports={createStaticFiles,qualities,rangeOf};
+module.exports={createStaticFiles,qualities,rangeOf,LOGIN_BACKGROUND_PATH};

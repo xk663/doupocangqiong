@@ -46,14 +46,36 @@ test('configuration requires an owned application and HTTPS for public sites; ow
 test('anonymous users receive a readable login page; direct assets, alternate entry pages and relay are protected',async t=>{
  const {get,calls}=await start(t);
  const page=await get('/',{headers:{Accept:'text/html'}});assert.equal(page.status,401);
- const html=await page.text();assert.match(html,/使用 Discord 登录并验证/);assert.doesNotMatch(html,/登录已过期/);
+ const html=await page.text();
+ assert.match(html,/<h1>类脑社区验证<\/h1>/);
+ assert.match(html,/<form method="post" action="\/auth\/discord\/login"><button type="submit">使用 Discord 登录并验证<\/button>/);
+ assert.match(html,/<footer>仅核验 Discord 身份与社区成员资格<\/footer>/);
+ assert.doesNotMatch(html,/登录已过期|存档|预设|API 配置|独立前端|title-winged-wordmark|presence-lantern/);
  // Native browser form submissions need a real Origin; their Discord redirect
  // must also be permitted by the login document's form-action policy.
  assert.equal(page.headers.get('referrer-policy'),'same-origin');
  assert.match(page.headers.get('content-security-policy'),/form-action 'self' https:\/\/discord\.com;/);
- for(const path of ['/index.html','/game.html','/map.html','/sillytavern.html','/assets/js/tavern-core.js','/assets/images/title/title-gu-reunion.webp','/__gemini_proxy/v1beta/models']){
+ assert.match(page.headers.get('content-security-policy'),/default-src 'none';.*img-src 'self';/);
+ for(const path of ['/index.html','/game.html','/map.html','/sillytavern.html','/assets/js/tavern-core.js','/assets/images/title/title-gu-reunion.webp','/assets/images/title/presence-lantern.webp','/__gemini_proxy/v1beta/models']){
   const response=await get(path);assert.equal(response.status,401);assert.equal(response.headers.get('cache-control'),'no-store');assert.doesNotMatch(await response.text(),/SYNTHETIC|function build/);
  }
+ assert.equal(calls.length,0);
+});
+test('only the fixed login wallpaper is readable without a session',async t=>{
+ const {get,calls}=await start(t);
+ const background='/assets/images/backgrounds/discord-moon.webp';
+ const page=await get('/',{headers:{Accept:'text/html'}});
+ assert.ok((await page.text()).includes(`url("${background}")`));
+ const image=await get(background);
+ assert.equal(image.status,200);assert.equal(image.headers.get('content-type'),'image/webp');assert.deepEqual(image.headers.getSetCookie(),[]);
+ const bytes=Buffer.from(await image.arrayBuffer());
+ assert.equal(bytes.toString('ascii',0,4),'RIFF');assert.equal(bytes.toString('ascii',8,12),'WEBP');
+ const head=await get(background,{method:'HEAD'});
+ assert.equal(head.status,200);assert.equal(Number(head.headers.get('content-length')),bytes.length);assert.equal(await head.text(),'');
+ assert.equal((await get(background,{headers:{'If-None-Match':image.headers.get('etag')}})).status,304);
+ assert.equal((await get(background,{method:'POST'})).status,401);
+ assert.equal((await get(background+'?other=1')).status,401);
+ assert.equal((await get('/assets/images/backgrounds/another.webp')).status,401);
  assert.equal(calls.length,0);
 });
 test('official OAuth flow binds state to this browser, sends minimal scopes and keeps tokens off the client',async t=>{

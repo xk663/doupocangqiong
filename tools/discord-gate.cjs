@@ -7,6 +7,7 @@ const {validSession}=require('./session-record.cjs');
 const {clientAddress,trustedProxyConfiguration}=require('./client-address.cjs');
 const {emit,context}=require('./backend-observability.cjs');
 const {HISTORY_PATH}=require('./presence.cjs');
+const {LOGIN_BACKGROUND_PATH}=require('./static-files.cjs');
 const random=()=>randomBytes(32).toString('base64url');
 const opaque=value=>typeof value==='string'&&/^[A-Za-z0-9_-]{43}$/.test(value);
 const snowflake=value=>typeof value==='string'&&/^[0-9]{15,20}$/.test(value);
@@ -14,7 +15,7 @@ const snowflake=value=>typeof value==='string'&&/^[0-9]{15,20}$/.test(value);
 const defaultGuildId='1134557553011998840';
 const escape=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const reasons={
- 'login-required':'请使用 Discord 登录，加入类脑社区并通过验证后进入。',
+ 'login-required':'请使用已加入类脑社区的 Discord 账号登录。',
  'not-member':'当前账号尚未加入类脑社区。请确认社区和登录账号，加入后重新验证。',
  'membership-pending':'尚未完成社区的成员筛选，请在 Discord 内完成后重新验证。',
  'login-expired':'登录已过期，请重新授权。',
@@ -56,17 +57,39 @@ function createGate({origin,clientId,clientSecret,requirements,fetcher=fetch,now
  origin=config.origin;requirements=config.requirements;
  const secure=origin.startsWith('https:'),prefix=secure?'__Host-':'',sessionName=prefix+'doupo_discord_session',stateName=prefix+'doupo_discord_state',browserName=prefix+'doupo_discord_client';
  const callback=origin+'/auth/discord/callback',recheck=5*60*1000;
+ const sessionReads=new Map(),sessionGenerations=new Map();
+ const generation=id=>sessionGenerations.get(id)||0;
+ const invalidateSession=id=>{sessionGenerations.set(id,generation(id)+1);sessionReads.delete(id);};
+ async function readSession(id){
+  const existing=sessionReads.get(id);
+  if(existing?.generation===generation(id))return existing.promise;
+  const currentGeneration=generation(id);
+  const promise=Promise.resolve().then(()=>store.getSession(id)).then(value=>generation(id)===currentGeneration?value:undefined);
+  const record={generation:currentGeneration,promise};
+  sessionReads.set(id,record);
+  promise.finally(()=>{if(sessionReads.get(id)===record)sessionReads.delete(id);}).catch(()=>{});
+  return promise;
+ }
+ async function writeSession(id,session,refresh=false){
+  const saved=await store.setSession(id,session,refresh);
+  if(saved)invalidateSession(id);
+  return saved;
+ }
+ async function removeSession(id){
+  invalidateSession(id);
+  return store.deleteSession(id);
+ }
  const cookie=(name,value,age)=>name+'='+value+'; Path=/; HttpOnly; SameSite=Lax; Max-Age='+age+(secure?'; Secure':'');
  const readCookie=(req,name)=>{
   const entries=String(req.headers.cookie||'').slice(0,8192).split(';').map(x=>x.trim()).filter(x=>x.startsWith(name+'='));
   return entries.length===1?entries[0].slice(name.length+1):'';
  };
- const headers=res=>{
+ const headers=(res,loginDocument=false)=>{
   res.setHeader('Cache-Control','no-store');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('X-Content-Type-Options','nosniff');
-  res.setHeader('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; form-action 'self' https://discord.com; base-uri 'none'; frame-ancestors 'none'");
+  res.setHeader('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; "+(loginDocument?"img-src 'self'; ":'')+"form-action 'self' https://discord.com; base-uri 'none'; frame-ancestors 'none'");
  };
  const page=(res,status,message,canLogin=true)=>{
-  headers(res);
+  headers(res,true);
   // no-referrer makes native form POSTs send Origin:null in Chromium. Keep the
   // same-origin login POST identifiable while suppressing cross-origin referrers.
   res.setHeader('Referrer-Policy','same-origin');
@@ -76,36 +99,57 @@ function createGate({origin,clientId,clientSecret,requirements,fetcher=fetch,now
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
 <title>类脑社区验证 · 斗破苍穹</title>
 <style>
 * { box-sizing: border-box }
 body {
- margin: 0; min-height: 100vh; min-height: 100dvh; display: grid; place-items: center;
- padding: clamp(16px, 5vw, 48px); background: radial-gradient(ellipse at top left, #345b51, #132d30 72%);
- color: #31473e; font: 16px/1.8 system-ui, sans-serif;
+ --shade: linear-gradient(90deg, #081525e6 0%, #081525af 33%, #08152500 66%);
+ margin: 0; min-height: 100vh; min-height: 100dvh; display: grid; align-items: center;
+ padding: 28px clamp(22px, 10vw, 152px); background: var(--shade), #102337 url("${LOGIN_BACKGROUND_PATH}") center / cover no-repeat;
+ color: #e3ebf2; font: 16px/1.65 system-ui, "Microsoft YaHei", sans-serif;
 }
-main {
- width: min(100%, 520px); padding: clamp(24px, 6vw, 48px); border-top: 4px solid #c9ac75;
- border-radius: 4px; background: #faf8ee; box-shadow: 0 18px 65px #071b214d;
+main { width: min(100%, 404px); text-align: center }
+h1 {
+ display: flex; gap: clamp(8px, 2vw, 18px); align-items: center; justify-content: center; margin: 0;
+ color: #fff0d0; font: 600 clamp(26px, 4vw, 38px)/1.35 "Songti SC", SimSun, "Noto Serif CJK SC", serif;
+ letter-spacing: .1em;
 }
-header { border-bottom: 1px solid #d9ddcb; padding-bottom: 20px }
-header small { color: #536c5f; font-size: 14px; letter-spacing: .1em }
-h1 { margin: 6px 0 0; font: 600 clamp(26px, 5vw, 36px)/1.4 "Songti SC", SimSun, serif; color: #244b40 }
-p { margin: 22px 0 }
+h1::before, h1::after { content: ""; flex: 1 1 0; max-width: 66px; height: 1px; background: linear-gradient(90deg, transparent, #c7ab76) }
+h1::after { transform: scaleX(-1) }
+p { margin: 20px 0 0; overflow-wrap: anywhere }
+form { margin-top: 28px }
 button {
- width: 100%; min-height: 48px; border: 1px solid #284d43; border-radius: 5px;
- background: #315b4e; color: #fff8e6; font: inherit; font-weight: 600; cursor: pointer;
+ width: 100%; min-height: 54px; padding: 10px 16px; border: 1px solid #ffe6af; border-radius: 6px;
+ background: linear-gradient(180deg, #f6dfac, #e4c58b); color: #152438; font: inherit; font-weight: 700; cursor: pointer;
+ box-shadow: inset 0 0 0 3px #f8e1ad, inset 0 0 0 4px #b8955f, 0 8px 24px #0815255c;
 }
-button:hover { background: #234a3f }
-button:focus-visible { outline: 3px solid #936c31; outline-offset: 3px }
-footer { margin-top: 24px; font-size: 14px; color: #546559 }
+button:hover { background: #f7e4b8 }
+button:focus-visible { outline: 3px solid #fff2cb; outline-offset: 4px }
+footer { margin-top: 18px; font-size: 14px; color: #c6d1dd }
+@media (max-width: 680px) and (orientation: portrait) {
+ body {
+  --shade: linear-gradient(180deg, #08152500 27%, #081525a8 53%, #081525f5 87%);
+  justify-items: center; align-items: end; padding: clamp(116px, 40svh, 450px) clamp(22px, 8vw, 36px) clamp(26px, 12svh, 110px);
+  background-position: center, 78% center;
+ }
+ p { margin-top: 16px; font-size: 15px }
+ form { margin-top: 22px }
+}
+@media (max-width: 820px) and (max-height: 560px) and (orientation: landscape) {
+ body { --shade: linear-gradient(110deg, #081525ed, #0815259c 72%, #0815256b); justify-content: center; padding: 16px; background-position: center, 62% center }
+ main { padding: 19px clamp(16px, 4vw, 30px); border: 1px solid #d7e0ea3d; border-radius: 8px; background: #081525cf; box-shadow: 0 16px 48px #02081055; backdrop-filter: blur(5px) }
+ p { margin-top: 12px }
+ form { margin-top: 17px }
+ footer { margin-top: 13px }
+}
 </style>
 </head>
 <body><main>
-<header><small>斗破苍穹 · 独立前端</small><h1>类脑社区验证</h1></header>
+<h1>类脑社区验证</h1>
 <p role="status">${escape(message)}</p>
 ${canLogin ? '<form method="post" action="/auth/discord/login"><button type="submit">使用 Discord 登录并验证</button></form>' : ''}
-<footer>仅核验身份与社区成员资格。本地存档、预设和 API 配置不会随登录上传。</footer>
+<footer>仅核验 Discord 身份与社区成员资格</footer>
 </main></body></html>`);
  };
  const json=(res,status,body)=>{headers(res);res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(body));};
@@ -139,34 +183,35 @@ ${canLogin ? '<form method="post" action="/auth/discord/login"><button type="sub
  async function authorized(req){
   const id=readCookie(req,sessionName);
   if(!id)return {allowed:false,reason:'login-required'};
-  const session=opaque(id)&&await store.getSession(id);
-  if(!validSession(session,now())){if(opaque(id)&&session){await store.deleteSession(id);emit('session-invalid',{reason:'invalid-record'});}return {allowed:false,reason:'login-expired'};}
+  const session=opaque(id)&&await readSession(id);
+  if(!validSession(session,now())){if(opaque(id)&&session){await removeSession(id);emit('session-invalid',{reason:'invalid-record'});}return {allowed:false,reason:'login-expired'};}
   const cooling=value=>value.retryAt>now()?{allowed:false,reason:value.retryReason||'unavailable',retryAfter:Math.max(1,Math.ceil((value.retryAt-now())/1000))}:null;
   if(cooling(session))return cooling(session);
   if(now()-session.checked>=recheck){
    return store.refreshSession(id,async signal=>{
-    const current=await store.getSession(id);
-    if(!validSession(current,now())){if(current)await store.deleteSession(id);return {allowed:false,reason:'login-expired'};}
+    const current=await readSession(id);
+    if(!validSession(current,now())){if(current)await removeSession(id);return {allowed:false,reason:'login-expired'};}
     if(cooling(current))return cooling(current);
     if(now()-current.checked<recheck)return {allowed:true,userId:current.userId};
     const result=await access.verify({accessToken:current.token,requirements,userId:current.userId,fetcher,signal});
     if(!result.allowed){
      if(['rate-limited','unavailable','cancelled','invalid-member','wrong-user'].includes(result.reason)){
       const retryAfter=access.retrySeconds(result.retryAfter),reason=result.reason==='rate-limited'?'rate-limited':'unavailable';
-      const saved=await store.setSession(id,{...current,retryAt:Math.min(current.expires,now()+retryAfter*1000),retryReason:reason},true);
+      const saved=await writeSession(id,{...current,retryAt:Math.min(current.expires,now()+retryAfter*1000),retryReason:reason},true);
       emit('authorization-unavailable',{reason});
       return saved?{allowed:false,reason,retryAfter}:{allowed:false,reason:'login-expired'};
      }
-     await store.deleteSession(id);return result;
+     await removeSession(id);return result;
     }
     const {retryAt,retryReason,...clean}=current;
-    const updated=current.expires>now()&&await store.setSession(id,{...clean,checked:now()},true);
+    const updated=current.expires>now()&&await writeSession(id,{...clean,checked:now()},true);
     return updated?{allowed:true,userId:current.userId}:{allowed:false,reason:'login-expired'};
    });
   }
   return {allowed:true,userId:session.userId};
  }
  return async function gate(req,res,url,presence){
+  if(req.url===LOGIN_BACKGROUND_PATH&&url.pathname===LOGIN_BACKGROUND_PATH&&['GET','HEAD'].includes(req.method))return false;
   if(url.pathname==='/auth/discord/login'){
    if(req.method!=='POST')return json(res,405,{error:'Use POST to sign in'}),true;
    if(req.headers.origin!==origin)return json(res,403,{error:'Origin denied'}),true;
@@ -198,8 +243,8 @@ ${canLogin ? '<form method="post" action="/auth/discord/login"><button type="sub
     const id=random(),seconds=Math.min(3600,Math.floor(token.expires_in));
     if(seconds<1)throw new DiscordFailure('token');
     const old=readCookie(req,sessionName);
-    if(opaque(old))await store.deleteSession(old);
-    if(!await store.setSession(id,{version:1,token:token.access_token,userId:user.id,expires:now()+seconds*1000,checked:now()}))throw new DiscordFailure('capacity');
+    if(opaque(old))await removeSession(old);
+    if(!await writeSession(id,{version:1,token:token.access_token,userId:user.id,expires:now()+seconds*1000,checked:now()}))throw new DiscordFailure('capacity');
     redirect(res,'/',[cookie(stateName,'',0),cookie(sessionName,id,seconds)]);return true;
    }catch(error){return fail(res,error instanceof DiscordFailure?error.reason:'unknown',error),true;}
   }
@@ -207,7 +252,7 @@ ${canLogin ? '<form method="post" action="/auth/discord/login"><button type="sub
    if(req.method!=='POST')return json(res,405,{error:'Use POST to sign out'}),true;
    if(req.headers.origin!==origin)return json(res,403,{error:'Origin denied'}),true;
    const id=readCookie(req,sessionName);
-   if(opaque(id))await store.deleteSession(id);
+   if(opaque(id))await removeSession(id);
    redirect(res,'/',[cookie(sessionName,'',0)]);return true;
   }
   if(url.pathname==='/auth/discord/cancelled')return page(res,401,'你已取消 Discord 授权，可以重新登录。'),true;
@@ -233,7 +278,7 @@ ${canLogin ? '<form method="post" action="/auth/discord/login"><button type="sub
   }
   if(!result.allowed){
    if(!temporary)res.setHeader('Set-Cookie',cookie(sessionName,'',0));
-   if(req.method==='GET'&&String(req.headers.accept||'').includes('text/html'))page(res,status,reasons[result.reason]||'请使用 Discord 登录，加入类脑社区并通过验证后进入。',!temporary);
+   if(req.method==='GET'&&String(req.headers.accept||'').includes('text/html'))page(res,status,reasons[result.reason]||reasons['login-required'],!temporary);
    else json(res,status,{error:temporary?'Authorization temporarily unavailable':'Community verification required',reason:result.reason});
    return true;
   }
