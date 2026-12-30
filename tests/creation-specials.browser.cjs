@@ -74,6 +74,11 @@ async function refreshChecks(a,send){
     const check=(ok,msg)=>{if(!ok)throw Error(msg);};
     const ui=CreationUI,player=GameState.player;
     ui.field('name','江澈');ui.field('age','23');ui.go('foundation');
+    ui.go('destiny',true);
+    check([...$('#creation-avatar').options].map(x=>x.text).join(',')==='萧炎,萧熏儿,小医仙,彩鳞','avatar names');
+    ui.pick('mapAvatarId','xuner');
+    check(player.name==='江澈'&&$('#creation-file').textContent.includes('萧熏儿'),'avatar independent from identity');
+    ui.go('foundation');
     const budget=n=>{
       check($('#creation-file-label').innerText.includes('已用 '+n+' / 100 点'),'file price');
       check($('#creation-file').textContent.includes('六维根基　'+n+' 点'),'stat cost');
@@ -118,7 +123,7 @@ async function refreshChecks(a,send){
     check($('.creation-opening-preview').innerText.includes('二阶木系魔核×1'),'opening lead');
   });
   const session=a.sessionId;
-  for(const [width,height] of [[1366,768],[1051,889],[320,480],[390,844]]){
+  for(const [width,height] of [[1366,768],[1051,889],[876,889],[320,480],[390,844]]){
     const touch=width<500;
     await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:touch},session);
     await send('Emulation.setTouchEmulationEnabled',{enabled:touch},session);
@@ -147,6 +152,15 @@ async function refreshChecks(a,send){
         const node=DoupoWorldData.nodes.find(n=>n.id===button.dataset.choice);
         if(Math.abs((r.left+r.width/2-m.left)/m.width*100-node.x)>.1||Math.abs((r.top+r.height/2-m.top)/m.height*100-node.y)>.1||r.height<44)throw Error('misplaced pin');
       }
+      for(const theme of ['night','light']){
+        Theme.set(theme);
+        const img=map.querySelector('img');
+        if(!img.naturalWidth||!img.offsetWidth||getComputedStyle(img).visibility!=='visible')throw Error('missing atlas');
+        for(const pin of map.querySelectorAll('button')){
+          const css=getComputedStyle(pin);
+          if(css.appearance!=='none'||css.backgroundColor!=='rgba(0, 0, 0, 0)'||css.boxShadow!=='none'||css.borderWidth!=='0px'||pin.offsetWidth!==44||pin.offsetHeight!==44)throw Error('opaque pin '+theme);
+        }
+      }
       const search=document.querySelector('#creation-place-search');
       search.value='不存在的地方';search.dispatchEvent(new Event('input'));
       if(!document.querySelector('#creation-place-results').innerText.includes('没有匹配'))throw Error('empty search');
@@ -161,9 +175,21 @@ async function refreshChecks(a,send){
     await run(()=>{
       if(document.querySelector('#creation-place-search').value||GameState.player.pendingLocation)throw Error('cancel or clear');
     });
+    for(const id of ['tower','magma']){
+      await click('#creation-pin-'+id);
+      assert.equal(await a.run("['tower','magma'].every(id=>document.querySelector('[data-nearby='+id+']')!==null)"),true);
+      await click('[data-nearby='+id+']');
+      assert.deepEqual(await a.run('[GameState.player.startLocation,GameState.player.pendingLocation]'),['wutan',id]);
+      await click('#creation-cancel-place');
+      await run(id=>document.getElementById('creation-pin-'+id).focus(),id);
+      for(const type of ['keyDown','keyUp'])await send('Input.dispatchKeyEvent',{type,key:'Enter',text:type==='keyDown'?'\r':'',code:'Enter',windowsVirtualKeyCode:13},session);
+      assert.equal(await a.run('GameState.player.pendingLocation'),id);
+      await click('#creation-cancel-place');
+    }
     for(const id of ['qingshan','shimo','tianya','holy-pill','wutan']){
       const prior=await a.run('GameState.player.startLocation');
       await click('#creation-pin-'+id);
+      if(await a.run("!!document.querySelector('#birth-near button')"))await click('[data-nearby='+id+']');
       assert.deepEqual(await a.run('[GameState.player.startLocation,GameState.player.pendingLocation,document.querySelector("#creation-places [aria-pressed=true]").dataset.choice]'),[prior,id,id]);
       if(id==='qingshan'){
         await a.run('confirmCreation()');
@@ -183,6 +209,19 @@ async function refreshChecks(a,send){
     }
   }
   await send('Emulation.setTouchEmulationEnabled',{enabled:false},session);
+  await run(async()=>{
+    const $=s=>document.querySelector(s);
+    CreationUI.showMap('world',4);CreationUI.searchPlace('塔');CreationUI.previewPlace('tower');
+    const view=$('#birth-viewport');view.scrollLeft=139;view.scrollTop=74;
+    CreationUI.pick('starterKit','training');
+    if($('#birth-viewport').scrollLeft!==139||$('#birth-viewport').scrollTop!==74||$('#creation-place-search').value!=='塔'||GameState.player.pendingLocation!=='tower')throw Error('map state lost');
+    $('.birth-atlas').src='data:image/webp;base64,AAAA';
+    await new Promise(resolve=>$('.birth-atlas').addEventListener('error',resolve,{once:true}));
+    if(!$('.birth-failure')||$('.birth-pin'))throw Error('atlas fallback');
+    $('[data-place=tower]').click();$('#creation-confirm-place').click();
+    if(GameState.player.startLocation!=='tower')throw Error('list fallback');
+    $('.birth-failure button').click();await $('.birth-atlas').decode();
+  });
   assert.equal(await run(storage),before);
   console.log('Passed: zero ledger, five talent tiers, distinct orbs, graded rewards and mouse/touch birthplace changes');
 }
@@ -424,8 +463,138 @@ async function lifecycle(a,send,until){
     if(!document.getElementById('creation-record')?.textContent.includes('青竹根骨'))throw Error('missing creation record');
   },signed);
   console.log('Passed: nine custom editors, adjustment, clear, refund, overrun prevention, real rewards and restored record');
+  async function capture(name,selector){
+    if(!process.env.CREATION_SCREENSHOTS)return;
+    await run(async selector=>{
+      document.querySelector(selector).scrollIntoView({block:'center',behavior:'instant'});
+      await document.fonts.ready;
+      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    },selector);
+    const result=await send('Page.captureScreenshot',{format:'png'},a.sessionId);
+    require('node:fs').writeFileSync(require('node:path').join(process.env.CREATION_SCREENSHOTS,name+'.png'),Buffer.from(result.data,'base64'));
+  }
+  await send('Emulation.setDeviceMetricsOverride',{width:876,height:889,deviceScaleFactor:1,mobile:false},a.sessionId);
+  await run(enter,'custom','21','山中行者');
+  await run(async()=>{
+    const ui=CreationUI;
+    ui.go('bloodline');ui.pick('race','human');ui.go('foundation');
+    for(const key of Object.keys(GameState.player.baseStats))ui.setStat(key,10);
+    ui.go('fate');
+    if(document.querySelectorAll('#creation-fate button').length!==24)throw Error('missing fates');
+    const select=(id,value)=>{const e=document.getElementById(id);e.value=value;e.dispatchEvent(new Event('change'));};
+    for(const fate of CreationRules.fateOptions){
+      const button=document.querySelector('#creation-fate [data-choice='+fate.id+']');
+      if(!button.textContent.includes(fate.grade)||!button.textContent.includes(fate.benefit)||!button.textContent.includes(fate.cost+' 点'))throw Error('wrong card '+fate.name);
+    }
+    select('fate-grade','玄阶');select('fate-tag','丹道');
+    if(document.querySelectorAll('#creation-fate button').length!==2)throw Error('fate filters');
+    document.querySelector('[data-choice=medicine_fire]').click();
+    const editor=document.getElementById('custom-fate');editor.open=true;
+    const form=editor.querySelector('form');
+    form.elements.namedItem('name').value='江湖旧事';form.elements.namedItem('desc').value='江边传闻';
+    form.elements.namedItem('effect').value='dp';form.elements.namedItem('rank').value='2';
+    CreationUI.quoteCustom('fate',true);
+    if(!form.querySelector('output').textContent.includes('退回 19 点'))throw Error('custom substitution quote');
+    form.querySelector('[type=submit]').click();
+    if(GameState.player.pointsSpent!==66||GameState.player.fateId!=='ordinary'||GameState.player.performanceStats.dp!==220)throw Error('custom substitution');
+    document.querySelector('[data-choice=medicine_fire]').click();
+    if(GameState.player.pointsSpent!==85||GameState.player.customChoices.fate)throw Error('preset substitution');
+    if(!document.querySelector('[data-choice=clarity]').textContent.includes('退回 3 点'))throw Error('incorrect net cost');
+    select('fate-grade','天阶');select('fate-tag','');
+    document.querySelector('[data-choice=tomb_echo]').click();
+    if(GameState.player.fateId!=='medicine_fire')throw Error('overspent');
+    document.getElementById('fate-affordable').click();
+    if(document.querySelectorAll('#creation-fate button').length!==1)throw Error('affordable');
+    document.getElementById('fate-affordable').click();
+    select('fate-grade','玄阶');
+    document.querySelector('.creation-file').open=false;
+  });
+  await capture('creation-fates','#creation-fate');
+  await run(async()=>{
+    const $=s=>document.querySelector(s);
+    CreationUI.go('opportunity');$('[data-choice=formula_fragment]').click();CreationUI.go('enter');
+    CreationUI.previewPlace('qingshan');CreationUI.confirmPlace();
+    await $('.birth-atlas').decode();
+  });
+  await capture('creation-atlas','.birth-map');
+  await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true},a.sessionId);
+  await run(()=>{
+    const $=s=>document.querySelector(s),p=GameState.player;
+    $('.kit-options summary').click();
+    if(document.querySelectorAll('#creation-kits button').length!==12)throw Error('kit count');
+    $('#creation-kits [data-choice=apprentice]').click();
+    $('.kit-options summary').click();
+    for(const key of ['rope','pestle']){
+      const tool=$('#kit-tool');tool.value=key;tool.dispatchEvent(new Event('change'));
+      if(p.kitTool!==key)throw Error('tool');
+    }
+    for(const label of ['加购低阶药材','加购低阶药材','减少低阶药材'])$('[aria-label="'+label+'"]').click();
+    if(!$('.kit-items').textContent.includes('低阶药材 ×6')||p.pointsSpent!==92||p.inventory.length)throw Error('packing quote');
+    $('#add-contact').click();
+    const form=$('#contact-editor');
+    confirmCreation();
+    if(GameState.phase!=='creation'||confirmCreation.pending)throw Error('unsaved contact discarded');
+    for(const [key,val] of Object.entries({name:'阿岑',role:'药铺伙计',relation:'旧识',attitude:'心有芥蒂',history:'结伴上山采药',unfinished:'还欠他一次护送'})){
+      const input=form.elements.namedItem(key);input.value=val;input.dispatchEvent(new Event('input',{bubbles:true}));
+    }
+    CreationUI.previewPlace('shimo');CreationUI.previewPlace('qingshan');
+    $('#contact-editor [type=submit]').click();
+    if(p.startContacts.length!==1||p.startContacts[0].name!=='阿岑')throw Error('lost in-progress contact');
+    const id=p.startContacts[0].id;
+    CreationUI.editContact(0);$('#contact-editor [name=name]').value='取消改动';CreationUI.cancelContact();
+    if(p.startContacts[0].name!=='阿岑')throw Error('cancel edit');
+    $('#contact-book summary').click();
+    const search=$('#contact-book input');search.value='天毒女';search.dispatchEvent(new Event('input'));
+    $('#contact-book-results button').click();
+    const field=(key,value)=>{$('#contact-editor [name='+key+']').value=value;};
+    field('role','医者');field('status','已相识');field('history','路上有过一面之缘');
+    field('locationId','shimo');$('#contact-editor [type=submit]').click();
+    if(!$('#contact-editor output').textContent.includes('时间与地点'))throw Error('missing canon check');
+    field('mode','free');field('status','失联');$('#contact-editor [type=submit]').click();
+    $('#contact-book-results button').click();field('attitude','谨慎');$('#contact-editor [type=submit]').click();
+    if(p.startContacts.length!==2||p.startContacts[1].attitude!=='谨慎')throw Error('duplicate lore person');
+    $('#contact-book summary').click();
+    CreationUI.removeContact(1);CreationUI.undoContacts();
+    $('#creation-relationships [data-choice=solo]').click();
+    if(p.startContacts.length)throw Error('solo reset');CreationUI.undoContacts();
+    if(p.startContacts.length!==2||p.startContacts[0].id!==id||p.relationships.length)throw Error('undo');
+    if($('#creation-content').scrollWidth>$('#creation-content').clientWidth+1)throw Error('contact overflow');
+    for(const fact of ['阿岑','低阶药材×6','药火相引','一次护送','护送单','失联','异地','本档设定'])
+      if(!$('.creation-opening-preview').textContent.includes(fact))throw Error('review missing '+fact);
+  });
+  await capture('creation-packing','.packing');
+  await capture('creation-contacts','#creation-relation-detail');
+  const signature=await run(async()=>{
+    await confirmCreation();
+    const p=GameState.player;
+    if(p.pointsSpent!==92||p.performanceStats.dp!==220||Economy.gold!==15||p.relationships.length!==2||p.startContacts)throw Error('entry mismatch');
+    for(const m of getActiveChat().messages.filter(m=>['system','assistant'].includes(m.role))){
+      for(const fact of ['阿岑','心有芥蒂','低阶药材×6','药火相引','一次护送','失联','异地','本档设定'])
+        if(!m.content.includes(fact))throw Error(m.role+' missing '+fact);
+      if(m.content.includes('人物关系：尚未建立'))throw Error('false solo claim');
+    }
+    await switchGameView('summary');
+    if(!await SummaryUI.commit({type:'fate'}))throw Error('progress save');
+    return JSON.stringify([p.relationships,p.inventory]);
+  });
+  await reload();
+  await run(async signature=>{
+    const p=GameState.player;
+    if(JSON.stringify([p.relationships,p.inventory])!==signature||p.fateProgress!=='已查'||Economy.gold!==15||p.pointsSpent!==92||
+      p.performanceStats.dp!==220||BattleRules.deriveStats(p).maxQi!==270)throw Error('restore mismatch');
+    await switchGameView('personnel');
+    const people=document.getElementById('game-view-personnel').innerText;
+    if(!people.includes('阿岑')||!people.includes('失联')||!people.includes('一次护送'))throw Error('missing life history');
+    await switchGameView('summary');
+    if(!document.getElementById('creation-record').textContent.includes('已查'))throw Error('missing fate progress');
+  },signature);
+  console.log('Passed: 24 fates, 12 kits, multiple contacts, 92-point preview, offline opening and restored records');
   await run(enter,'quick','17','模型重试旅人');
   await run(async()=>{
+    CreationUI.editContact();
+    const form=document.getElementById('contact-editor');
+    for(const [key,value] of Object.entries({name:'阿岑',role:'药铺伙计',relation:'旧识',history:'曾共同上山采药',unfinished:'还有一次护送',status:'已相识'}))form.elements.namedItem(key).value=value;
+    CreationUI.saveContact(form);
     const original=window.fetch;
     const count=await db.chats.count();
     const preset=TurnRuntime.openingPreset();
@@ -444,9 +613,10 @@ async function lifecycle(a,send,until){
       const chat=getActiveChat(),life=GameState.player.lifeId;
       const button=document.querySelector('.msg-request-error button');
       if(!button||!calls.length||GameStore.isCreating()||!chat)throw Error('missing opening retry');
-      for(const fact of ['青山镇','周掌柜','线索待确认','炼药入门知识','主角未成年','年龄：17岁']){
+      for(const fact of ['青山镇','阿岑','曾共同上山采药','周掌柜','线索待确认','炼药入门知识','主角未成年','年龄：17岁']){
         if(!calls[0].includes(fact))throw Error('request missing '+fact);
       }
+      if(calls[0].includes('人物关系：尚未建立'))throw Error('contradictory contacts');
       if(calls[0].includes('NSFW'))throw Error('minor request');
       await button.onclick();
       const saved=await db.chats.get(chat.id);

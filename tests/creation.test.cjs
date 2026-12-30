@@ -580,3 +580,144 @@ test('new free-mode creation and cancellation do not alter a formal canon charac
   s.CreationUI.preset('martial');s.GameStore.cancelCreation();
   assert.equal(JSON.stringify(o.GameState.player),before);
 });
+
+test('the four map appearances keep their save IDs and never rename the player',()=>{
+  const nav=require('../assets/js/world-navigation.js'),world=require('../assets/js/world-core.js');
+  const {p}=harness();p.name='独行客';
+  assert.deepEqual(rules.avatars.map(x=>[x.id,x.name]),[['xiaoyan','萧炎'],['xuner','萧熏儿'],['xiaoyixian','小医仙'],['medusa','彩鳞']]);
+  for(const {id,name} of rules.avatars){
+    p.mapAvatarId=id;
+    assert.equal(nav.avatar('male',id).name,name);
+    assert.equal(rules.draftSummary(p).avatar,name);
+    const map=world.normalize(rules.worldData(),null,p,{});
+    assert.equal(world.normalize(rules.worldData(),map,p,{}).avatarId,id);
+    assert.equal(p.name,'独行客');
+  }
+});
+test('all 24 single fates charge their grade price and apply exactly one flat benefit in each mode',()=>{
+  const {p,s,catalog}=harness(),battle=require('../assets/js/battle-rules.js');
+  fillPersonal(s);s.CreationUI.preset('balanced');s.CreationUI.attribute('water');
+  const base=rules.performance(p,catalog.races),combat=battle.deriveStats(p);
+  const grades={'凡阶':[0,0,0,0],'黄阶':[10,10,12,15,18,20],'玄阶':[20,20,22,25,25,30],'地阶':[30,30,35,38,40],'天阶':[40,45,50]};
+  assert.equal(new Set(rules.fateOptions.map(x=>x.id)).size,24);
+  for(const [grade,costs] of Object.entries(grades))assert.deepEqual(rules.fateOptions.filter(x=>x.grade===grade).map(x=>x.cost),costs);
+  for(const x of rules.fateOptions){
+    s.CreationUI.pick('fateId',x.id);
+    assert.equal(p.pointsSpent,30+x.cost);
+    assert.equal(rules.ledger(p,catalog).filter(r=>r.chapterId==='fate').length,1);
+    for(const mode of ['free','rules']){
+      const next={...p,cultivation:{mode}},perf=rules.performance(next,catalog.races),fight=battle.deriveStats(next);
+      assert.deepEqual([perf.hp-base.hp,perf.dp-base.dp,fight.maxHp-combat.maxHp,fight.maxQi-combat.maxQi],[x.hp,x.dp,x.hp,x.dp]);
+      assert.equal(rules.initialState(next).extraGold,x.gold);
+      assert.deepEqual(rules.initialState(next).inventory,rules.kits[0].items);
+      if(x.action)assert.ok(rules.openingFor(next).options.includes(x.action));
+    }
+  }
+  const custom={name:'一梦',desc:'旧梦',effect:'hp',rank:2};
+  Object.assign(p,{fateId:'ordinary',customChoices:{fate:custom}});
+  assert.equal(rules.spent(p,catalog),36);
+  assert.equal(rules.performance(p,catalog.races).hp,base.hp+20);
+  s.CreationUI.pick('fateId','medicine_fire');
+  assert.equal(p.customChoices.fate,undefined);assert.equal(p.pointsSpent,55);
+  assert.match(rules.fateLead(p,'blackrock'),/补足火中附木/);
+  assert.match(rules.fateLead({...p,douqiAttributes:['fire'],woodAffinity:true},'blackrock'),/预约测试/);
+  s.CreationUI.pick('fateId','ordinary');assert.equal(p.pointsSpent,30);
+});
+test('locked fate, tool and supplies reserve the real cost before rerolling or resetting a build',()=>{
+  const {p,s,catalog}=harness();fillPersonal(s);
+  Object.assign(p,{fateId:'tomb_echo',starterKit:'apprentice',kitTool:'flint',supplies:{food:1,herbs:2}});
+  const locks=['fateId','starterKit'],before=JSON.stringify(p);
+  for(const d of catalog.difficulties){
+    const input={...p,difficulty:d.id,points:d.points};
+    const plan=rules.randomPlan(input,712,locks,catalog);
+    if(d.points+10<58)assert.ok(plan.error);
+    else{
+      assert.equal(plan.next.fateId,p.fateId);
+      assert.equal(plan.next.kitTool,p.kitTool);
+      assert.deepEqual(plan.next.supplies,p.supplies);
+      assert.ok(plan.next.pointsSpent<=d.points);
+    }
+    const quick=rules.quickPlan(input,'steady',catalog);
+    assert.equal(quick.cost,30);assert.equal(quick.next.kitTool,'');assert.deepEqual(quick.next.supplies,{});
+  }
+  assert.equal(JSON.stringify(p),before);
+});
+test('all twelve packs swap only ordinary tools, stack add-ons and restore the legacy custom pack',()=>{
+  const {s,p,catalog}=harness();fillPersonal(s);s.CreationUI.attribute('earth');
+  assert.equal(rules.kits.length,12);
+  for(const kit of rules.kits){
+    p.starterKit=kit.id;p.kitTool='';
+    for(const tool of rules.toolOptions(p)){
+      p.kitTool=tool.key;
+      const {inventory}=rules.initialState(p);
+      assert.equal(inventory.length,kit.items.length);
+      assert.ok(inventory.some(x=>x.id===tool.id));
+      assert.equal(new Set(inventory.map(i=>i.id)).size,inventory.length);
+      assert.deepEqual(rules.validate(p,catalog),[]);
+    }
+  }
+  p.starterKit='apprentice';p.kitTool='';p.supplies={food:2,herbs:1};
+  assert.equal(rules.spent(p,catalog),7);
+  const state=rules.initialState(p);
+  assert.equal(state.inventory.find(i=>i.name==='低阶药材').qty,6);
+  assert.equal(state.inventory.find(i=>i.name==='干粮').qty,6);
+  for(const supplies of [{food:-1},{food:2.1},{herbs:'2'},{pill:1},{herbs:Infinity}])
+    assert.ok(rules.validate({...p,supplies},catalog).some(x=>x.chapterId==='enter'));
+  assert.ok(rules.validate({...p,kitTool:'pill'},catalog).length);
+  delete p.supplies;delete p.kitTool;
+  p.starterKit='traveller';p.customChoices.kit={name:'遗物',desc:'旧包',effect:'food',rank:2};
+  assert.deepEqual(rules.initialState(p).inventory.map(i=>[i.name,i.qty]),[['水囊',1],['干粮',6]]);
+  assert.equal(rules.spent(p,catalog),4);
+});
+test('medicine fire at Qingshan has one inventory and one relationship history across review, offline and online',()=>{
+  const {s,p,catalog}=harness();fillPersonal(s);
+  Object.assign(p,{startLocation:'qingshan',fateId:'medicine_fire',opportunityId:'formula_fragment',douqiAttributes:['fire'],
+    starterKit:'apprentice',supplies:{herbs:1},startContacts:[{id:'rel-user-a',name:'阿岑',role:'药铺伙计',relation:'旧识',
+      locationId:'qingshan',status:'已相识',attitude:'心有芥蒂',history:'结伴上山采药',unfinished:'还欠他一次护送'}]});
+  for(const key in p.baseStats)p.baseStats[key]=10;
+  assert.deepEqual(rules.validate(p,catalog),[]);
+  assert.equal(rules.spent(p,catalog),92);
+  const before=JSON.stringify(p),initial=rules.initialState(p),scene=rules.localOpening(p,'散修');
+  assert.equal(JSON.stringify(p),before);
+  assert.deepEqual(initial.inventory.map(i=>[i.name,i.qty]),[['低阶药材',6],['药杵',1],['空药瓶',2],['残缺药方',1]]);
+  assert.equal(initial.extraGold,10);
+  assert.equal(rules.performance(p,catalog.races).dp,220);
+  assert.match(scene.options.join(),/阿岑/);assert.match(scene.options.join(),/测火/);
+  assert.match(scene.opening,/护送单/);
+  assert.doesNotMatch(rules.openingFor({...p,startLocation:'wutan'}).opening,/护送单/);
+  assert.doesNotMatch(rules.openingFor(p,[]).opening,/护送单/);
+  Object.assign(p,{inventory:initial.inventory,relationships:initial.relationships,realm:initial.realm});delete p.creationChapterId;delete p.startContacts;
+  const intro=s.buildCharacterIntro();
+  for(const fact of ['阿岑','心有芥蒂','结伴上山采药','一次护送','药火相引','低阶药材×6']){
+    assert.ok(scene.opening.includes(fact));assert.ok(intro.includes(fact));
+  }
+  assert.doesNotMatch(intro,/人物关系：尚未建立/);
+  const restored=JSON.parse(JSON.stringify(p));
+  assert.deepEqual(rules.relationshipsFor(restored),initial.relationships);
+  assert.match(rules.contactAction(p.relationships[0],'wutan'),/捎话/);
+  assert.match(rules.contactAction({...p.relationships[0],status:'失联'},'qingshan'),/行踪/);
+});
+test('lore provenance, same names and precondition changes preserve unrelated contacts without grants',()=>{
+  const {s,p,catalog}=harness();fillPersonal(s);s.CreationUI.attribute('wind');
+  const who=rules.lorePeople().find(x=>x.aliases.includes('天毒女'));
+  const contact={id:'rel-user-7',name:who.name,loreId:who.id,role:'医者',mode:'canon',relation:'旧友',attitude:'友善',
+    locationId:'wutan',status:'已相识',history:'曾有一面之缘',period:'early'};
+  assert.match(rules.contactIssue(p,contact),/时间与地点/);
+  assert.equal(rules.contactIssue(p,{...contact,locationId:'qingshan'}),'');
+  assert.equal(rules.contactIssue(p,{...contact,status:'线索待确认'}),'');
+  contact.mode='free';contact.affinity=999;contact.gold=999;
+  p.startContacts=[contact,{...contact,id:'rel-user-8',locationId:'shimo',loreId:'',status:'失联'}];
+  Object.assign(p,{familyId:'mercenary_orphan',opportunityId:'guard_token',relationshipId:'old_guard_contact'});
+  assert.equal(rules.initialState(p).relationships.length,3);
+  s.CreationUI.pick('familyId','ordinary');
+  const initial=rules.initialState(p);
+  assert.equal(p.relationshipId,'solo');assert.equal(initial.relationships.length,2);
+  assert.equal(initial.extraGold,0);assert.equal(initial.relationships[0].affinity,undefined);
+  assert.match(initial.relationships[0].source,/本档设定/);
+  assert.deepEqual(rules.validate(p,catalog),[]);
+  p.startContacts.push({...p.startContacts[1],id:'rel-user-9'});
+  assert.ok(rules.validate(p,catalog).some(x=>x.message.includes('同一人物')));
+  p.startContacts.pop();
+  p.startContacts.push(contact);
+  assert.ok(rules.validate(p,catalog).some(x=>x.message.includes('同一人物')));
+});

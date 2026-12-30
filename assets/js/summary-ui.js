@@ -8,9 +8,16 @@ var SummaryUI=(function(){
  function creationRecord(p){
   if(!p.initialRealm||typeof CreationRules==='undefined'||!CreationRules.customEntries)return '';
   const origin=CreationRules.draftSummary(p);
-  const info=[p.initialRealm,origin.family,origin.fate,origin.opportunity];
+  const fate=CreationRules.fateFor(p),kit=CreationRules.kitFor(p);
+  const info=[p.initialRealm,origin.family,origin.fate,fate.benefit,origin.opportunity,kit.name,'地图形象 '+origin.avatar];
+  const lead=CreationRules.fateLead(p),next={'未查':'已查','已查':'已结','已结':'未查'}[p.fateProgress];
+  const trace=lead&&next?'<p>命格线索 · '+esc(p.fateProgress)+' · '+esc(lead)+'</p>'+
+    '<button class="sum-link" onclick="SummaryUI.draft(\'fate\')">拟定调查 ↗</button> '+
+    '<button class="sum-link" onclick="SummaryUI.commit({type:\'fate\'})">标为'+next+'</button>'+
+    '<p class="sum-note">进度由你标记，仅作备忘。</p>':'';
+  const task=p.starterKit?'<p>行囊 · '+esc(kit.action)+'</p><button class="sum-link" onclick="SummaryUI.draft(\'kit\')">拟定行动 ↗</button>':'';
   return '<details class="sum-reference" id="creation-record"><summary>入世档案 · '+esc(p.pointsSpent)+' 点</summary>'+
-    '<p>'+esc(info.join(' · '))+'</p>'+CreationRules.customEntries(p).map(row=>'<p>'+esc(CreationRules.customText(row))+'</p>').join('')+'</details>';
+    '<p>'+esc(info.join(' · '))+'</p>'+trace+task+CreationRules.customEntries(p).map(row=>'<p>'+esc(CreationRules.customText(row))+'</p>').join('')+'</details>';
  }
  function render(body){renderBody(body);if(host&&typeof ProgressionRuntime!=='undefined')ProgressionRuntime.mount(host);}
  function renderBody(body){host=body||document.getElementById('summary-body');if(!host)return;const p=GameState.player;view=SummaryCore.model({player:p,world:WorldState,time:clock(),economy:Economy,chat:chat()||{},quests:typeof QuestSystem==='undefined'?{}:QuestSystem});const v=view,c=v.current;
@@ -27,8 +34,8 @@ var SummaryUI=(function(){
  function correct(){return commit({type:'correct',field:document.getElementById('sum-correct-field').value,value:document.getElementById('sum-correct-value').value,reason:document.getElementById('sum-correct-reason').value});}
  function tab(key){switchSummaryTab(key);}
  function go(view){switchGameView(view,document.querySelector('[data-view="'+view+'"]'));}
- function people(){go('beauties');}
+ function people(){go('personnel');}
  function source(id){const row=chat()?.messages?.find(m=>m.id===id);if(!row){showToast('原文不在当前会话中，记录仍保留','info');return;}go('tavern');renderTavernMessages(id);const anchor=Array.from(document.querySelectorAll('[data-summary-message]')).find(e=>e.dataset.summaryMessage===id);if(anchor)anchor.scrollIntoView({block:'start'});else showToast('已打开当前会话，请查看对应正文','info');}
- function draft(index){const s=view?.suggestions[index];if(s?.kind==='rule-task'){go('quests');return;}if(busy()){showToast('请先结束推演或移动','info');return;}const input=document.getElementById('tavern-input');if(!input)return;if(input.value.trim()){showToast('聊天中已有草稿，请先整理','info');return;}let text;if(index==='free'){text=document.getElementById('sum-free-intent').value.trim();if(!text){showToast('请先填写自己的打算','info');return;}}else if(s)text=s.text;else return;input.value='【下一步打算】'+text+'\n先核对已知条件、实际地点、身体状况与代价，不预设成功。时间与资源只按真实发生的行为结算。';go('tavern');document.getElementById('tavern-input')?.focus();showToast('已写入草稿，尚未发送','info');}
+ function draft(index){const s=view?.suggestions[index];if(s?.kind==='rule-task'){go('quests');return;}if(busy()){showToast('请先结束推演或移动','info');return;}const input=document.getElementById('tavern-input');if(!input)return;if(input.value.trim()){showToast('聊天中已有草稿，请先整理','info');return;}let text;if(index==='fate')text=CreationRules.fateLead(GameState.player);else if(index==='kit')text=CreationRules.kitFor(GameState.player).action;else if(index==='free'){text=document.getElementById('sum-free-intent').value.trim();if(!text){showToast('请先填写自己的打算','info');return;}}else if(s)text=s.text;else return;input.value='【下一步打算】'+text+'\n先核对已知条件、实际地点、身体状况与代价，不预设成功。时间与资源只按真实发生的行为结算。';go('tavern');document.getElementById('tavern-input')?.focus();showToast('已写入草稿，尚未发送','info');}
  return {render,field,commit,addGoal,toggle,correct,tab,go,people,source,draft,isBusy:()=>saving};
 })();

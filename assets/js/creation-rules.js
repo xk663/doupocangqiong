@@ -128,12 +128,55 @@
     {id:'restless_mind',kind:'negative',name:'心猿意马',mark:'扰',cost:-5,desc:'入定时杂念丛生，每次规则修炼少获得基础进展的 10%。'},
     {id:'shaky_hand',kind:'negative',name:'临阵手颤',mark:'颤',cost:-5,desc:'出招时手腕不稳，独立战斗基础命中率降低 4 个百分点。'}
   ];
+  // The price is per fate, independent of the rank formula for bespoke choices.
+  function fate(id,name,grade,cost,tag,hp,dp,gold,desc,action=''){
+    const benefit=[hp&&'生命上限 +'+hp,dp&&'斗气上限 +'+dp,gold&&'初始金币 +'+gold].filter(Boolean).join(' · ');
+    return {id,name,mark:name[0],grade:grade+'阶',tag,cost,hp,dp,gold,desc,action,
+      benefit:benefit||(action?'仅留线索 · 无数值加成':'无额外加成')};
+  }
   const fateOptions=[
-    {id:'ordinary',name:'平常命途',mark:'平',tag:'不预设奇迹',desc:'没有被宣告的天命。机会与危险都需要你亲自走到面前。'},
-    {id:'omens',name:'天生异象',mark:'象',tag:'只留征兆',desc:'童年曾出现无法解释的征兆。它提供调查线索，不保证好运，也不替你完成突破。'},
-    {id:'late_bloom',name:'大器晚成',mark:'晚',tag:'成长线索',desc:'早期表现平平，长期修习和关键选择可能开启额外成长路径。'},
-    {id:'troubled',name:'命途多舛',mark:'舛',tag:'风险线索',desc:'更容易遇到需要取舍的事件，危险会先以征兆出现，不代表必然失败。'}
+    fate('ordinary','平常命途','凡',0,'游历',0,0,0,'山河未书，保留出生地的行动。'),
+    fate('omens','天生异象','凡',0,'寻迹',0,0,0,'满月那晚，院中枯木一夜抽芽。','托人寻找见过童年异象的长辈'),
+    fate('late_bloom','大器晚成','凡',0,'修炼',0,0,0,'旧课簿上，总有一行吐纳口诀没能写完。','重试课簿上未完成的吐纳练习'),
+    fate('troubled','命途多舛','凡',0,'寻迹',0,0,0,'每逢远行，梦里总有断桥拦路。','打探前路险情，再决定是否绕道'),
+    fate('mountain','山行耐久','黄',10,'游历',10,0,0,'常年负篓走山路，脚下早有了分寸。','打听青山镇采药队惯走的山路'),
+    fate('breath','吐纳绵长','黄',10,'修炼',0,10,0,'呼吸与檐下滴水同起同落，气息愈发悠长。','找一处安静驻地试行长息吐纳'),
+    fate('market','坊市眼力','黄',12,'商路',0,0,20,'自小跟着摊主记账，攒下几枚辛苦钱。','向行商询问乌坦城药铺与坊市的差价'),
+    fate('desert','沙海识途','黄',15,'游历',10,0,10,'沙海旧图上，几口水井被人用红砂圈起。','找石漠城来的商旅核对水源标记'),
+    fate('incense','丹香引路','黄',18,'丹道',0,10,10,'同一炉药香，你总能闻出余味的细微分别。','到药铺请人指点两味相似药材的分别'),
+    fate('post','驿路逢春','黄',20,'商路',10,0,10,'驿站寄来一笔旧款，送信人却没留下姓名。','向驿卒查问寄存行李的商队'),
+    fate('steel','百炼成钢','玄',20,'修炼',20,0,0,'铁砧旁练就的筋骨，尚未在险途中试过。','挑选一桩能磨炼体魄的护送差事'),
+    fate('tides','气海回澜','玄',20,'修炼',0,20,0,'行气将尽时，丹田深处常有一丝回流。','记下气息回流的时刻，请教修行教习'),
+    fate('clarity','灵台清明','玄',22,'丹道',10,10,0,'闭目凝神，近处的火星爆裂声也清晰可辨。','打听黑岩城灵魂感知测试的门槛'),
+    fate('iron','漠铁余音','玄',25,'游历',20,0,10,'一段漠铁旧曲，牵出一支失踪的护送队。','找过路佣兵追查石漠城商道的失踪旧案'),
+    fate('medicine_fire','药火相引','玄',25,'丹道',0,20,10,'药炉升温时，你的斗气仿佛也随火苗轻颤。','打听最近的炼药师公会与测火条件'),
+    fate('seal','金印识宝','玄',30,'商路',0,0,40,'一桩旧货买卖带来盘缠，也留下陌生金印。','打听米特尔拍卖场鉴物柜台的来路'),
+    fate('tower_echo','塔影凝心','地',30,'修炼',0,20,20,'梦中黑塔沉入地底，醒来时杂念尽消。','查问迦南学院招生日程和入塔资格'),
+    fate('beasts','万兽避锋','地',30,'游历',20,0,20,'林中百兽突然改道，留下几道不寻常的爪印。','请猎户辨读魔兽山脉外围的异常爪痕'),
+    fate('pill_thunder','丹雷入梦','地',35,'丹道',10,30,0,'梦里雷云压鼎，药香却在雷声过后才散开。','寻找亲眼见过丹雷的炼药师核实梦境'),
+    fate('storm','风雷行迹','地',38,'修炼',20,20,0,'旧驿图背后，几行足迹竟与风雷同势。','向中州行旅查问雷山步法的出处，尚未习得'),
+    fate('ancient','古族余响','地',40,'寻迹',30,10,0,'衣襟暗纹与旧谱相似，身世仍无凭证。','寻找古圣城来客核对纹样，血脉仍待查证'),
+    fate('myriad_flames','万火朝元','天',40,'丹道',0,40,20,'静坐时万千火影掠过心头，醒时掌中空空。','向丹师逐一核实火源传闻，异火仍须另寻'),
+    fate('bodhi','菩提一梦','天',45,'寻迹',20,20,20,'梦中一树遮天，树下百年只在一息之间。','将梦中山形与莽荒古域行商的见闻比对'),
+    fate('tomb_echo','天墓回声','天',50,'寻迹',30,30,0,'石碑上半行残字，总在入定时化作遥远回声。','寻访识得残碑的学者，另查天墓入口资格')
   ];
+  function fateFor(player){
+    const row=customEntries(player).find(r=>r.key==='fate');
+    if(!row)return option(fateOptions,player.fateId,'ordinary');
+    // Bespoke bonuses are already included in customBonuses.
+    return {...row,id:'custom',grade:'自定',hp:0,dp:0,gold:0,action:''};
+  }
+  function fateLead(player,locationId=player.exploration?.locationId||player.startLocation,selected=fateFor(player)){
+    if(selected.id!=='medicine_fire')return selected.action;
+    if(locationId!=='blackrock'&&!places().some(x=>x.id===locationId&&x.scene==='blackrock'))return selected.action;
+    return hasAlchemy(player)?'去黑岩城炼药师公会询问测火，核实灵魂感知并预约测试':
+      '去黑岩城炼药师公会询问测火，先请教如何补足火中附木的条件';
+  }
+  function bonuses(player){
+    const result=customBonuses(player),selected=fateFor(player);
+    for(const key of ['hp','dp','gold'])result[key]+=selected[key];
+    return result;
+  }
   const relationshipOptions=[
     {id:'solo',name:'独自启程',mark:'独',tag:'不预设关系',desc:'开局没有建立关系，之后从真实相遇开始。'},
     {id:'old_guard_contact',name:'旧队护卫',mark:'卫',tag:'来源明确',requires:{familyId:'mercenary_orphan',opportunityId:'guard_token'},desc:'旧护卫信物给出一条可追查的联系。对方只是谨慎的线索联系人，不是高好感盟友。',relationship:{id:'rel-old-guard',name:'顾叔',role:'旧队护卫',attitude:'谨慎',status:'线索待确认',locationId:'qingshan',source:'佣兵遗孤与旧护卫信物',location:'青山镇采药队'}},
@@ -181,10 +224,39 @@
     if(!place)throw Error('找不到所选出生点，请重新选择地点');
     return place;
   }
+  const provisions={
+    food:['干粮','包','旅行补给'],water:['水囊','水','旅途储水'],pill:['回气丹','丹','剧情丹药，暂无直接恢复操作'],
+    herbs:['低阶药材','药','可交易，辨药与炼制仍需条件'],notes:['采药札记','册','采药与辨识的入门记录'],
+    wraps:['训练护腕','腕','普通训练用品，不是高阶法宝'],scarf:['遮沙巾','巾','遮挡风沙'],rope:['麻绳','绳','捆扎行装'],
+    tracks:['兽迹拓本','迹','核对爪印'],guard:['护腕','护','护送时防磨'],bandage:['绷带','布','包扎用布'],
+    route:['护送路线抄件','路','核对商路'],pestle:['药杵','杵','研磨药材'],vial:['空药瓶','瓶','分装药材'],
+    scale:['小秤','秤','核对货重'],prices:['价目抄本','价','对照坊市报价'],bag:['空布袋','袋','收纳零货'],
+    ink:['笔墨','笔','抄录见闻'],book:['空白札记','册','记录功课'],poster:['招生告示抄本','告','查问报考条件'],
+    flint:['火石','石','生火照明'],border:['边关驿图','图','查找驿站'],paper:['拓纸','纸','拓印碑文'],coal:['炭笔','炭','描摹纹样']
+  };
+  function provision(key,qty=1){
+    const [name,icon,desc]=provisions[key];
+    return {id:'starter-'+key,name,icon,desc,qty};
+  }
+  const tools=['water','wraps','scarf','rope','guard','pestle','scale','ink','flint','coal'];
+  const supplies=['food','herbs'];
+  function kit(id,name,mark,action,tool,contents){
+    const items=Object.entries(contents).map(([key,qty])=>provision(key,qty));
+    return {id,name,mark,action,tool,items,desc:items.map(i=>i.name+'×'+i.qty).join('、')};
+  }
   const kits=[
-    {id:'traveller',name:'行旅行囊',mark:'行',desc:'干粮×3、水囊×1、回气丹×1（剧情或交易用）',items:[{id:'starter-food',name:'干粮',qty:3,icon:'包',desc:'旅行补给'},{id:'starter-water',name:'水囊',qty:1,icon:'水',desc:'旅途储水'},{id:'starter-pill',name:'回气丹',qty:1,icon:'丹',desc:'剧情或交易用丹药，暂无直接恢复操作'}]},
-    {id:'herbalist',name:'采药行囊',mark:'药',desc:'低阶药材×5、采药札记×1、水囊×1',items:[{id:'starter-herbs',name:'低阶药材',qty:5,icon:'药',desc:'基础药材，需辨识用途'},{id:'starter-notes',name:'采药札记',qty:1,icon:'册',desc:'采药与辨识的入门记录'},{id:'starter-water',name:'水囊',qty:1,icon:'水',desc:'旅途储水'}]},
-    {id:'training',name:'修习行囊',mark:'习',desc:'训练护腕×1、回气丹×1（剧情或交易用）、干粮×2',items:[{id:'starter-wraps',name:'训练护腕',qty:1,icon:'腕',desc:'普通训练用品，不是高阶法宝'},{id:'starter-pill',name:'回气丹',qty:1,icon:'丹',desc:'剧情或交易用丹药，暂无直接恢复操作'},{id:'starter-food',name:'干粮',qty:2,icon:'包',desc:'旅行补给'}]}
+    kit('traveller','行旅行囊','行','向驿站打听下一处补给点','water',{food:3,water:1,pill:1}),
+    kit('herbalist','采药行囊','药','翻开采药札记核对药材','water',{herbs:5,notes:1,water:1}),
+    kit('training','修习行囊','习','找一处适合练习基本功的空地','wraps',{wraps:1,pill:1,food:2}),
+    kit('desert','沙漠商旅','沙','向商旅问清沿途水源','scarf',{water:2,scarf:1,food:2}),
+    kit('tracker','魔兽追踪','兽','拿兽迹拓本对照附近的爪痕','rope',{rope:1,tracks:1,food:2}),
+    kit('escort','佣兵护送','护','找佣兵核对护送路线抄件','guard',{guard:1,bandage:2,route:1}),
+    kit('apprentice','药铺学徒','药','请药铺伙计指点如何分拣药材','pestle',{herbs:3,pestle:1,vial:2}),
+    kit('merchant','坊市学商','商','拿价目抄本去坊市比价','scale',{scale:1,prices:1,bag:2}),
+    kit('scholar','学院游学','学','核实招生告示上的报名条件','ink',{ink:1,book:1,poster:1}),
+    kit('patrol','边关巡行','关','向巡卫打听驿图上的关隘','flint',{water:1,flint:1,food:2,border:1}),
+    kit('ruins','遗迹勘探','拓','询问附近可供拓印的古碑','coal',{paper:3,coal:1,rope:1,flint:1}),
+    kit('light','轻装独行','简','打听当地适合独行的路线','rope',{food:1,water:1,rope:1})
   ];
   // A custom entry replaces the corresponding preset. Only catalogue effects and ranks are priced.
   const customTypes={
@@ -248,10 +320,37 @@
     if(!row)return option(opportunityOptions,player.opportunityId,'none');
     return {...row,id:'custom',item:customItem(row),direction:'已入囊，配方与技法仍需另学。',action:'清点'+row.name+'带来的物资'};
   }
+  function toolOptions(player){
+    const base=option(kits,player.starterKit,'traveller');
+    return tools.filter(key=>key===base.tool||!base.items.some(i=>i.id==='starter-'+key)).map(key=>({key,...provision(key)}));
+  }
+  function supplyRows(player){
+    if(player.customChoices?.kit)return [];
+    return supplies.flatMap(key=>{
+      const count=player.supplies?.[key]??0,unit=customEffects[key];
+      return Number.isSafeInteger(count)&&count>0?[{key,count,cost:count*unit.rate,item:provision(key,count*unit.unit)}]:[];
+    });
+  }
   function kitFor(player){
     const row=customEntries(player).find(r=>r.key==='kit');
-    if(!row)return option(kits,player.starterKit,'traveller');
-    return {id:'custom',name:row.name,items:[kits[0].items.find(i=>i.id==='starter-water'),customItem(row)]};
+    if(row)return {id:'custom',name:row.name,items:[provision('water'),customItem(row)],action:'清点自带的'+customEffects[row.effect].label};
+    const base=option(kits,player.starterKit,'traveller');
+    const tool=player.kitTool&&toolOptions(player).some(x=>x.key===player.kitTool)?player.kitTool:base.tool;
+    return {...base,tool,items:base.items.map(x=>x.id==='starter-'+base.tool?provision(tool):{...x})};
+  }
+  function packingFor(player){
+    const kit=kitFor(player),opportunity=opportunityFor(player);
+    const rows=kit.items.map(item=>({source:kit.name,item}));
+    for(const {item} of supplyRows(player))rows.push({source:'加购',item});
+    const family=customEntries(player).find(r=>r.key==='family'&&r.effect==='herbs');
+    if(family)rows.push({source:'家世',item:customItem(family)});
+    if(opportunity.item)rows.push({source:'机缘',item:{...opportunity.item}});
+    const inventory=[];
+    for(const {item} of rows){
+      const stored=inventory.find(x=>x.id===item.id&&x.status===item.status);
+      if(stored)stored.qty+=item.qty;else inventory.push({...item});
+    }
+    return {rows,inventory};
   }
   function option(list,id,fallback){return list.find(x=>x.id===id)||list.find(x=>x.id===fallback)||list[0];}
   function creationOption(list,id){return Array.isArray(list)?list.find(x=>x.id===id):undefined;}
@@ -271,8 +370,8 @@
     if(typeof value==='string'&&/^\d+$/.test(value))return value;
     return null;
   }
-  const avatars=[{id:'xiaoyan',name:'黑衣 · 玄重尺'},{id:'xuner',name:'青玉 · 长发'},
-    {id:'xiaoyixian',name:'银发 · 紫花'},{id:'medusa',name:'彩鳞 · 蛇人女王'}];
+  const avatars=[{id:'xiaoyan',name:'萧炎'},{id:'xuner',name:'萧熏儿'},
+    {id:'xiaoyixian',name:'小医仙'},{id:'medusa',name:'彩鳞'}];
   function genderText(p){
     return p.gender==='custom'?String(p.genderLabel||'').trim():({male:'男',female:'女',futa:'扶她'}[p.gender]||'');
   }
@@ -301,6 +400,78 @@
   function relationshipFor(player){
     const selected=creationOption(relationshipOptions,player.relationshipId);
     return selected&&canUseRelationship(player,selected.id)&&selected.relationship?{...selected.relationship}:null;
+  }
+  const contactKinds=['同乡','发小','亲眷','同行','旧同窗','竞争者','债主','恩人','师门引路人','商队雇主','监护人','长辈旧交'];
+  const contactStates=['已相识','线索待确认','单方听闻','失联','敌对'];
+  let directory;
+  function lorePeople(){
+    if(directory)return directory;
+    const book=typeof LoreCatalog!=='undefined'?LoreCatalog:typeof require==='function'?require('./lore-catalog.js'):null;
+    if(!book)return [];
+    directory=book.entries().filter(x=>x.category==='人物'&&x.enabled&&x.visibility==='公开参考').flatMap(entry=>{
+      const group=/与|群像|人物|三巨头|同辈/.test(entry.comment);
+      const names=group?entry.keys.slice(1).filter(k=>k!=='若琳导师'):[entry.comment];
+      return names.map(name=>({id:entry.catalogKey+'-'+name,name,aliases:group?[name]:entry.keys,context:entry.content}));
+    });
+    return directory;
+  }
+  function contactIssue(player,r){
+    const valid=(v,n)=>typeof v==='string'&&!!v.trim()&&v.length<=n&&!/[\u0000-\u001f\u007f]/.test(v);
+    if(!r||typeof r.id!=='string'||!/^rel-user-[a-z0-9-]{1,64}$/i.test(r.id)||!valid(r.name,20)||!valid(r.role,40)||
+      !valid(r.relation,30)||!valid(r.attitude,30)||!contactStates.includes(r.status))return '请补全姓名、身份、关系、态度与相识状态';
+    if(!places().some(x=>x.id===r.locationId))return '请选择人物所在地';
+    if([r.history,r.unfinished].some(v=>v&&!valid(v,120)))return '经历和未了之事请各写 120 字以内的单行文字';
+    if(/亲|师|徒|监护|父|母|子女|长辈/.test(r.relation)&&!r.history)return '请结合你的年龄，写明亲缘、照料或师承的来历';
+    if(Number(player.age)<6&&/我的徒弟|收徒|学生|旧同窗|子女|养子|养女/.test(r.relation))return '当前年龄与这段经历不符，可选择监护人或长辈旧交';
+    if(r.loreId){
+      const who=lorePeople().find(x=>x.id===r.loreId);
+      if(!who||who.name!==r.name||!['canon','free'].includes(r.mode)||!['early','unknown'].includes(r.period))return '请重新选择世界书人物与前史方式';
+      if(r.mode==='canon'){
+        if(!r.history)return '请写明消息来源或相遇时机';
+        if(!['单方听闻','线索待确认'].includes(r.status)){
+          const early={萧炎:'wutan',薰儿:'wutan',萧战:'wutan',萧宁:'wutan',萧媚:'wutan',雅妃:'wutan',小医仙:'qingshan'};
+          const local=placeFor(r.locationId);
+          if(!early[r.name]||![local.id,local.scene].includes(early[r.name])||r.period!=='early'||Number(player.age)<1)
+            return '原著早期的时间与地点尚无法核实，请保留为听闻或待确认，或选自由演绎';
+        }
+      }
+    }
+    return '';
+  }
+  function contactKey(r){
+    return r.loreId||JSON.stringify([r.name,r.locationId,r.role]);
+  }
+  function contactRecord(r){
+    const location=places().find(x=>x.id===r.locationId)?.name||'待核实';
+    const {id,name,role,relation,status,attitude,locationId,history,unfinished}=r;
+    const source=r.loreId?r.mode==='free'?'世界书 · 自由演绎（本档设定）':
+      '世界书 · 原著框架（'+(r.period==='early'?'原著早期':'时期待核')+'）':'自定前史';
+    return {id,name,role,relation,status,attitude,locationId,location,history,unfinished,source,
+      ...(r.loreId?{loreId:r.loreId,mode:r.mode,period:r.period}:{})};
+  }
+  function relationshipsFor(player){
+    if(player.realm&&!player.creationChapterId&&Array.isArray(player.relationships))return player.relationships;
+    const selected=relationshipFor(player);
+    const contacts=Array.isArray(player.startContacts)?player.startContacts.filter(Boolean).map(contactRecord):[];
+    return selected?[selected,...contacts]:contacts;
+  }
+  function contactLocal(r,id){
+    const here=places().find(x=>x.id===id),there=places().find(x=>x.id===r.locationId);
+    return id===r.locationId||!!here&&!!there&&(here.scene===there.id||there.scene===here.id||
+      (!!here.scene&&here.scene!=='world'&&here.scene===there.scene));
+  }
+  function contactText(r,id){
+    const lead=['单方听闻','线索待确认'].includes(r.status);
+    return [r.name,r.role,r.relation,r.status,r.attitude,r.location&&(contactLocal(r,id)?'当地':'异地')+' · '+r.location,
+      r.history&&(lead?'消息来历':'共同经历')+' · '+r.history,r.unfinished&&'未了之事 · '+r.unfinished,r.source].filter(Boolean).join('，');
+  }
+  function contactAction(r,id){
+    const local=contactLocal(r,id);
+    if(r.status==='失联')return '向来往商旅打听'+r.name+'在'+r.location+'的最后行踪';
+    if(r.status==='单方听闻'||r.status==='线索待确认')
+      return local?'试着向'+r.name+'核实线索':'打听远在'+r.location+'的'+r.name+'的消息';
+    if(r.status==='敌对')return '先打探'+r.location+'的'+r.name+'最近有何动静';
+    return local?'去找'+r.name+(r.unfinished?'问清未了之事':'叙旧'):'托回'+r.location+'的商队给'+r.name+'捎话';
   }
   function bloodlineSummary(player,catalog=defaultCatalog()){
     const race=races[player?.race]||catalog.races.find(r=>r.id===player?.race)||{name:'未选族群'};
@@ -382,6 +553,9 @@
     add('foundation','六维根基',Object.values(p.baseStats||{}).reduce((sum,v)=>sum+(Number(v)||0),0));
     const realm=realmChoice(p);
     if(realm)add('foundation',realm.label,realm.cost);
+    for(const row of supplyRows(p))add('enter','加购 · '+row.item.name+' ×'+row.item.qty,row.cost);
+    const fate=fateFor(p);
+    if(!p.customChoices?.fate)add('fate',fate.grade+' · '+fate.name+' · '+fate.benefit,fate.cost);
     const opportunity=opportunityFor(p);
     if(!p.customChoices?.opportunity)add('opportunity',opportunity.name+' · '+opportunity.grade+' · '+rewardText(opportunity),opportunity.cost);
     for(const row of customEntries(p))add(row.chapter,row.title+' · '+row.name+' · '+row.benefit,row.cost);
@@ -428,7 +602,7 @@
     if(traitList(p).includes('battle_instinct'))result.pa+=3;
     if(traitList(p).includes('quick_memory'))result.dh+=3;
     result.hp=Math.max(1,result.hp);
-    const extra=customBonuses(p);
+    const extra=bonuses(p);
     for(const key of ['hp','dp','pa','pd'])result[key]+=extra[key];
     return result;
   }
@@ -475,27 +649,38 @@
     if(!places().some(x=>x.id===p.startLocation))fail('enter','#creation-places button','请选择出发地点');
     if(p.pendingLocation)fail('enter','#creation-confirm-place','请先确认地图上选中的出生点');
     if(!kits.some(x=>x.id===p.starterKit))fail('enter','#creation-kits button','请选择初始行囊');
+    const extras=p.supplies??{};
+    if(typeof extras!=='object'||Array.isArray(extras)||Object.entries(extras).some(([key,n])=>
+      !supplies.includes(key)||!Number.isSafeInteger(n)||n<0||n>999999||p.customChoices?.kit&&n>0))
+      fail('enter','#creation-kits button','请选择有效的物资和加购数量');
+    if(p.kitTool&&(p.customChoices?.kit||!toolOptions(p).some(x=>x.key===p.kitTool)))
+      fail('enter','#creation-kits button','请重新选择普通工具');
     if(!creationOption(relationshipOptions,p.relationshipId||'solo')||!canUseRelationship(p,p.relationshipId||'solo'))fail('enter','#creation-relationships button','当前关系没有满足来源条件，请选择独自启程或完成前置选择');
+    const contacts=p.startContacts??[],ids=new Set(),people=new Set();
+    if(!Array.isArray(contacts))fail('enter','#creation-relationships button','请检查开局联系人');
+    else for(const r of contacts){
+      const issue=contactIssue(p,r);
+      if(issue){fail('enter','#creation-relationships button',issue);continue;}
+      const key=contactKey(r);
+      if(ids.has(r.id)||people.has(key))fail('enter','#creation-relationships button','同一人物已有记录，请编辑已有关系');
+      ids.add(r.id);people.add(key);
+    }
     if(p.creationMethod==='quick'&&!creationOption(quickBuilds,p.quickBuildId))fail('destiny','#creation-quick-builds button','请选择快速创建方案');
     if(difficulty&&spent(p,catalog)>difficulty.points&&(requested===undefined||requested>=chapterIndex('bloodline')))errors.push({step:chapterIndex('foundation'),chapterId:'foundation',budget:true,control:'.creation-stat input',message:'点数不足，超出 '+(spent(p,catalog)-difficulty.points)+' 点，可回任意章减配'});
     return errors.sort((a,b)=>a.step-b.step);
   }
   function initialState(p){
-    const place=placeFor(p.startLocation),kit=kitFor(p),opportunity=opportunityFor(p);
+    const place=placeFor(p.startLocation);
     const realm=realmChoice(p);
     if(!realm)throw Error('初始境界无效');
-    const inventory=kit.items.map(x=>({...x}));
-    const family=customEntries(p).find(r=>r.key==='family'&&r.effect==='herbs');
-    if(family)inventory.push(customItem(family));
-    if(opportunity.item)inventory.push({...opportunity.item});
-    const relationship=relationshipFor(p);
-    return {realm:realm.label,extraGold:customBonuses(p).gold,soulRealm:'凡境',inventory,relationships:relationship?[relationship]:[],world:{location:place.location,specificSpot:place.spot,weather:'晴 · 微风',environment:place.desc},time:{era:'开局纪年（游戏）',year:1,month:3,day:1,hour:8,minute:0,totalHours:0}};
+    const {inventory}=packingFor(p);
+    return {realm:realm.label,extraGold:bonuses(p).gold,soulRealm:'凡境',inventory,relationships:relationshipsFor(p).map(r=>({...r})),world:{location:place.location,specificSpot:place.spot,weather:'晴 · 微风',environment:place.desc},time:{era:'开局纪年（游戏）',year:1,month:3,day:1,hour:8,minute:0,totalHours:0}};
   }
   function openingFor(player,inventory=initialState(player).inventory){
     const place=placeFor(player.startLocation);
     const family=option(familyOptions,player.familyId,'ordinary');
     const {opportunity,held}=storyLead(player,inventory);
-    const fate=option(fateOptions,player.fateId,'ordinary');
+    const fate=fateFor(player);
     const effects=creationEffects(player);
     const has=id=>inventory.some(item=>item.id===id&&item.qty>0);
     const token=held&&opportunity.id==='guard_token',formula=held&&opportunity.id==='formula_fragment';
@@ -521,7 +706,7 @@
     for(const row of customEntries(player)){
       if(row.key!=='opportunity')additions.push(row.name+'。'+row.desc);
     }
-    if(fate.id!=='ordinary')additions.push(fate.name+'。'+fate.desc);
+    if(fate.action)additions.push(fate.name+'。'+fate.desc);
     if(effects.hasMeridianDamage){
       additions.push('经脉旧损让斗气运行不稳，修炼前得先试探经脉的承受力。');
       actions.push('打听经脉修复的医者或药材');
@@ -531,12 +716,23 @@
       additions.push('身负血仇，旧事的来龙去脉仍待查证。贸然暴露行踪可能引来麻烦。');
       actions.push('隐去行踪，暗中查访血仇的来历');
     }
-    const relation=relationshipFor(player);
-    if(relation){
-      const local=relation.locationId===place.id||relation.locationId===place.scene;
-      additions.push('据'+relation.source+'留下的线索，'+relation.name+'可能在'+relation.location+'。对方态度'+relation.attitude+'，关系尚待确认。');
-      actions.unshift(local?'试着向'+relation.name+'核实线索':'打听远在'+relation.location+'的'+relation.name+'的消息');
+    const contacts=relationshipsFor(player);
+    for(const r of contacts){
+      const local=contactLocal(r,place.id),lead=['单方听闻','线索待确认'].includes(r.status);
+      const background=[r.role,r.relation,r.status,r.attitude,local?r.location:'异地 · '+r.location,r.source].filter(Boolean);
+      const remembered=r.history?(lead?'消息来历':'共同经历')+'是「'+r.history+'」。':'';
+      additions.push(r.name+'（'+background.join(' · ')+'）。'+remembered+(r.unfinished?'还有一件事悬着。'+r.unfinished+'。':''));
     }
+    const friend=contacts.find(r=>r.status==='已相识'&&contactLocal(r,place.id)&&/药铺/.test(r.role)&&/护送/.test(r.unfinished));
+    const escort=friend&&place.id==='qingshan'&&formula&&player.starterKit==='apprentice'&&!player.customChoices?.kit;
+    if(escort){
+      additions.push('药铺刚卸下门板，'+friend.name+'便把一张皱巴巴的护送单压在了你的残方上。「上回说好下趟你走前头，今天还算数吗？」');
+      options[0]='请'+friend.name+'辨认药方上烧剩的两行批注';
+    }
+    if(contacts.length)actions.unshift(escort?
+      '翻看护送单，问'+friend.name+'这趟走哪条山路':contactAction(contacts[0],place.id));
+    if(fate.action&&actions.length<3)actions.push(fateLead(player,place.id));
+    if(!actions.length&&!guard&&!shop&&player.starterKit&&player.starterKit!=='traveller')actions.push(kitFor(player).action);
     // Keep a route-specific action whenever there is room for it.
     options.splice(Math.max(0,3-actions.length),actions.length,...actions);
     return {opening:place.opening+(additions.length?'\n\n'+additions.join(' '):''),options};
@@ -547,11 +743,12 @@
   }
   function draftSummary(player){
     const custom=player.customChoices||{};
-    return {family:custom.family?.name||option(familyOptions,player.familyId,'ordinary').name,
+    return {avatar:option(avatars,player.mapAvatarId,player.gender==='female'?'xuner':'xiaoyan').name,
+      family:custom.family?.name||option(familyOptions,player.familyId,'ordinary').name,
       opportunity:opportunityText(opportunityFor(player)),
       fate:custom.fate?.name||option(fateOptions,player.fateId,'ordinary').name,
       body:custom.body?.name||option(bodyOptions,player.bodyId,'ordinary').name,
-      traits:selectedTraitNames(player),relationship:option(relationshipOptions,player.relationshipId,'solo').name,
+      traits:selectedTraitNames(player),relationship:relationshipsFor(player).map(r=>r.name+'（'+r.status+'）').join('、')||'独自启程',
       bloodlinePurity:custom.bloodline?.name||option(bloodlinePurityOptions,player.bloodlinePurity,'common').name,
       bloodlineAwakening:option(bloodlineAwakeningOptions,player.bloodlineAwakening,'dormant').name};
   }
@@ -567,7 +764,7 @@
     const build=creationOption(quickBuilds,id);
     if(!build)return null;
     const next=applyPatch({...player},build.patch);
-    Object.assign(next,{worldMode:'free',pendingLocation:'',customChoices:{},initialRealm:defaultRealm,creationMethod:'quick',quickBuildId:id,randomLocks:[],randomPreview:null,randomSeed:0,buildModified:false});
+    Object.assign(next,{worldMode:'free',pendingLocation:'',customChoices:{},kitTool:'',supplies:{},startContacts:[],initialRealm:defaultRealm,creationMethod:'quick',quickBuildId:id,randomLocks:[],randomPreview:null,randomSeed:0,buildModified:false});
     next.pointsSpent=spent(next,catalog);
     const issues=validate(next,catalog);
     return {next,issues,cost:next.pointsSpent,shortfall:Math.max(0,next.pointsSpent-player.points)};
@@ -595,7 +792,10 @@
     const customChoices=Object.fromEntries(customEntries(player)
       .filter(row=>locked.has(customTypes[row.key].field))
       .map(row=>[row.key,{...player.customChoices[row.key]}]));
-    const next={...player,worldMode:'free',customChoices,
+    const next={...player,worldMode:'free',customChoices,startContacts:[],
+      kitTool:locked.has('starterKit')?player.kitTool:'',
+      supplies:locked.has('starterKit')?{...player.supplies}:{},
+      fateId:locked.has('fateId')?player.fateId:'ordinary',
       initialRealm:locked.has('initialRealm')?player.initialRealm:defaultRealm,
       opportunityId:locked.has('opportunityId')?player.opportunityId:'none',pendingLocation:'',creationMethod:'random',quickBuildId:'',buildModified:false,
       randomSeed:seed,randomLocks:[...locked],creationExplicit:{...player.creationExplicit},
@@ -609,7 +809,7 @@
     if(!player.ageEdited&&!next.creationExplicit.age&&(next.age===''||player.randomPreview))next.age=generatedAge;
     if(!next.creationExplicit.gender)next.gender=sample(['male','female']);
     const listFor=(key,list)=>locked.has(key)?list.filter(x=>x.id===player[key]):list;
-    for(const [key,list] of Object.entries({familyId:familyOptions,fateId:fateOptions,startLocation:places(),starterKit:kits})){
+    for(const [key,list] of Object.entries({familyId:familyOptions,startLocation:places(),starterKit:kits})){
       const chosen=sample(listFor(key,list));
       if(!chosen)return {error:'锁定的选项无效，请检查后再换签'};
       next[key]=chosen.id;
@@ -628,6 +828,7 @@
     if(left()<0)next.bodyId='damaged_meridians';
     if(left()<0)return {error:'锁定项合计超出当前预算，请调整后再换签'};
     const affordable=list=>{const budget=left();return list.filter(x=>x.cost<=budget);};
+    if(!locked.has('fateId'))next.fateId=sample(affordable(fateOptions)).id;
     if(!locked.has('opportunityId'))next.opportunityId=sample(affordable(opportunityOptions)).id;
     if(!locked.has('initialRealm'))next.initialRealm=sample(affordable(realmOptions)).label;
     const stats=['strength','agility','endurance','douqi','soul','speed'];
@@ -660,7 +861,8 @@
     if(plan.error)return false;
     return Object.assign(player,plan.next);
   }
-  return {races,identities,get places(){return places();},worldData,kits,kitFor,chapters,legacyChapterIds,
+  return {races,identities,get places(){return places();},worldData,kits,kitFor,toolOptions,supplies,supplyRows,packingFor,chapters,legacyChapterIds,
     realmGroups,realmOptions,realmChoice,defaultRealm,customTypes,customEffects,customValue,customIssue,customEntries,customBonuses,customText,
-    familyOptions,fateOptions,opportunityFor,opportunityText,rewardText,opportunityOptions,creationMethods,quickBuilds,bloodlinePurityOptions,bloodlineAwakeningOptions,bodyOptions,traitOptions,relationshipOptions,isFree,allowedRace,allowedIdentity,allowedAttr,allowedTalent,isAlchemy,hasAlchemy,canUseBody,canUseRelationship,relationshipRequirement,avatars,genderText,isMinor,clearIntimateFields,quickPlan,ageText,personalSelectionIssues,randomPlan,exclusion,ledger,spent,performance,validate,initialState,storyLead,openingFor,localOpening,draftSummary,creationEffects,relationshipFor,bloodlineSummary,applyQuickBuild,randomize,chapterIndex,chapterId,legacyStepForChapter,normalizeDraft,syncDraft};
+    familyOptions,fateOptions,fateFor,fateLead,bonuses,opportunityFor,opportunityText,rewardText,opportunityOptions,creationMethods,quickBuilds,bloodlinePurityOptions,bloodlineAwakeningOptions,bodyOptions,traitOptions,relationshipOptions,isFree,allowedRace,allowedIdentity,allowedAttr,allowedTalent,isAlchemy,hasAlchemy,canUseBody,canUseRelationship,relationshipRequirement,avatars,genderText,isMinor,clearIntimateFields,quickPlan,ageText,personalSelectionIssues,randomPlan,exclusion,ledger,spent,performance,validate,initialState,storyLead,openingFor,localOpening,draftSummary,creationEffects,relationshipFor,relationshipsFor,
+    contactKinds,contactStates,contactIssue,contactKey,lorePeople,contactText,contactAction,bloodlineSummary,applyQuickBuild,randomize,chapterIndex,chapterId,legacyStepForChapter,normalizeDraft,syncDraft};
 });

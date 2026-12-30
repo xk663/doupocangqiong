@@ -82,7 +82,7 @@ var GameStore = (function () {
     const player = createGame().player;
     Object.assign(player, {
        age:'', gender:'male', mapAvatarId:'xiaoyan', difficulty:'normal', points:100, race:'human', identity:'wanderer',
-      worldMode:'free', initialRealm:'斗之气·三段', customChoices:{}, startLocation:'wutan', starterKit:'traveller', woodAffinity:false,
+      worldMode:'free', initialRealm:'斗之气·三段', customChoices:{}, startLocation:'wutan', starterKit:'traveller', kitTool:'', supplies:{}, startContacts:[], woodAffinity:false,
       creationDraftVersion:3, creationChapterId:'destiny',
       creationDraft:{version:3,chapterId:'destiny',familyId:'ordinary',fateId:'ordinary',opportunityId:'none'},
        creationExplicit:{name:false, age:false, gender:false, difficulty:false},

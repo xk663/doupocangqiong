@@ -486,6 +486,7 @@ function renderCreationStep5() { CreationUI.render(5);
 
 function confirmCreation() {
   if(GameState.phase!=='creation'||confirmCreation.pending)return;
+  if(CreationUI.finishContactEdit?.()===false)return;
   CreationRules.normalizeDraft(GameState.player);
   recalculatePoints();updatePerformanceStats();
   const errors=CreationRules.validate(GameState.player,CreationUI.catalog());
@@ -526,7 +527,7 @@ async function startGame() {
     if(p.gender!=='custom')delete p.genderLabel;
     if(p.gender==='custom'||CreationRules.isMinor(p))CreationRules.clearIntimateFields(p);
     for(const key of ['creationExplicit','creationDraft','creationDraftVersion','creationChapterId','creationStep',
-        'randomLocks','randomPreview','quickBuildId','buildModified','ageEdited','pendingLocation'])delete p[key];
+        'randomLocks','randomPreview','quickBuildId','buildModified','ageEdited','pendingLocation','startContacts'])delete p[key];
     if(p.creationMethod!=='random')delete p.randomSeed;
     GameState.phase='game';
     GameState.openWorldState=GameStore.createGame().openWorldState;
@@ -536,6 +537,11 @@ async function startGame() {
     if(typeof WorldMapBridge!=='undefined')WorldMapBridge.ensure();
     addHistory('从'+WorldState.specificSpot+'启程，以'+getIdentityName()+'的身份踏入斗气大陆。');
     addHistory('初始盘缠：'+Economy.gold+'金币。随身物资以所选行囊为准。');
+    const fate=CreationRules.fateFor(p);
+    if(fate.action){
+      p.fateProgress='未查';
+      addHistory('命格 · '+fate.name+'。'+fate.benefit+'。'+fate.desc);
+    }
     const {opportunity}=CreationRules.storyLead(p,p.inventory);
     if(opportunity.action)addHistory('机缘 · '+CreationRules.opportunityText(opportunity)+'。'+opportunity.desc+opportunity.direction);
     for(const row of CreationRules.customEntries(p))if(row.key!=='opportunity')addHistory(CreationRules.customText(row));
@@ -561,8 +567,11 @@ function buildCharacterIntro() {
   var talentNames=p.talents.map(function(id){for(var tier of TALENT_TIERS){var found=TALENTS[tier.key].find(function(t){return t.id===id;});if(found)return found.name+'：'+found.desc;}return id;});
   var attrNames=p.douqiAttributes.map(function(id){return (DOUQI_ATTRS.find(function(a){return a.id===id;})||{}).name||id;});
   var kit=CreationRules.kitFor(p);
-  var draft=CreationRules.draftSummary(p),opening=CreationRules.openingFor(p,p.inventory),relation=CreationRules.relationshipFor(p);
-  const relationLine=relation?'关系线索：'+relation.name+'（'+relation.role+'，'+relation.attitude+'，'+relation.status+'，来源：'+relation.source+'，地点：'+relation.location+'）':'关系线索：独自启程，尚未建立开局关系';
+  var draft=CreationRules.draftSummary(p),opening=CreationRules.openingFor(p,p.inventory);
+  const relations=CreationRules.relationshipsFor(p),fate=CreationRules.fateFor(p);
+  const relationLine=relations.length?'人物关系：\n'+relations.map(r=>'· '+CreationRules.contactText(r,p.startLocation)).join('\n')+
+    '\n这些前史仅描述关系，未授予物资、功法、资格或好感。失联须先寻人，单方听闻与待确认均不算相识。':
+    '人物关系：尚未建立，不默认拜师或结识原著人物。';
   return '【角色档案】\n'+
     '姓名：'+p.name+'\n性别：'+(CreationRules.genderText(p)||'未说明')+'\n年龄：'+p.age+'岁\n'+
     '难度：'+(DIFFICULTY.find(function(d){return d.id===p.difficulty;})||{}).name+'\n'+
@@ -574,11 +583,11 @@ function buildCharacterIntro() {
     '初始盘缠：'+Economy.gold+'金币'+(Economy.spiritStones?'、'+Economy.spiritStones+'灵石':'')+'\n已学：'+(p.skills||[]).map(s=>s.name+'（'+s.desc+'）').join('、')+'\n'+
     '血脉表现：'+CreationRules.bloodlineSummary(p).state+'。'+CreationRules.bloodlineSummary(p).limit+'。\n'+
     '创建方式：'+({custom:'自定义创建',quick:'快速创建',random:'随机人生'}[p.creationMethod]||'自定义创建')+'\n'+
-    '血脉层次：'+draft.bloodlinePurity+' · '+draft.bloodlineAwakening+'\n家世：'+draft.family+'\n命格：'+draft.fate+'\n机缘：'+draft.opportunity+'（线索仍需验证，未因此获得未学会的技能或关系）\n'+
+    '血脉层次：'+draft.bloodlinePurity+' · '+draft.bloodlineAwakening+'\n家世：'+draft.family+'\n命格：'+draft.fate+'（'+fate.benefit+'，已计入初始状态）'+'\n机缘：'+draft.opportunity+'（线索仍需验证，未因此获得未学会的技能或关系）\n'+
     CreationRules.customEntries(p).map(row=>'自定义'+CreationRules.customText(row)+'\n').join('')+
-    '特殊体质：'+draft.body+'\n正负面特质：'+(draft.traits.join('、')||'无')+'\n开局关系：'+(relation?relation.name+'（'+relation.status+'）':'独自启程')+'\n'+relationLine+'\n'+
+    '特殊体质：'+draft.body+'\n正负面特质：'+(draft.traits.join('、')||'无')+'\n开局关系：'+draft.relationship+'\n'+relationLine+'\n'+
     '开场线索：'+opening.opening+'\n推荐行动：'+opening.options.join('、')+'\n'+
-    '人物关系：尚未建立；不是萧炎，不默认拜师药老、结识薰儿或拥有萧家院落。\n'+
+    '地图形象：'+draft.avatar+'。仅改变外观，玩家保持独立身份。\n'+
     '叙事规则：'+(CreationRules.isFree(p)?'自由演绎，超常禀赋为游戏改编，仍需追踪条件与代价。':'依原著框架独立成长；不自动授予异火、斗王化翼、斗尊空间能力或高品炼药资格。')+'\n'+
     '世界边界：炼药身份仅获入门知识。实际炼制须核实火中附木、灵魂感知、材料、完整药方与训练。待确认线索不作相识，异地只能打听；灵魂境界与斗气境界独立；功法斗技分天地玄黄。开局纪年是游戏时间，不是原著历法。高阶族群秘密不能作为所有NPC的共同常识。\n'+
     '行囊方案：'+(kit?kit.name:'旧存档物资');
@@ -2699,6 +2708,11 @@ function renderSummaryRelationships(body) {
     html += '<div style="text-align:center;padding:40px;color:var(--text-dim);font-size:13px;">暂无关系记录</div>';
   } else {
     rels.forEach(function(r) {
+      if(String(r.id).startsWith('rel-user-')){
+        html+='<div class="rel-card"><div class="rel-info"><div class="rel-name">'+escapeHtml(r.name)+'</div><div class="rel-status">'+
+          escapeHtml(CreationRules.contactText(r,GameState.player.exploration?.locationId||GameState.player.startLocation))+'</div></div></div>';
+        return;
+      }
       if(r.status==='线索待确认'){
         html+='<div class="rel-card"><div class="rel-info"><div class="rel-name">'+escapeHtml(r.name)+'</div><div class="rel-status">'+
           escapeHtml([r.status,r.source,r.location,r.attitude,'好感未知'].filter(Boolean).join(' · '))+'</div></div></div>';

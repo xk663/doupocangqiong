@@ -49,8 +49,14 @@ async function exercise(width, height, mapFirst) {
       fits('.creation-custom,.creation-custom form');
       targets('.creation-custom input,.creation-custom select,.creation-custom button');
     }
+    if(step===6){fits('.fate-toolbar,#creation-fate');targets('.fate-toolbar select,#creation-fate button');}
     if(step===7){fits('#creation-opportunity,.keepsake-body');targets('#creation-opportunity button');}
-    if(step===8){fits('.birth-map,.birth-info,.birth-search');targets('#creation-places button,#creation-confirm-place,.birth-tools button,.birth-list button');}
+    if(step===8){
+      $('.kit-options').open=true;$('#add-contact').click();
+      fits('#contact-editor,#creation-kits,.packing,#creation-relationships');
+      targets('#contact-editor input,#contact-editor select,#contact-editor button,.supply-row button,#kit-tool');
+      CreationUI.cancelContact();
+      fits('.birth-map,.birth-info,.birth-search');targets('#creation-places button,#creation-confirm-place,.birth-tools button,.birth-list button');}
     const back = $('.creation-rail-back');
     const rect = back.getBoundingClientRect();
     check(back.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)),
@@ -204,7 +210,7 @@ async function exercise(width, height, mapFirst) {
 
 module.exports = async ({a,send,until}) => {
   const mapFirst = process.argv.includes('--map-first');
-  const sizes = [[390,844],[320,480],[600,920],[768,1024],[844,390],[1024,768],[1051,889],[1440,900],[2560,1080]];
+  const sizes = [[390,844],[320,480],[600,920],[768,1024],[844,390],[876,889],[1024,768],[1051,889],[1440,900],[2560,1080]];
   await send('Page.bringToFront',{},a.sessionId);
   await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]},a.sessionId);
   for (const [width,height] of sizes) {

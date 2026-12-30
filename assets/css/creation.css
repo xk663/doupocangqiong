@@ -346,7 +346,17 @@
 #birth-viewport {grid-area:atlas;min-width:0;min-height:0;max-height:min(50vh,560px);overflow:auto;background:#344f42}
 #creation-places {position:relative;isolation:isolate;overflow:hidden;min-width:100%}
 .birth-atlas {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;user-select:none;z-index:-1}
-.birth-pin {position:absolute;transform:translate(-50%,-50%);width:44px;height:44px;padding:0;display:grid;place-items:center;cursor:pointer}
+.avatar-pick {display:flex;align-items:center;gap:12px}
+.avatar-pick i {flex:none;width:52px;height:48px;background:var(--jade-soft) 0 0/400% 300% no-repeat;border-radius:50%}
+.avatar-pick select {min-width:0}
+.birth-failure {grid-area:atlas;display:grid;min-height:210px;place-content:center;padding:18px;text-align:center}
+#birth-near {display:flex;flex-wrap:wrap;gap:6px;grid-column:1/-1;align-items:center}
+#birth-near:empty {display:none}
+#birth-near strong {font-size:14px;color:var(--jade-ink)}
+#birth-near button {width:auto;border:1px solid var(--line-strong);flex:auto}
+#birth-near small {display:block}
+.birth-list button {background:transparent}
+.birth-pin {appearance:none;background:transparent;border:none;box-shadow:none;position:absolute;transform:translate(-50%,-50%);width:44px;height:44px;padding:0;display:grid;place-items:center;cursor:pointer}
 .birth-pin::before {
   content:"";display:block;width:10px;height:10px;border-radius:50%;border:2px solid #ffeab0;
   background:#1c4746;box-shadow:0 0 0 1px #263527d9,0 1px 5px #141400cc
@@ -363,7 +373,9 @@
 }
 .birth-pin.selected {z-index:2}
 .birth-pin:is(:hover,:focus-visible) {z-index:3}
-.birth-pin.selected::before {background:#bd301b;border-color:#fff1c1;box-shadow:0 0 0 4px #872f19d9,0 0 0 6px #ffe4ae,0 0 20px 8px #ffe183a8}
+.birth-pin[data-near]:is(:hover,:focus-visible,.selected,.major.labelled)::after {content:attr(data-near);position:absolute;left:30px;top:5px;background:#153735;color:#fff7d8;font:600 11px/16px sans-serif;border:1px solid #ffd686;border-radius:10px;min-width:16px;pointer-events:none}
+.birth-pin.confirmed::before {background:#bd301b;border-color:#fff1c1;box-shadow:0 0 0 4px #872f19d9,0 0 0 6px #ffe4ae,0 0 20px 8px #ffe183a8}
+.birth-pin.pending::before {width:13px;height:13px;background:transparent;border:3px solid #ffda74;box-shadow:0 0 0 2px #513300,inset 0 0 0 1px #513300}
 .birth-pin:is(:hover,:focus-visible,.selected) span {visibility:visible}
 .birth-pin:focus-visible {outline:2px solid white;outline-offset:-5px;border-radius:50%}
 .birth-info {grid-area:info;display:grid;grid-template-columns:minmax(0,1fr) minmax(175px,30%);align-items:center;gap:16px;padding:16px;color:var(--ink-muted)}
@@ -382,3 +394,52 @@
   .birth-pin::before {width:8px;height:8px;border-width:1px}
   .birth-map .text-btn {font-size:13px}
 }
+
+/* 命格笺 */
+.fate-toolbar,.fate-head {display:flex;align-items:center;gap:10px;flex-wrap:wrap;color:var(--ink-muted);font-size:14px}
+.fate-toolbar {margin:18px 0;padding:12px 0;border-block:1px solid var(--line)}
+.fate-toolbar>div {flex:1 1 230px;line-height:1.7}
+.fate-toolbar strong,.fate-card strong {font:600 20px/1.45 var(--font-serif);color:var(--ink-strong)}
+#creation-content .fate-toolbar select.creation-input {width:auto;flex:1 1 105px;min-width:0;min-height:44px;padding:6px}
+.fate-toolbar label {display:flex;align-items:center;gap:6px;min-height:44px}
+#creation-fate {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr));gap:14px}
+.fate-card {--stamp:#565956;position:relative;display:flex;flex-direction:column;gap:7px;align-items:flex-start;padding:16px;min-width:0;
+  border:1px solid var(--line-strong);border-top:3px solid var(--stamp);border-radius:var(--radius-card);text-align:left;
+  font:500 14px/1.65 var(--font-serif);color:var(--ink);background:linear-gradient(140deg,color-mix(in srgb,var(--stamp) 9%,transparent),transparent 58%),var(--paper-wash),var(--paper-2)}
+.fate-card[data-grade=黄阶] {--stamp:#ac682a}
+.fate-card[data-grade=玄阶] {--stamp:#227162}
+.fate-card[data-grade=地阶] {--stamp:#445d91}
+.fate-card[data-grade=天阶] {--stamp:#976914}
+.fate-card:hover,.fate-card:focus-visible {outline:2px solid var(--focus-paper);outline-offset:2px}
+.fate-card.selected {box-shadow:inset 0 0 0 2px var(--stamp),var(--shadow-paper)}
+.fate-head {width:100%;font-size:13px}
+.fate-head svg {width:36px;height:36px;stroke:#fff5d7;stroke-linejoin:round;stroke-width:1.6;fill:none;padding:4px;background:var(--stamp);border-radius:9px 3px}
+.fate-head b {margin-left:auto;color:var(--gold-ink)}
+.fate-card small,.fate-action {color:var(--ink-muted);font-size:13px}
+.fate-action {padding:8px 0;border-top:1px dashed var(--line-strong);width:100%}
+.fate-price {margin-top:auto;color:var(--jade-ink);font-weight:600}
+@media(max-width:600px){#creation-fate {grid-template-columns:minmax(0,1fr)}}
+
+.kit-options summary,.packing label {display:block;font-size:14px;color:var(--ink-strong)}
+.kit-options summary {display:list-item;cursor:pointer;padding:13px 0;color:var(--jade-ink);min-height:44px}
+.kit-options {margin-bottom:12px;border-block:1px solid var(--line)}
+.kit-options[open] {padding-bottom:14px}
+#creation-kits .choice-desc,#creation-kits .choice-badge {font-size:13px;line-height:1.65}
+.packing select {min-height:44px;margin:6px 0}
+.supply-row {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:14px;border-bottom:1px solid var(--line);padding:8px 0}
+.supply-row button {min-width:44px;min-height:44px}
+.kit-items {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:12px;list-style:none;padding:0;font-size:13px;line-height:1.7;color:var(--ink-muted)}
+.kit-items strong {font-size:15px;color:var(--ink-strong)}
+.kit-items small {color:var(--jade-ink);font-size:12px}
+
+#creation-relationships .creation-choice {width:100%}
+#creation-relation-detail {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;overflow-wrap:anywhere}
+#creation-relation-detail article {border:1px solid var(--line);border-left:3px solid var(--jade-ink);border-radius:var(--radius-card);padding:14px;background:var(--paper-2)}
+#creation-relation-detail strong {font:600 16px/1.6 var(--font-serif);color:var(--ink-strong)}
+#creation-relation-detail p,#contact-editor p {color:var(--ink-muted);font-size:14px;line-height:1.7}
+.contact-actions {display:flex;gap:6px;flex-wrap:wrap;padding:8px 0}
+.contact-actions button {min-height:44px;min-width:44px;white-space:normal}
+#contact-book-results {max-height:200px;overflow:auto;overscroll-behavior:contain}
+#contact-book-results button {border:1px solid var(--line);border-radius:8px}
+#contact-editor {padding-top:16px}
+#contact-editor output {color:var(--danger-ink)}

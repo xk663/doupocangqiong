@@ -84,6 +84,11 @@
   if(traits.includes('steady_guard'))adjust('defense','defense',3,'守势如山');
   if(traits.includes('light_feet'))adjust('speed','speed',6,'步履轻捷');
   result.hit=(90+(traits.includes('quick_memory')?3:0)-(traits.includes('shaky_hand')?4:0))/100;
+  if(input.fateId&&!input.customChoices?.fate&&creation()?.fateFor){
+   const fate=creation().fateFor(input);
+   if(fate.hp)adjust('maxHp','hp',fate.hp,fate.name);
+   if(fate.dp)adjust('maxQi','qi',fate.dp,fate.name);
+  }
   if(input.customChoices){
    const bonus=creation().customBonuses(input);
    for(const [key,label,stat] of [['maxHp','hp','hp'],['maxQi','qi','dp'],['attack','attack','pa'],['defense','defense','pd']])

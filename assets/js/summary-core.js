@@ -5,6 +5,11 @@
  function edit(player,action,time,id){const p=JSON.parse(JSON.stringify(player)),s=ledger(p.summaryLedger);
   if(action.type==='goal'){const goal=text(action.text,300);if(!goal)throw Error('请填写目标');if(s.goals.length>=30)throw Error('最多保留30个自定目标');if(s.goals.some(g=>!g.done&&g.text===goal))throw Error('已有相同目标');s.goals.push({id,text:goal,done:false,time:text(time,100)});}
   else if(action.type==='toggle'){const g=s.goals.find(g=>g.id===action.id);if(!g)throw Error('目标不存在');g.done=!g.done;}
+  else if(action.type==='fate'){
+    const next={'未查':'已查','已查':'已结','已结':'未查'};
+    if(!Object.hasOwn(next,p.fateProgress))throw Error('没有可标记的命格线索');
+    p.fateProgress=next[p.fateProgress];
+  }
   else if(action.type==='correct'){if(!Object.hasOwn(fields,action.field))throw Error('此字段请到对应模块修改');if(action.field==='realm'&&p.cultivation?.mode==='rules')throw Error('规则修炼的境界由修炼与突破结算；若需自由纠错，请先切换自由叙事');const reason=text(action.reason,300);if(!reason)throw Error('请填写纠错依据或原因');const value=text(action.value,180),old=text(p[action.field],180);if(value===old)throw Error('字段没有变化');p[action.field]=value;s.audit.push({field:action.field,before:old,after:value,reason,time:text(time,100)});s.audit=s.audit.slice(-100);}
   else throw Error('未知操作');p.summaryLedger=s;return p;
  }
@@ -18,13 +23,16 @@
   const ruleTasks=WutanJourney?.tasks(p).active||[];
   const active=[...ruleTasks,...(p.storyQuests?.active||[]),...(p.exploration?.quests||[]).filter(q=>q.status==='active'),...(quests.quests||[]).filter(q=>q.status!=='completed'&&q.status!=='failed')],goals=[...new Map(active.map(q=>[q.id||q.name,q])).values()].slice(0,10);
   const relationships=[];
-  for(const r of p.relationships||[])if(r.status==='线索待确认')relationships.push({name:r.name,text:[r.source,r.status,r.location,r.attitude].filter(Boolean).join(' · '),source:''});
+  for(const r of p.relationships||[])if(r.status==='线索待确认'||String(r.id).startsWith('rel-user-')){
+    const info=[r.source,r.role,r.relation,r.status,r.location,r.attitude,r.history,r.unfinished].filter(Boolean);
+    relationships.push({name:r.name,text:info.join(' · '),source:''});
+  }
   if(p.traitIds?.includes('blood_debt'))relationships.push({name:'身负血仇',text:'来历待查，尚未确认仇家',source:''});
   for(const [name,r]of Object.entries(p.beautyChronicle?.records||{})){const bits=['promises','grievance','stance'].filter(k=>text(r[k],400)).map(k=>({promises:'承诺',grievance:'恩怨',stance:'立场'}[k]+'：'+r[k]));if(bits.length)relationships.push({name,text:bits.join('；'),source:source(chat,r.events?.at(-1)?.text)});}
   const clues=[];for(const [rank,r]of Object.entries(p.flameChronicle?.records||{}))for(const e of (r.events||[]).slice(-2))clues.push({rank,evidence:e.evidence,time:e.time,quality:e.source,place:e.place,source:source(chat,e.evidence)});
   const current={name:p.name||'修炼者',realm:p.realm||'未记录',soul:p.soulRealm||'未记录',alchemy:p.alchemyLevel||'未记录',condition:p.condition||'尚无明确身体状态记录',place:[world.location,world.specificSpot].filter(Boolean).join(' · ')||'未明确',time:time||'正文时间尚未明确',gold:Number.isFinite(Number(economy.gold))?Number(economy.gold):'未记录'};
   const supplies=quantities(p.inventory),suggestions=[];if(goals.length)suggestions.push(goals[0].source==='wutan-journey'?{kind:'rule-task',targetView:'quests',text:'去任务页处理：'+goals[0].name}:{kind:'goal',text:'推进当前目标：'+goals[0].name});if(clues.length)suggestions.push({kind:'clue',text:'核实最近的异火线索'});if((supplies.get('水囊')||0)<1||(supplies.get('干粮')||0)<1)suggestions.push({kind:'supply',text:'出行前检查干粮与水囊'});suggestions.push({kind:'rest',text:'核对身体状况并安排休整'});
-  return {current,changes:changes.slice(-15).reverse(),goals,customGoals:s.goals,relationships:relationships.slice(0,6),clues:clues.slice(-6).reverse(),events:events(p,chat),audit:s.audit.slice(-10).reverse(),suggestions:suggestions.slice(0,3)};
+  return {current,changes:changes.slice(-15).reverse(),goals,customGoals:s.goals,relationships,clues:clues.slice(-6).reverse(),events:events(p,chat),audit:s.audit.slice(-10).reverse(),suggestions:suggestions.slice(0,3)};
  }
  function context(p){const s=ledger(p.summaryLedger);return '【玩家概要校正与自定目标】校正为玩家明确记录，不授予额外物品、金币或旅行。保持现有字段未知值，不自动补全。\n'+JSON.stringify({fields:Object.fromEntries(Object.keys(fields).map(k=>[k,p[k]||'未知'])),goals:s.goals.filter(g=>!g.done),recentCorrections:s.audit.slice(-4)});}
  function visible(raw){return String(raw||'').replace(/<summary_updates>[\s\S]*?(?:<\/summary_updates>|$)/gi,'').trim();}

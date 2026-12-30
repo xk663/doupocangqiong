@@ -5,3 +5,22 @@ test('notes and stars commit only personal notebook fields and preserve original
 for(const mode of ['fail','stale'])test('a '+mode+' notebook transaction never replaces the live player',async()=>{const {s,ui,notices}=setup(mode),old=s.GameState.player;await ui.save();assert.equal(s.GameState.player,old);assert.equal(old.personnelNotebook,undefined);assert.match(notices.at(-1),/未保存/);assert.equal(ui.isBusy(),false);});
 test('generation and invalid names block note writes',async()=>{const {s,ui,fields,writes}=setup();s.tavernState.isSending=true;await ui.save();assert.equal(writes.length,0);s.tavernState.isSending=false;fields['person-name'].value=' ';await ui.save();assert.equal(writes.length,0);});
 test('unknown notebook formats are preserved rather than replaced by a blank notebook',async()=>{const {s,ui,writes,notices}=setup();s.GameState.player.personnelNotebook={version:2,entries:[{name:'旧记录'}],extra:'preserve'};const before=JSON.stringify(s.GameState.player);await ui.save();assert.equal(JSON.stringify(s.GameState.player),before);assert.equal(writes.length,0);assert.match(notices.at(-1),/保留原数据/);});
+
+test('same-name contacts keep separate hometowns, notes and stars by stable id',async()=>{
+ const {s,ui}=setup();
+ const p=s.GameState.player;
+ p.exploration.trust={};
+ p.relationships=['青山镇','乌坦城'].map((location,i)=>({id:'rel-user-'+i,name:'阿岑',role:'伙计',status:'已相识',location,source:'自定前史'}));
+ await ui.star('rel-user-1');
+ const list=ui.contacts(s.GameState.player);
+ assert.equal(list.length,2);
+ assert.equal(list[0].star,false);assert.equal(list[1].star,true);
+ assert.match(list[0].description,/青山镇/);assert.match(list[1].description,/乌坦城/);
+ assert.equal(s.GameState.player.personnelNotebook.entries[0].contactId,'rel-user-1');
+});
+
+test('legacy numeric relationship IDs still use the name-keyed notebook',()=>{
+ const {ui}=setup();
+ const [r]=ui.contacts({relationships:[{id:39,name:'旧识',status:'友好'}],personnelNotebook:{version:1,entries:[{name:'旧识',note:'约在坊市'}]}});
+ assert.equal(r.key,'旧识');assert.equal(r.note,'约在坊市');
+});
