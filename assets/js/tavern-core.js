@@ -51,6 +51,7 @@
     url.pathname=path;url.search='';url.hash='';return url.href.replace(/\/$/,'');
   }
   function endpoint(base, backend, model, stream) {
+    if (backend && !['openai','responses','anthropic','gemini','ollama','kobold'].includes(backend)) throw Error('不支持的接口类型，请检查配置');
     if(cleanAddress(base)!==base)throw Error('接口地址含认证信息，请将密钥移到 Key 栏');
     if(backend==='gemini'){
       var prefix=geminiBase(base);if(!model)return prefix;
@@ -60,8 +61,12 @@
     }
     var url = new URL(base);
     if (!/^https?:$/.test(url.protocol) || url.username || url.password) throw new Error('接口地址必须使用 HTTP 或 HTTPS');
-    var suffix = backend === 'ollama' ? '/api/chat' : backend === 'kobold' ? '/api/v1/generate' : '/chat/completions';
+    var suffix = {ollama:'/api/chat',kobold:'/api/v1/generate',responses:'/responses',anthropic:'/messages'}[backend] || '/chat/completions';
     var path = url.pathname.replace(/\/+$/, '');
+    if (!['ollama','kobold'].includes(backend)) {
+      path = path.replace(/\/(?:chat\/completions|messages|responses|models)$/,'');
+      if (!path && (backend === 'anthropic' || backend === 'responses')) path = '/v1';
+    }
     // A pasted listing URL and a chat URL should select the same API prefix.
     const listing = backend === 'ollama' ? '/api/tags' : backend === 'kobold' ? '/api/v1/model' : '/models';
     if (path.endsWith(listing)) path = path.slice(0, -listing.length) + suffix;
@@ -85,6 +90,7 @@
     const model = [options.model, api.model].find(value => typeof value === 'string' && value.trim());
     if (model) return model.trim();
     if (api.backend === 'gemini') return 'gemini-3.8-flash';
+    if (api.backend === 'anthropic') return 'claude-sonnet-4-6';
     const url = String(api.url || '').toLowerCase();
     if (url.includes('deepseek')) return 'deepseek-chat';
     if (url.includes('anthropic') || url.includes('claude')) return 'claude-sonnet-4-6';
@@ -111,6 +117,7 @@
   }
   function authHeaders(api) {
     const key = String(api.apiKey || api.key || '').trim();
+    if (api.backend === 'anthropic') return {'anthropic-version':'2023-06-01', ...(key ? {'x-api-key':key} : {})};
     if (!key) return {};
     return api.backend === 'gemini' ? {'x-goog-api-key':key} : {Authorization:'Bearer ' + key};
   }
@@ -445,7 +452,10 @@
   function checkToolCalls(data, backend) {
     const choice = data.choices?.[0];
     const message = backend === 'ollama' ? data.message : choice?.delta || choice?.message;
-    if (message?.tool_calls?.length || message?.function_call || ['tool_calls','function_call'].includes(choice?.finish_reason) ||
+    if (data.content_block?.type === 'tool_use' || data.stop_reason === 'tool_use' || data.delta?.stop_reason === 'tool_use' ||
+        data.content?.some?.(block => block.type === 'tool_use') || data.item?.type === 'function_call' ||
+        (data.response || data).output?.some?.(item => item.type === 'function_call') ||
+        message?.tool_calls?.length || message?.function_call || ['tool_calls','function_call'].includes(choice?.finish_reason) ||
         data.candidates?.[0]?.content?.parts?.some(part => part?.functionCall)) {
       const error = Error('收到未完成的函数调用，请由后端执行工具并返回最终正文，本轮未提交');
       error.code = 'PENDING_TOOL_CALL';
@@ -468,16 +478,58 @@
     return reason === 'stop' || eventType === 'response.completed' || data.type === 'response.completed';
   }
 
+  function checkStop(reason) {
+    if (reason === 'max_tokens') throw Error('输出达到长度上限，本轮未提交');
+    if (!['end_turn','stop_sequence'].includes(reason)) throw Error('Anthropic 回复未正常完成，本轮未提交');
+  }
+  function protocolReply(data, backend) {
+    checkToolCalls(data, backend);
+    let text;
+    if (backend === 'responses') {
+      if (data.status !== 'completed' || data.error) throw Error('Responses 回复未正常完成，本轮未提交');
+      text = data.output?.filter(item => item.type === 'message').flatMap(item => item.content || [])
+        .filter(part => part.type === 'output_text').map(part => part.text).join('') || data.output_text;
+    } else {
+      checkStop(data.stop_reason);
+      text = data.content?.filter(part => part.type === 'text').map(part => part.text).join('');
+    }
+    if (typeof text !== 'string' || !text.trim()) throw Error('模型回复缺少正文，本轮未提交');
+    return text;
+  }
   async function readStream(response, backend, onChunk, signal, onMetadata, onResponseText, allowUnmarkedEOF = false, activity) {
     var reader = response.body.getReader(), decoder = new TextDecoder(), pending = '', eventData = [], eventType = '', full = '', done = false, geminiFinish=null;
     let confirmed = false;
+    const structured = backend === 'responses' || backend === 'anthropic';
+    let stopReason;
     function accept(payload) {
       if (backend !== 'ollama' && payload === '[DONE]') { done = true; return; }
       var data;
       try { data = JSON.parse(payload); } catch (_) { throw new Error('模型返回了无法解析的流式数据'); }
+      if (structured && (data.error || data.type === 'error' || eventType === 'error')) throw Error('模型返回错误，请检查接口配置');
       if (data.error) throw new Error(backend==='gemini'?'Gemini 返回错误，请检查模型和接口配置':typeof data.error === 'string' ? data.error : data.error.message || '模型返回错误');
       checkToolCalls(data, backend);
       if(onMetadata)onMetadata(data,eventType);
+      if (structured) {
+        const type = data.type || eventType;
+        let text = '';
+        if (backend === 'responses') {
+          completedReply(data,backend,eventType);
+          if (type === 'response.output_text.delta') text = data.delta;
+          if (type === 'response.completed') {
+            if (!full) text = protocolReply(data.response || {},backend);
+            if (data.response?.error || data.response?.status && data.response.status !== 'completed') throw Error('Responses 回复未正常完成，本轮未提交');
+            confirmed = true;
+          }
+        } else {
+          if (type === 'content_block_start' && data.content_block?.type === 'text') text = data.content_block.text;
+          if (type === 'content_block_delta' && data.delta?.type === 'text_delta') text = data.delta.text;
+          if (type === 'message_delta' && data.delta?.stop_reason) { stopReason = data.delta.stop_reason; checkStop(stopReason); }
+          if (type === 'message_stop') { checkStop(stopReason); confirmed = true; }
+        }
+        if (typeof text === 'string' && text) { full += text; onResponseText?.(text); onChunk?.(text, full); }
+        if (confirmed) done = true;
+        return;
+      }
       var gemini=backend==='gemini'?geminiReply(data,onResponseText):null;
       if(gemini&&gemini.finish)geminiFinish=gemini.finish;
       var content = gemini?gemini.text:backend === 'ollama' ? data.message && data.message.content : backend === 'kobold' ? data.token : data.choices && data.choices[0] && data.choices[0].delta && data.choices[0].delta.content;
@@ -523,7 +575,8 @@
       }
       if(backend==='gemini'&&!full.trim())throw new Error('Gemini 已结束但没有返回正文，可能仅返回了思考内容，本轮未提交');
       checkAbort(signal);
-      if (backend !== 'gemini' && !done && !confirmed && !allowUnmarkedEOF) {
+      if (structured && confirmed && !full.trim()) throw Error('模型回复缺少正文，本轮未提交');
+      if (structured ? !confirmed : backend !== 'gemini' && !done && !confirmed && !allowUnmarkedEOF) {
         const error = Error('流式回复未收到结束标记，本轮未提交。可查看已接收的内容');
         error.code = 'INCOMPLETE_STREAM';
         throw error;
@@ -536,6 +589,12 @@
     options=options||{};var backend=api.backend||'openai',body;
     if(backend==='gemini')return geminiBody(messages,options,api);
     var sampling=PresetCore?PresetCore.sampling(options,backend).sent:{};
+    if (backend === 'responses') return {model:options.model||api.model,input:messages.map(({role,content})=>({role,content})),store:false,stream:!!stream,...sampling};
+    if (backend === 'anthropic') {
+      const system=messages.filter(row=>row.role==='system').map(row=>row.content).join('\n\n');
+      const turns=messages.filter(row=>row.role!=='system' && row.content).map(({role,content})=>({role,content}));
+      return {model:options.model||api.model,...(system?{system}:{}),messages:turns,stream:!!stream,max_tokens:1024,...sampling};
+    }
     if(backend==='ollama')return {model:options.model||api.model,messages:messages,stream:!!stream,options:Object.assign(options.parameter_enabled?{}:{temperature:options.temperature??.7,num_predict:options.max_tokens??1024,top_p:options.top_p??1},sampling)};
     if(backend==='kobold')return Object.assign({prompt:messages.map(function(m){return m.role+': '+m.content;}).join('\n\n')+'\nassistant:'},options.parameter_enabled?{}:{temperature:options.temperature??.7,max_length:options.max_tokens??1024,top_p:options.top_p??1},sampling);
     body={model:options.model||api.model,messages:messages,stream:!!stream};
@@ -596,6 +655,10 @@
       if (data.error) throw new Error('模型返回错误，请检查模型和接口配置');
       checkToolCalls(data, backend);
       observe(data);
+      if (backend === 'anthropic' || backend === 'responses') {
+        const text = protocolReply(data, backend);
+        options.onResponseText?.(text); onChunk?.(text,text); return finish(text);
+      }
       if(backend==='gemini'){
         var reply=geminiReply(data,options.onResponseText);if(reply.finish!=='STOP'||!reply.text.trim())throw new Error('Gemini 回复不完整或缺少正文，本轮未提交');
         if(onChunk)onChunk(reply.text,reply.text);return finish(reply.text);
@@ -672,5 +735,5 @@
     ['personality','scenario','firstMessage'].forEach(function(k) { if (card[k] != null && typeof card[k] !== 'string') throw new Error('角色卡字段类型错误：' + k); });
     return card;
   }
-  return {apiFor, modelFor, connection, replaySource, cleanAddress:cleanAddress,presetOptions:function(p){return PresetCore.options(p);}, presetReport:function(p,b){return PresetCore.report(p,b);}, requestBody:requestBody, clone:clone, redact:function(v) { return clone(v,true); }, escapeHtml:escapeHtml, handlerArg:handlerArg, estimateTokens:estimateTokens, endpoint:endpoint, authHeaders, httpHint, checkToolCalls, transportURL:transportURL, abortError:abortError, checkAbort:checkAbort, matchLorebooks:matchLorebooks, evaluateLorebooks:evaluateLorebooks, promptPlan:promptPlan, composePrompt:composePrompt, parseOutput:parseOutput, proseText:proseText, streamParser:streamParser, visibleBranches:visibleBranches, visibleUpstore:visibleUpstore, request:request, readStream:readStream, applyOperations:applyOperations, regeneration:regeneration, parseJSON:parseJSON, importCard:importCard, importPngMetadata:importPngMetadata};
+  return {protocolReply, apiFor, modelFor, connection, replaySource, cleanAddress:cleanAddress,presetOptions:function(p){return PresetCore.options(p);}, presetReport:function(p,b){return PresetCore.report(p,b);}, requestBody:requestBody, clone:clone, redact:function(v) { return clone(v,true); }, escapeHtml:escapeHtml, handlerArg:handlerArg, estimateTokens:estimateTokens, endpoint:endpoint, authHeaders, httpHint, checkToolCalls, transportURL:transportURL, abortError:abortError, checkAbort:checkAbort, matchLorebooks:matchLorebooks, evaluateLorebooks:evaluateLorebooks, promptPlan:promptPlan, composePrompt:composePrompt, parseOutput:parseOutput, proseText:proseText, streamParser:streamParser, visibleBranches:visibleBranches, visibleUpstore:visibleUpstore, request:request, readStream:readStream, applyOperations:applyOperations, regeneration:regeneration, parseJSON:parseJSON, importCard:importCard, importPngMetadata:importPngMetadata};
 });

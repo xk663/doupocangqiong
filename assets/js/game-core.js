@@ -1046,14 +1046,17 @@ var settingsTabIcons = {
 };
 
 function openConnectionSettings() {
+  if (typeof CoreSettings !== 'undefined' && CoreSettings.guard(openConnectionSettings)) return;
   settingsActiveTab = 'core';
   openSettings();
-  var title = document.getElementById('connection-heading');
+  var title = document.querySelector('#api-cards-container [data-repair]') || document.getElementById('connection-heading');
   title?.focus({preventScroll:true});
   title?.scrollIntoView({block:'start',behavior:'instant'});
 }
 
 function openSettings() {
+  if (typeof CoreSettings !== 'undefined' && CoreSettings.guard(openSettings)) return;
+  if (typeof CoreSettings !== 'undefined') CoreSettings.dispose();
   // Remove any existing settings panel
   var existing = document.querySelector('.settings-overlay');
   if (existing) existing.remove();
@@ -1099,6 +1102,8 @@ function openSettings() {
 }
 
 function closeSettings() {
+  if (typeof CoreSettings !== 'undefined' && CoreSettings.guard(closeSettings)) return;
+  if (typeof CoreSettings !== 'undefined') CoreSettings.dispose();
   var overlay = document.getElementById('settings-overlay');
   var panel = document.getElementById('settings-panel');
   if (overlay) overlay.classList.remove('show');
@@ -1115,6 +1120,7 @@ function closeSettings() {
 }
 
 function switchSettingsTab(key) {
+  if (typeof CoreSettings !== 'undefined' && CoreSettings.guard(function() { switchSettingsTab(key); })) return;
   settingsActiveTab = key;
   // Update vertical tab buttons
   var btns = document.querySelectorAll('#settings-tab-sidebar .settings-tab-btn');
@@ -1130,6 +1136,8 @@ function switchSettingsTab(key) {
 function renderSettingsTab(key) {
   var body = document.getElementById('settings-body');
   if (!body) return;
+  if (typeof CoreSettings !== 'undefined') CoreSettings.dispose();
+  body.scrollTop = 0;
   switch(key) {
     case 'core': renderSettingsCore(body); break;
     case 'lorebook': renderSettingsLorebook(body); break;
@@ -1184,106 +1192,17 @@ function getProtocolState(key) {
   if (!GameState.settings.protocols[key]) {
     var def = PROTOCOL_DEFAULTS[key];
     GameState.settings.protocols[key] = {
-      enabled: def.alwaysOn ? true : true,
+      enabled: true,
       custom: false,
       content: def.content
     };
   }
   var existing = GameState.settings.protocols[key];
+  if (PROTOCOL_DEFAULTS[key].alwaysOn) existing.enabled = true;
   if (existing && !existing.custom && /正文开头状态栏协议|灵动正文语义渲染协议|修为结算卡协议|自动战斗推演协议/.test(existing.content || '')) {
     existing.content = PROTOCOL_DEFAULTS[key].content;
   }
   return GameState.settings.protocols[key];
-}
-
-function buildProtocolCards() {
-  var html = '';
-  Object.keys(PROTOCOL_DEFAULTS).forEach(function(key) {
-    if(key==='battleTrigger')return;
-    var def = PROTOCOL_DEFAULTS[key];
-    var state = getProtocolState(key);
-    var enabled = state.enabled;
-    var custom = state.custom;
-    html += '<div class="settings-card' + (!def.alwaysOn && !enabled ? '' : ' active-card') + '" style="margin-bottom:10px;">' +
-      // Header row
-      '<div class="protocol-head">' +
-        '<div class="protocol-title">' +
-          '<span class="protocol-name">' + def.name + '</span>' +
-          '<span class="protocol-desc">' + def.desc + '</span>' +
-        '</div>' +
-        '<div class="protocol-switches">' +
-          // Enable toggle (hidden for always-on)
-          (def.alwaysOn ? '<span style="font-size:12px;color:var(--accent-green);white-space:nowrap;">始终启用</span>' :
-            '<div style="display:flex;align-items:center;gap:6px;cursor:pointer;" onclick="var cb=this.querySelector(\'input[type=checkbox]\');cb.checked=!cb.checked;toggleProtocolEnabled(\'' + key + '\',cb.checked)">' +
-              '<span style="font-size:12px;color:' + (enabled ? 'var(--accent-green)' : 'var(--text-muted)') + ';">' + (enabled ? '已启用' : '已禁用') + '</span>' +
-              '<label class="toggle-switch" onclick="event.stopPropagation()">' +
-                '<input type="checkbox" ' + (enabled ? 'checked' : '') + ' onchange="toggleProtocolEnabled(\'' + key + '\',this.checked)">' +
-                '<span class="toggle-slider"></span>' +
-              '</label>' +
-            '</div>') +
-          // Custom toggle (always present)
-          '<div style="display:flex;align-items:center;gap:6px;cursor:pointer;" onclick="var cb=this.querySelector(\'input[type=checkbox]\');cb.checked=!cb.checked;toggleProtocolCustom(\'' + key + '\',cb.checked)">' +
-            '<span style="font-size:12px;color:' + (custom ? 'var(--accent-blue)' : 'var(--text-muted)') + ';">自定义</span>' +
-            '<label class="toggle-switch" onclick="event.stopPropagation()">' +
-              '<input type="checkbox" ' + (custom ? 'checked' : '') + ' onchange="toggleProtocolCustom(\'' + key + '\',this.checked)">' +
-              '<span class="toggle-slider"></span>' +
-            '</label>' +
-          '</div>' +
-        '</div>' +
-      '</div>' +
-      // Content area
-      '<textarea id="protocol-content-' + key + '" class="settings-form-input settings-textarea" ' +
-        'style="min-height:' + (def.alwaysOn ? '70' : '50') + 'px;font-size:13px;line-height:1.6;"' +
-        (custom ? '' : ' readonly') + ' oninput="saveProtocolContent(\'' + key + '\',this.value)">' + state.content + '</textarea>' +
-      '<div style="display:flex;gap:8px;margin-top:8px;">' +
-        '<button class="save-action-btn" onclick="resetProtocolContent(\'' + key + '\')" style="font-size:10px;">↺ 恢复默认</button>' +
-        '<button class="save-action-btn primary" onclick="saveProtocolContentManual(\'' + key + '\')" style="font-size:10px;">✓ 保存自定义</button>' +
-      '</div>' +
-    '</div>';
-  });
-  return html;
-}
-
-function toggleProtocolEnabled(key, checked) {
-  var state = getProtocolState(key);
-  state.enabled = checked;
-  saveToLocalStorage();
-  renderSettingsTab('core');
-}
-
-function toggleProtocolCustom(key, checked) {
-  var state = getProtocolState(key);
-  state.custom = checked;
-  if (!checked) {
-    state.content = PROTOCOL_DEFAULTS[key].content;
-  }
-  saveToLocalStorage();
-  renderSettingsTab('core');
-}
-
-function saveProtocolContent(key, value) {
-  var state = getProtocolState(key);
-  state.content = value;
-  saveToLocalStorage();
-}
-
-function resetProtocolContent(key) {
-  var state = getProtocolState(key);
-  state.content = PROTOCOL_DEFAULTS[key].content;
-  state.custom = true;
-  saveToLocalStorage();
-  renderSettingsTab('core');
-  showToast('「' + PROTOCOL_DEFAULTS[key].name + '」已恢复默认内容', 'success');
-}
-
-function saveProtocolContentManual(key) {
-  var ta = document.getElementById('protocol-content-' + key);
-  if (!ta) return;
-  var state = getProtocolState(key);
-  state.content = ta.value;
-  state.custom = true;
-  saveToLocalStorage();
-  showToast('「' + PROTOCOL_DEFAULTS[key].name + '」自定义已保存', 'success');
 }
 
 function resolveProtocolVariables(text) {
@@ -1311,24 +1230,10 @@ function buildProtocolSystemPrompt() {
 }
 
 function renderSettingsCore(body) {
-  body.innerHTML='<div class="core-settings-grid"><section><div class="settings-section-title">外观主题</div><div class="settings-card" style="margin-bottom:16px;"><p class="wiring-help" style="margin-top:0;">阅读区配色；标题页与侧栏保持固定的玄墨仪式色。</p><div class="theme-choice" role="radiogroup" aria-label="阅读区主题"><button type="button" data-theme-choice="auto" onclick="setThemeChoice(this.dataset.themeChoice)">跟随系统</button><button type="button" data-theme-choice="light" onclick="setThemeChoice(this.dataset.themeChoice)">暖纸白</button><button type="button" data-theme-choice="night" onclick="setThemeChoice(this.dataset.themeChoice)">玄墨夜</button></div></div><div class="settings-section-title" id="connection-heading" tabindex="-1">连接与备份</div><p class="wiring-help">按步骤配置，填写后自动保存；模型查询只验证列表接口，不消耗聊天额度。</p><div id="api-cards-container"></div><div class="api-actions"><button class="settings-action-btn" onclick="addNewApi()">添加接口</button><button class="text-btn" onclick="forceSaveAllSettings()">保存全部配置</button></div><div id="discord-settings-container"></div></section><section><div class="settings-section-title">正文规则</div>'+buildProtocolCards()+'</section></div>';
-  renderApiCards();renderSettingsDiscord(document.getElementById('discord-settings-container'));
-  syncThemeChoice();
-  if(typeof ProgressionRuntime!=='undefined')ProgressionRuntime.mountSettings(body);
+  CoreSettings.mount(body);
 }
 function setThemeChoice(mode){ if(typeof Theme!=='undefined')Theme.set(mode); syncThemeChoice(); }
 function syncThemeChoice(){ if(typeof Theme==='undefined')return; var cur=Theme.current(); document.querySelectorAll('[data-theme-choice]').forEach(function(b){ b.setAttribute('aria-pressed',String(b.dataset.themeChoice===cur)); }); }
-
-function renderSettingsApi(body) {
-  body.innerHTML =
-    '<div class="settings-section-title">API 配置</div>' +
-    '<div class="settings-card-grid" id="api-cards-container" style="margin-bottom:12px;"></div>' +
-    '<div style="display:flex;gap:8px;">' +
-      '<button class="settings-action-btn" onclick="addNewApi()" style="flex:1;">＋ 添加 API 接口</button>' +
-      '<button class="settings-action-btn primary" onclick="forceSaveAllSettings()" style="flex:1;background:rgba(136,204,136,0.12);border-color:var(--accent-green);color:var(--accent-green);">💾 强制保存配置</button>' +
-    '</div>';
-  setTimeout(function() { renderApiCards(); }, 50);
-}
 
 function forceSaveAllSettings() {
   // Force-save GameState settings to localStorage
@@ -1514,16 +1419,7 @@ function toggleCustomRules(enabled) {
 }
 
 function addApiForm() {
-  var name = prompt('API 名称（如：OpenAI / Claude）：');
-  if (!name) return;
-  var url = prompt('API 地址：');
-  if (!url) return;
-  GameState.settings.apis = GameState.settings.apis || [];
-  var api = { id: 'api-' + Date.now(), name: name, url: url };
-  GameState.settings.apis.push(api);
-  if (!GameState.settings.activeApi) GameState.settings.activeApi = api.id;
-  showToast('API 接口已添加', 'success');
-  renderSettingsTab('core');
+  return ApiSettings.add();
 }
 
 function setActiveApi(id) {
@@ -1531,12 +1427,7 @@ function setActiveApi(id) {
 }
 
 function removeApi(id) {
-  GameState.settings.apis = GameState.settings.apis.filter(function(a) { return a.id !== id; });
-  if (GameState.settings.activeApi === id) {
-    GameState.settings.activeApi = GameState.settings.apis.length > 0 ? GameState.settings.apis[0].id : null;
-  }
-  showToast('API 接口已删除', 'info');
-  renderSettingsTab('core');
+  return ApiSettings.remove(id);
 }
 
 // ==============================
@@ -1565,23 +1456,8 @@ function toggleApiKeyVisibility(apiId) {
   input.type = input.type === 'password' ? 'text' : 'password';
 }
 
-// 天机之源切换 — 自动预填端点与模型
 function onApiBackendChange(apiId, backend) {
-  var api = (GameState.settings.apis || []).find(function(a) { return a.id === apiId; });
-  if (!api) return;
-  if (backend === 'ollama') {
-    if (!api.url || api.url.indexOf('api.openai.com') >= 0 || api.url.indexOf('localhost:5001') >= 0) api.url = 'http://localhost:11434/api/chat';
-    if (!api.model || api.model === 'gpt-3.5-turbo' || api.model === 'gpt-4o-mini' || api.model === 'deepseek-chat') api.model = 'llama3';
-  } else if (backend === 'kobold') {
-    if (!api.url || api.url.indexOf('api.openai.com') >= 0 || api.url.indexOf('localhost:11434') >= 0) api.url = 'http://localhost:5001/api/v1/generate';
-    if (!api.model || api.model === 'gpt-3.5-turbo' || api.model === 'gpt-4o-mini' || api.model === 'llama3') api.model = '';
-  } else {
-    if (!api.url || api.url.indexOf('localhost:11434') >= 0 || api.url.indexOf('localhost:5001') >= 0) api.url = 'https://api.openai.com/v1';
-    if (!api.model || api.model === 'llama3') api.model = 'gpt-4o-mini';
-  }
-  api.backend = backend;
-  saveToLocalStorage();
-  renderApiCards();
+  return ApiSettings.change(apiId,'backend',backend);
 }
 
 function clearModelList(apiId) {
@@ -1651,7 +1527,8 @@ function saveDiscordConfig() {
     GameState.settings.discordWebhook = webhook;
     if (!saveToLocalStorage()) throw new Error('浏览器拒绝保存配置');
     showToast('备份地址已保存', 'success');
-  } catch(e) { GameState.settings=previous;showToast(e.message,'error'); }
+    return true;
+  } catch(e) { GameState.settings=previous;showToast(e.message,'error');return false; }
 }
 
 function getDiscordUserName() {
@@ -1792,9 +1669,9 @@ function openAbout() {
   showModal('<h3>关于此卷</h3><div class="title-info-content">'+
     '<p>写下名字，选择出身、天赋与行囊，从斗气大陆的一处城镇启程。</p>'+
     '<article><strong>离线体验</strong><p>无需连接模型即可创建角色、阅读本地开场、查看人物与物品。推演新剧情、续写和重演需要连接模型。</p></article>'+
-    '<article><strong>连接模型</strong><p>打开「偏好设置 → 核心 → 连接与备份」，添加并启用接口，按服务要求填写地址、密钥和模型。回到对话后，确认草稿再点「推演」。</p></article>'+
+    '<article><strong>连接与备份</strong><p>打开「偏好设置 → 核心 → 模型连接」，添加并启用接口，按服务要求填写地址、密钥和模型。回到对话后，确认草稿再点「推演」。</p></article>'+
     '<article><strong>保存与迁移</strong><p>进度保存在当前浏览器的本地存储和 IndexedDB 中。返回首页会保存进度，点「存档」可另留一份手动快照。</p>'+
-    '<p>清理网站数据或更换设备前，请在「连接与备份 → 存档与备份」导出当前进度。存档不含接口密钥。</p></article></div>');
+    '<p>清理网站数据或更换设备前，请在「核心 → 存档备份」导出当前进度。存档不含接口密钥。</p></article></div>');
 }
 
 // ==============================
@@ -3136,7 +3013,9 @@ async function initTavernDB(signal) {
   if(!active())return;
   tavernState.isLoading = true;
   try {
-    const database = db || (db = GameStorage.openDatabase());
+    const database = db || await GameStorage.openDatabase(signal);
+    if (!active()) { database.close(); return; }
+    db = database;
     var {books:l, presets:p, card, settings:s, chats:c} = await GameStorage.readLibrary(database);
     if(!active())return;
 

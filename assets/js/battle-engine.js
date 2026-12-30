@@ -9,18 +9,162 @@ function log(s,msg){s.log.push(msg);if(s.log.length>200)s.log.shift();}
 function speedDetails(s,side){const b=s[side],st=s.status[side],mod=[];if(b.hp/b.maxHp<=.25)mod.push(['重伤',-.10]);else if(b.hp/b.maxHp<=.5)mod.push(['受伤',-.05]);if(b.qi/b.maxQi<=.15)mod.push(['斗气不足',-.04]);if(st.slow)mod.push(['减速',-.20]);if(st.haste)mod.push(['加速',.20]);return{base:b.speed,modifiers:mod,value:Math.max(1,Math.round(b.speed*mod.reduce((v,x)=>v+x[1],1)))};}
 function speed(s,side){return speedDetails(s,side).value;}
 function migrate(s){if(!s.meter){s.meter={player:0,enemy:0};s.actions={player:Math.max(0,s.round-1),enemy:Math.max(0,s.round-1)};s.trace=[];if(s.phase==='battle')log(s,'已从旧版存档继续：行动条从当前玩家行动开始重新累计。');}if(!s.actions)s.actions={player:0,enemy:0};if(!s.enemyIntent)s.enemyIntent={type:'charge'};if(typeof s.charging!=='boolean')s.charging=false;for(const base of (s.integrated?[]:baseSkills)){const old=s.player.skills.find(x=>x.id===base.id);if(old)Object.assign(old,base);else s.player.skills.push(clone(base));}return s;}
-function nextActor(s,rng){const m=s.meter,a=speed(s,'player'),b=speed(s,'enemy'),before={...m},tp=Math.max(0,100-m.player)/a,te=Math.max(0,100-m.enemy)/b,delta=Math.min(tp,te);m.player=Math.min(100,m.player+delta*a);m.enemy=Math.min(100,m.enemy+delta*b);const who=Math.abs(tp-te)<1e-9?(rng()<.5?'player':'enemy'):(tp<te?'player':'enemy');s.trace.push({before,after:{...m},actor:who,elapsed:delta,speeds:{player:a,enemy:b}});m[who]=0;s.queue=[who];if(!s.round){s.round=1;log(s,'开战先手：'+s[who].name+'（速度 '+a+' 对 '+b+'）。');}return who;}
+// Project only the race to the next action. Ties are resolved exclusively in nextActor.
+function initiative(s){
+ const a=speed(s,'player'),b=speed(s,'enemy');
+ const tp=Math.max(0,100-s.meter.player)/a,te=Math.max(0,100-s.meter.enemy)/b;
+ const first=Math.abs(tp-te)<1e-9?null:tp<te?'player':'enemy';
+ return {a,b,first,delta:Math.min(tp,te)};
+}
+function nextActor(s,rng){
+ const m=s.meter,before={...m},{a,b,first,delta}=initiative(s);
+ m.player=Math.min(100,m.player+delta*a);
+ m.enemy=Math.min(100,m.enemy+delta*b);
+ const who=first||(rng()<.5?'player':'enemy');
+ const step={before,after:{...m},actor:who,elapsed:delta,speeds:{player:a,enemy:b}};
+ s.trace.push(step);s.events.push({type:'meter',...step});
+ m[who]=0;s.queue=[who];
+ if(!s.round){s.round=1;log(s,'开战先手：'+s[who].name+'（速度 '+a+' 对 '+b+'）。');}
+ return who;
+}
 function finish(s,result){s.phase='ended';s.result=result;s.queue=[];log(s,result==='win'?'战斗结束：你获胜。':result==='surrender'?'战斗结束：你已认输。':'战斗结束：你已落败。');}
 function check(s){if(s.enemy.hp<=0){finish(s,'win');return true;}if(s.player.hp<=0){finish(s,'lose');return true;}return false;}
-function doAction(s,side,action,rng){const other=side==='player'?'enemy':'player',actor=s[side],target=s[other];s.guard[side]=false;let sk=null;if(action.type==='charge'){if(actor.qi<90){log(s,actor.name+'斗气不足，改为普通攻击。');return doAction(s,side,{type:'attack'},rng);}actor.qi-=90;s.charging=true;log(s,actor.name+'开始蓄力重击，消耗 90 斗气！');return;}if(action.type==='release'){s.charging=false;sk={name:'蓄力重击',power:2.1,effect:'none',chance:0};}if(action.type==='surrender'){finish(s,side==='player'?'surrender':'win');return;}if(action.type==='guard'){s.guard[side]=true;log(s,`${actor.name}摆出防御姿态，持续到下次行动。`);return;}if(action.type==='pass'){log(s,`${actor.name}放弃了本次行动。`);return;}if(action.type==='skill'){sk=actor.skills.find(x=>x.id===action.id);if(!sk||actor.qi<sk.cost||s.cooldowns[side][sk.id]>0)throw Error('该技能目前不可使用');actor.qi-=sk.cost;s.cooldowns[side][sk.id]=sk.cooldown+1;if(sk.effect==='haste'){s.status[side].haste=2;log(s,`${actor.name}施展${sk.name}，速度提升，消耗 ${sk.cost} 斗气。`);return;}}else if(action.type!=='attack'&&action.type!=='release')throw Error('未知行动');
-const label=sk?sk.name:'普通攻击';if(rng()>=clamp(actor.hit-target.dodge,.2,.98)){log(s,`${actor.name}使用${label}，被${target.name}避开。`);return;}const critical=rng()<.1;let damage=Math.max(1,Math.round((actor.attack*(sk?sk.power:1)-target.defense*.55)*(critical?1.5:1)*(s.guard[other]?.5:1)));target.hp=Math.max(0,target.hp-damage);log(s,`${actor.name}使用${label}${critical?'（暴击）':''}，对${target.name}造成 ${damage} 点伤害${s.guard[other]?'（防御减伤）':''}。`);if(sk?.effect==='interrupt'&&side==='player'&&s.charging){s.charging=false;s.enemyIntent={type:'attack'};log(s,sk.name+'命中，打断了蓄力重击！');}if(sk&&['burn','slow'].includes(sk.effect)&&rng()<sk.chance){s.status[other][sk.effect]=2;log(s,`${target.name}陷入${sk.effect==='burn'?'灼烧':'减速'}，持续 2 回合。`);}}
-function actionEnd(s,side){const st=s.status[side];if(st.burn){s[side].hp=Math.max(0,s[side].hp-30);log(s,s[side].name+'受到 30 点灼烧伤害。');}for(const k of Object.keys(st)){st[k]--;if(st[k]<=0)delete st[k];}for(const k of Object.keys(s.cooldowns[side]))s.cooldowns[side][k]=Math.max(0,s.cooldowns[side][k]-1);s.actions[side]++;s.round=Math.max(1,Math.floor((s.actions.player+s.actions.enemy)/2)+1);check(s);}
+// The renderer receives just the changed turn. Never copy the log, RNG or prior frames.
+function view(s){
+ const vitals=side=>({hp:s[side].hp,qi:s[side].qi});
+ return {player:vitals('player'),enemy:vitals('enemy'),status:clone(s.status),
+  guard:{...s.guard},meter:{...s.meter},round:s.round,charging:s.charging};
+}
+const opposite=side=>side==='player'?'enemy':'player';
+function technique(actor,action){
+ if(action.type==='release')return {name:'蓄力重击',power:2.1,effect:'none',chance:0};
+ if(action.type==='skill')return actor.skills.find(x=>x.id===action.id);
+}
+function damage(actor,target,power,critical,guarded){
+ return Math.max(1,Math.round((actor.attack*power-target.defense*.55)*(critical?1.5:1)*(guarded?.5:1)));
+}
+function preview(s,side,action,guarded=s.guard[opposite(side)]){
+ const actor=s[side],target=s[opposite(side)],sk=technique(actor,action);
+ const strike=action.type==='attack'||(sk&&sk.effect!=='haste');
+ const cost=sk?.cost??(action.type==='charge'?90:0);
+ return {cost,shortage:Math.max(0,cost-actor.qi),cooldown:sk?.cooldown||0,
+  remaining:sk?.id?s.cooldowns[side][sk.id]||0:0,
+  hit:strike?clamp(actor.hit-target.dodge,.2,.98):null,
+  damage:strike?damage(actor,target,sk?.power??1,false,guarded):0,
+  critical:strike?damage(actor,target,sk?.power??1,true,guarded):0};
+}
+function event(s,side,type,target,sk){
+ const e={type,actor:side,target,before:view(s),hit:null,critical:false,blocked:false,
+  interrupted:false,damage:0,lostHp:0,cost:0,death:false};
+ if(sk)e.skill=clone(sk);
+ if(s[side].weaponStyle)e.weaponStyle=s[side].weaponStyle;
+ s.events.push(e);
+ return e;
+}
+function resolved(s,e){
+ e.after=view(s);
+ e.cost=e.before[e.actor].qi-e.after[e.actor].qi;
+ e.lostHp=e.before[e.target].hp-e.after[e.target].hp;
+ e.death=e.after[e.target].hp===0;
+}
+function doAction(s,side,action,rng){
+ const other=opposite(side),actor=s[side],target=s[other];
+ if(action.type==='charge'&&actor.qi<90){
+  log(s,actor.name+'斗气不足，改为普通攻击。');
+  action={type:'attack'};
+ }
+ const sk=technique(actor,action),p=preview(s,side,action);
+ if(action.type==='skill'&&(!sk||p.shortage||p.remaining>0))throw Error('该技能目前不可使用');
+ const e=event(s,side,action.type,p.hit===null?side:other,sk);
+ s.guard[side]=false;
+ if(action.type==='charge'){
+  actor.qi-=90;s.charging=true;
+  log(s,actor.name+'开始蓄力重击，消耗 90 斗气！');
+ }else if(action.type==='surrender'){
+  finish(s,side==='player'?'surrender':'win');
+ }else if(action.type==='guard'){
+  s.guard[side]=true;log(s,actor.name+'摆出防御姿态，持续到下次行动。');
+ }else if(action.type==='pass'){
+  log(s,actor.name+'放弃了本次行动。');
+ }else{
+  if(action.type==='release')s.charging=false;
+  if(action.type==='skill'){
+   actor.qi-=sk.cost;s.cooldowns[side][sk.id]=sk.cooldown+1;
+  }
+  if(sk?.effect==='haste'){
+   s.status[side].haste=2;e.applied='haste';
+   log(s,actor.name+'施展'+sk.name+'，速度提升，消耗 '+sk.cost+' 斗气。');
+  }else{
+   if(p.hit===null)throw Error('未知行动');
+   const label=sk?sk.name:'普通攻击';
+   e.hit=rng()<p.hit;
+   if(!e.hit)log(s,actor.name+'使用'+label+'，被'+target.name+'避开。');
+   else{
+    e.critical=rng()<.1;e.blocked=s.guard[other];
+    e.damage=e.critical?p.critical:p.damage;
+    target.hp=Math.max(0,target.hp-e.damage);
+    log(s,actor.name+'使用'+label+(e.critical?'（暴击）':'')+'，对'+target.name+'造成 '+e.damage+' 点伤害'+(e.blocked?'（防御减伤）':'')+'。');
+    if(sk?.effect==='interrupt'&&side==='player'&&s.charging){
+     s.charging=false;s.enemyIntent={type:'attack'};e.interrupted=true;
+     log(s,sk.name+'命中，打断了蓄力重击！');
+    }
+    if(sk&&['burn','slow'].includes(sk.effect)&&rng()<sk.chance){
+     s.status[other][sk.effect]=2;e.applied=sk.effect;
+     log(s,target.name+'陷入'+(sk.effect==='burn'?'灼烧':'减速')+'，持续 2 回合。');
+    }
+   }
+  }
+ }
+ resolved(s,e);
+}
+function actionEnd(s,side){
+ const st=s.status[side];
+ let last=s.events.at(-1);
+ if(st.burn){
+  last=event(s,side,'burn',side);last.damage=30;
+  s[side].hp=Math.max(0,s[side].hp-30);
+  log(s,s[side].name+'受到 30 点灼烧伤害。');
+ }
+ for(const k of Object.keys(st)){st[k]--;if(st[k]<=0)delete st[k];}
+ for(const k of Object.keys(s.cooldowns[side]))s.cooldowns[side][k]=Math.max(0,s.cooldowns[side][k]-1);
+ s.actions[side]++;s.round=Math.max(1,Math.floor((s.actions.player+s.actions.enemy)/2)+1);
+ resolved(s,last);check(s);
+}
 function planEnemy(s,rng){if(s.charging)return{type:'release'};const style=typeof BattleRules!=='undefined'?BattleRules.profile(s.enemy.behavior):{guardChance:.3,chargeChance:.35,skillChance:.45};if(s.enemy.hp/s.enemy.maxHp<.3&&rng()<style.guardChance)return{type:'guard'};if(s.enemy.qi>=90&&rng()<style.chargeChance)return{type:'charge'};const options=s.enemy.skills.filter(x=>s.enemy.qi>=x.cost&&!(s.cooldowns.enemy[x.id]>0));if(options.length&&rng()<style.skillChance)return{type:'skill',id:options[Math.floor(rng()*options.length)].id};return{type:'attack'};}
 function enemyIntentText(s){if(s.charging)return'正在蓄力「蓄力重击」：下次行动释放，可用具有打断效果的技能命中打断。';const x=s.enemyIntent||{type:'attack'};if(x.type==='charge')return'正在寻找机会：下次行动开始蓄力「蓄力重击」。';if(x.type==='guard')return'似乎准备防守。';if(x.type==='skill')return'斗气涌动，似乎准备施展斗技。';return'正寻机发动普通攻击。';}
-function snapshot(s){const {trace,visualStart,...rest}=s;return clone(rest);}
-function advance(s,rng=Math.random){while(s.phase==='battle'){const who=nextActor(s,rng);if(who==='player')break;s.queue=[];doAction(s,'enemy',s.enemyIntent||{type:'attack'},rng);if(!check(s))actionEnd(s,'enemy');if(s.phase==='battle')s.enemyIntent=planEnemy(s,rng);s.trace[s.trace.length-1].afterAction=snapshot(s);}return s;}
-function start(s,rng=Math.random){if(s.phase!=='encounter')throw Error('当前无法开始战斗');s.phase='battle';s.trace=[];log(s,'遭遇战开始。');s.visualStart=snapshot(s);return advance(s,rng);}
-function act(s,action,rng=Math.random){migrate(s);if(s.phase!=='battle'||s.queue[0]!=='player')throw Error('现在不是你的行动时间');if(action.type==='skill'){const sk=s.player.skills.find(x=>x.id===action.id);if(!sk||s.player.qi<sk.cost||s.cooldowns.player[sk.id]>0)throw Error('该技能目前不可使用');}s.trace=[];s.queue=[];doAction(s,'player',action,rng);if(s.phase!=='ended'&&!check(s)){actionEnd(s,'player');s.visualStart=snapshot(s);if(s.phase==='battle')advance(s,rng);}return s;}
+function resetTurn(s){
+ delete s.visualStart;
+ s.trace=[];s.events=[];
+}
+function advance(s,rng){
+ while(s.phase==='battle'){
+  if(nextActor(s,rng)==='player')break;
+  s.queue=[];
+  doAction(s,'enemy',s.enemyIntent||{type:'attack'},rng);
+  if(!check(s))actionEnd(s,'enemy');
+  if(s.phase==='battle')s.enemyIntent=planEnemy(s,rng);
+ }
+ return s;
+}
+function start(s,rng=Math.random){
+ if(s.phase!=='encounter')throw Error('当前无法开始战斗');
+ s.phase='battle';resetTurn(s);log(s,'遭遇战开始。');
+ return advance(s,rng);
+}
+function act(s,action,rng=Math.random){
+ migrate(s);
+ if(s.phase!=='battle'||s.queue[0]!=='player')throw Error('现在不是你的行动时间');
+ if(action.type==='skill'){
+  const sk=technique(s.player,action);
+  if(!sk||s.player.qi<sk.cost||s.cooldowns.player[sk.id]>0)throw Error('该技能目前不可使用');
+ }
+ resetTurn(s);s.queue=[];
+ doAction(s,'player',action,rng);
+ if(s.phase!=='ended'&&!check(s)){
+  actionEnd(s,'player');
+  advance(s,rng);
+ }
+ return s;
+}
 function report(s){if(s.phase!=='ended')throw Error('战斗尚未结束');const result={win:'玩家获胜',lose:'玩家落败',surrender:'玩家认输'}[s.result];return `【战斗记录】\n对手：${s.enemy.name}（${s.enemy.realm}）\n结果：${result}\n回合：${s.round}\n${s.player.name}剩余气血 ${s.player.hp}/${s.player.maxHp}，斗气 ${s.player.qi}/${s.player.maxQi}。\n${s.enemy.name}剩余气血 ${s.enemy.hp}/${s.enemy.maxHp}。\n经过：\n${s.log.join('\n')}\n请依据上述结果继续剧情，不改变战斗结算。`;}
-return{fresh,start,act,report,skill,speed,speedDetails,migrate,enemyIntentText};});
-
+return{fresh,start,act,preview,initiative,report,skill,speed,speedDetails,migrate,enemyIntentText};});

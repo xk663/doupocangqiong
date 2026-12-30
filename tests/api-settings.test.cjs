@@ -15,13 +15,13 @@ function controls(s){
  };
  s.document.getElementById=id=>nodes[id]||null;return nodes;
 }
-test('queried models render as visible selectable options and preserve the expanded API card',async()=>{
+test('queried models render as visible selectable options inside the selected API editor',async()=>{
  const s=setup(),nodes=controls(s);s.GameState.settings.apis.push({id:'two',url:'https://second.example/v1',models:[]});
  s.fetch=async()=>({ok:true,json:async()=>({data:[{id:'test'},{id:'second-model'}]})});
  await s.ApiSettings.sync('one');const html=nodes['api-cards-container'].innerHTML;
  assert.match(html,/<select id="api-model-select-one"[^>]*>/);assert.doesNotMatch(html,/<datalist/);
  assert.match(html,/<option value="test" selected>test<\/option>/);assert.match(html,/<option value="second-model"/);
- assert.match(html,/data-api-id="one" open/);assert.doesNotMatch(html,/data-api-id="two" open/);
+ assert.match(html,/data-api-id="one"/);assert.doesNotMatch(html,/data-api-id="two"/);
  assert.equal(s.GameState.settings.apis[0].models.length,2);
  assert.doesNotMatch(html.match(/<button id="api-model-query-one"[^>]*>/)[0],/\sdisabled/);assert.match(html,/已保存 2 个模型/);
 });
@@ -67,7 +67,7 @@ test('Gemini lists omit explicitly unsupported embedding models and normalize du
 });
 test('malformed list responses do not echo credentials or server body fragments in UI errors',async()=>{
  await assert.rejects(api.fetchModels({url:'https://example.com/v1',apiKey:'SECRET'},async()=>({ok:true,json:async()=>{throw new SyntaxError('SECRET <html>provider body');}})),error=>error.message.includes('JSON')&&!/SECRET|<html>/.test(error.message));
- const s=setup(),nodes=controls(s);s.GameState.settings.apis[0].models=['<img src=x onerror=alert(1)>'];s.ApiSettings.render();
+ const s=setup(),nodes=controls(s);s.GameState.settings.apis[0].models=['<img src=x onerror=alert(1)>'];s.ApiSettings.render('one');
  assert.doesNotMatch(nodes['api-cards-container'].innerHTML,/<img/);assert.match(nodes['api-cards-container'].innerHTML,/&lt;img/);
 });
 test('blank endpoints report the missing address without a request',async()=>{

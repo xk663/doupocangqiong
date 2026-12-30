@@ -58,6 +58,8 @@ if (result.mirrored === false) showToast('进度已保存到数据库，请导�
 
 ## 刷新后从哪里恢复
 
+主游戏新建的 `DoupocangqiongTavern` 使用 Dexie v1。引擎适配器可以将同名库扩展到 v2。遇到 `VersionError` 时，写入页按现有版本打开，检查五张游戏表的主键和 `chats.updatedAt` 索引后再恢复进度。额外的引擎表保持原样。结构不兼容时停止启动，显示版本提示，不降级或重建存档库。正常的多标签冲突仍通过「只读阅览」和接管处理。
+
 1. 优先读取本地 `doupo_runtime` v2。缺少该记录时兼容 `doupo_settings`、`doupo_player` 和 `doupo_phase`。本地写入成功后才更新保存时间。兼容副本写入失败不会撤销主记录。
 2. 从 `DoupocangqiongTavern` 的 `tavernSettings/main` 读取角色和世界。以本地 `settings.playerSavedAt` 为基准，分别采用时间更新的 `playerStateAt` 和 `runtimeStateAt` 对应的数据。只读页用同一规则选取角色。
 3. 新时间戳至少比已知进度大一，即使连续操作发生在同一毫秒。数据库事务未完成时，旧版保存入口返回失败，避免把旧角色写成更新的进度。旧版玩法开关及其时间戳在[读取设置时](feature-modules.md)被忽略，不参与进度选择。

@@ -43,7 +43,8 @@
     const data = await response.json();
     transport.checkToolCalls(data, backend);
     const elapsed = Math.floor(now() - start);
-    const reply = backend === 'gemini' ? data?.candidates?.[0]?.content?.parts?.filter(part => !part?.thought && typeof part?.text === 'string').map(part => part.text).join('')
+    const reply = ['responses','anthropic'].includes(backend) ? transport.protocolReply(data,backend)
+      : backend === 'gemini' ? data?.candidates?.[0]?.content?.parts?.filter(part => !part?.thought && typeof part?.text === 'string').map(part => part.text).join('')
       : backend === 'ollama' ? data?.message?.content : backend === 'kobold' ? data?.results?.[0]?.text : data?.choices?.[0]?.message?.content;
     const audit = ModelRoute.create(model, backend);
     audit.headers(response.headers);

@@ -1,2 +1,63 @@
-#battle-banner{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 16px;border-top:1px solid var(--border-color,var(--action));background:var(--bg-panel,#eef1e4);flex-shrink:0}#battle-banner[hidden]{display:none}#battle-banner>div{flex:1;min-width:170px}#battle-banner strong{font-size:14px}#battle-banner small{display:block;font-size:12px;margin-top:4px;color:var(--text-muted,var(--ink-faint))}#battle-banner button,.battle-modal-bar button{padding:8px 12px;border:1px solid var(--ink-faint);border-radius:6px;background:var(--paper-tint);color:var(--ink);font:inherit;cursor:pointer}
-.battle-overlay{position:fixed;inset:0;z-index:15000;background:#14151b;display:flex;flex-direction:column;color:#e9eddf}.battle-modal-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 20px;border-bottom:1px solid var(--action);font-size:14px}.battle-modal-bar button{font-size:13px;padding:6px 10px}.battle-overlay iframe{width:100%;flex:1;min-height:0;border:0}.battle-settings label{display:flex;align-items:center;gap:10px;margin:18px 0;font-size:15px}.battle-settings input[type=checkbox]{width:18px;height:18px}.battle-settings p{font-size:13px;line-height:1.7;color:var(--text-muted)}.battle-settings select{font:inherit;padding:5px 9px}
+#battle-banner,.battle-settings{
+ --bp-rule:var(--line,#b4bdae);--bp-color:var(--ink,#253839);--bp-muted:var(--ink-muted,#526968);
+ --bp-bg:var(--paper-1,#f5f3ea);--bp-primary:#235952;--bp-accent:#f9ecce;
+ color:var(--bp-color);font-variant-numeric:tabular-nums;overflow-wrap:anywhere
+}
+[data-theme=night] :is(#battle-banner,.battle-settings){
+ --bp-primary:#99dacb;--bp-accent:#10242a;--bp-rule:var(--line,#445561);
+ --bp-color:var(--ink,#e2e7e1);--bp-muted:var(--ink-muted,#b8c6c3);--bp-bg:var(--paper-1,#182534)
+}
+#battle-banner[hidden],.battle-settings [hidden]{display:none!important}
+#battle-banner{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 16px;border-top:1px solid var(--bp-rule);background:var(--bp-bg);flex-shrink:0;max-height:35dvh;overflow:auto;font-size:14px}
+#battle-banner>div{flex:1;min-width:min(100%,220px)}
+#battle-banner q{display:block;max-height:3.3em;overflow:auto;margin-top:3px;font-size:13px;line-height:1.6}
+#battle-banner small,.battle-settings small{display:block;color:var(--bp-muted);font-size:13px;line-height:1.6}
+#battle-banner button,.battle-settings button,.battle-modal-bar button{margin:0;padding:8px 12px;border:1px solid var(--bp-rule,#45616a);border-radius:6px;background:transparent;color:inherit;cursor:pointer;font:inherit;min-height:38px}
+.battle-settings button:hover:enabled,#battle-banner button:hover:enabled{border-color:currentColor}
+.battle-settings button:disabled,#battle-banner button:disabled{opacity:.5;cursor:default}
+.battle-settings button[aria-pressed=true],#battle-save,#battle-banner button:first-of-type{background:var(--bp-primary);color:var(--bp-accent);border-color:transparent}
+.battle-overlay[open]{position:fixed;inset:0;margin:0;padding:0;border:0;width:100%;height:100dvh;max-width:none;max-height:none;overflow:hidden;background:#0b1829;display:flex;flex-direction:column;color:#f5e8ce}
+.battle-modal-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px max(12px,env(safe-area-inset-right)) 4px max(12px,env(safe-area-inset-left));padding-top:max(4px,env(safe-area-inset-top));font:14px/1.5 system-ui,sans-serif;border-bottom:1px solid #3b5061}
+.battle-modal-bar strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.battle-modal-bar button{font-size:13px;padding:5px 10px;flex:none}
+.battle-overlay iframe{width:100%;flex:1;min-height:0;border:0}
+body:has(.battle-overlay[open]){overflow:hidden}
+.battle-settings{container-type:inline-size;max-width:840px;margin:auto;font:14px/1.6 "Microsoft YaHei",system-ui,sans-serif}
+.battle-settings header{display:block;position:relative;isolation:isolate;padding:22px 6%;border-radius:12px;background:#0a192a;color:#fcecd1;overflow:hidden}
+.battle-settings header:before{content:"";position:absolute;inset:0 0 0 22%;background:url('../battle/rehearsal.svg') right center / contain no-repeat;z-index:-2}
+.battle-settings header:after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,#0a192a 16%,transparent 64%);z-index:-1}
+.battle-settings h2,.battle-settings h3,.battle-settings h4{margin:0;font-family:"Songti SC","STSong","SimSun",serif;font-weight:700;letter-spacing:.1em;color:inherit}
+.battle-settings h2{font-size:30px}
+.battle-settings h3{font-size:19px;margin-bottom:10px}
+.battle-settings header p{font-size:13px;color:#deebef;margin:3px 0 16px}
+#battle-practice{color:#112333;background:#edcb90;border-color:transparent;font-weight:700;padding:8px 15px}
+.battle-settings label,.battle-settings .bp-speed,.battle-settings footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;padding:10px 0}
+.battle-settings label span{flex:1}
+.battle-settings>label{padding:18px 0}
+.battle-settings input[type=checkbox]{appearance:none;position:relative;cursor:pointer;background:#788786;width:42px;min-width:42px;height:24px;border:none;border-radius:20px;margin:0}
+.battle-settings input[type=checkbox]:before{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:white}
+.battle-settings input:checked[type=checkbox]{background:var(--bp-primary)}
+.battle-settings input:checked[type=checkbox]:before{left:21px;background:var(--bp-accent)}
+.battle-settings input:disabled{opacity:.65}
+.bp-columns{display:grid;grid-template-columns:1fr 1fr;gap:6%;padding:18px 0;border-block:1px solid var(--bp-rule)}
+.bp-columns section{min-width:0}
+.bp-options{display:flex;gap:4px}
+.bp-options button{flex:1;padding:5px;min-width:42px}
+.bp-speed .bp-options{flex:1;max-width:190px}
+.battle-settings details{border-bottom:1px solid var(--bp-rule);padding:14px 0;font-size:13px}
+.battle-settings summary{cursor:pointer;font-weight:600}
+.battle-settings h4{font-size:16px;margin-top:14px}
+.battle-settings article{padding:10px;background:var(--bp-bg);margin:6px 0}
+.battle-settings article button{margin:4px 6px 0 0}
+.battle-settings article p{color:var(--bp-muted);margin:4px 0}
+.battle-settings footer{padding:16px 0}
+@container(max-width:535px){
+ .bp-columns{grid-template-columns:1fr;gap:12px}
+ .battle-settings header{padding:14px}
+ .battle-settings header:before{left:0;right:-24%;bottom:-35%}
+ .battle-settings header:after{background:linear-gradient(125deg,#0a192a 26%,transparent 80%)}
+ .battle-settings header p,.battle-settings small{font-size:12px}
+ .battle-settings h2{font-size:24px}
+ .battle-settings button{font-size:13px}
+}
+@media(pointer:coarse){.battle-settings button,.battle-modal-bar button,#battle-banner button{min-height:42px}}

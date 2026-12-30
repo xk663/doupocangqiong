@@ -47,6 +47,15 @@ module.exports = async function ({a,b,send,writer,reader,until}) {
   await until(() => b.run(`document.getElementById('game-tab-player').textContent === '数据库新进度' &&
     document.getElementById('game-tab-story').textContent.includes('测试回复')`), 'reader recovery');
   assert.doesNotMatch(await b.run('document.getElementById("game-tab-story").textContent'), /旧档元数据/);
+  // Reproduce a real engine opening the game's v1 database before the next startup.
+  assert.equal(await a.run(`(async () => {
+    db.close();
+    const storage = await TavernLiteEngine.createDexieStorage().init();
+    try {
+      await storage.put('llmSettings', {key:'upgrade-marker', value:'保留引擎记录'});
+      return storage.db.verno;
+    } finally { storage.db.close(); }
+  })()`), 2);
   await send('Page.reload',{ignoreCache:true},a.sessionId);
   await until(() => a.run('performance.timeOrigin !== ' + before), 'writer reload');
   await writer(a);
@@ -54,5 +63,10 @@ module.exports = async function ({a,b,send,writer,reader,until}) {
   assert.deepEqual(await a.run('getActiveChat().messages.slice(-2).map(m=>m.content)'),
     ['测试输入','测试回复<flame_updates>旧档元数据</flame_updates>']);
   assert.equal(await a.run('GameStorage.readRuntime().player.name'),'数据库新进度');
-  console.log('Passed: Dexie input abort and retry, failed local mirror, reader and writer recovery');
+  assert.deepEqual(await a.run(`(async () => {
+    await GameTransactions.write([db.chats], () => db.chats.update(getActiveChat().id, {name:'恢复后写入'}));
+    return [db.verno, (await db.chats.get(getActiveChat().id)).name,
+      (await db.table('llmSettings').get('upgrade-marker')).value];
+  })()`), [2, '恢复后写入', '保留引擎记录']);
+  console.log('Passed: Dexie input abort, failed mirror, reader recovery, v2 writer and engine data preservation');
 };

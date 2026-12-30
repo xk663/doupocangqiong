@@ -88,6 +88,7 @@ var ModelProbeUI = (function() {
         if (!current(view)) return;
         const labels = {operational:'通过', degraded:'通过，响应较慢', failed:'答案未通过', error:'接口错误'};
         const fallback = check.format === 'JSON' ? '流式未生效 · 算术测试' : '';
+        if (!message && typeof ApiSettings !== 'undefined') ApiSettings.recordTest(api, fallback + labels[check.status] + ' · ' + (check.audit?.observedModel || '模型未披露'));
         result.textContent = fallback + labels[check.status] + ' · HTTP ' + check.http + ' · ' + check.elapsed + ' ms';
         const hint = ModelProbeCore.httpHint(check.http);
         if (hint) result.appendChild(el('p','',hint));
@@ -98,6 +99,7 @@ var ModelProbeUI = (function() {
         if (check.audit) result.appendChild(el('p','','本次测试报告模型：' + (check.audit.observedModel || '未披露')));
       } catch (error) {
         if (!current(view)) return;
+        if (!message && typeof ApiSettings !== 'undefined') ApiSettings.recordTest(api, '测试失败');
         if (controller.signal.aborted) result.textContent = '测试超时（45 秒）。';
         else if (error.code === 'PENDING_TOOL_CALL') result.textContent = '后端返回了待执行的函数调用。请让后端执行工具并返回最终正文。';
         else if (error.code === 'INCOMPLETE_STREAM') result.textContent = '未收到流式结束标记，请检查后端响应格式及代理超时设置。';

@@ -85,23 +85,6 @@ var ProgressionRuntime = (function () {
       link.onclick = openSummary; host.insertAdjacentElement('afterend',link);
     }
   }
-  function mountSettings(body) {
-    const column = body.querySelector('.core-settings-grid > section');
-    if (!column) return;
-    const section = document.createElement('section');
-    section.className = 'cultivation-panel';
-    const inGame = GameState.phase === 'game';
-    section.innerHTML = '<h2>修炼方式</h2><p>自由叙事：境界依据正文记录。规则修炼：历练、进展与境界由本地规则结算，模型负责叙事。</p>' +
-      '<p>乌坦委托的代价与奖励始终由任务面板结算。规则修炼当前覆盖斗之气到斗者一星，其他境界保留。</p>' +
-      '<p>' + (inGame ? '当前人生：' + (CultivationCore.isRules(GameState.player) ? '规则修炼' : '自由叙事') : '进入人生后，可在修行概要中选择。旧存档默认沿用自由叙事。') + '</p>';
-    if (inGame) {
-      const button = document.createElement('button'); button.type = 'button';
-      button.textContent = '前往修行概要';
-      button.onclick = () => { closeSettings(); openSummary(); };
-      section.appendChild(button);
-    }
-    column.appendChild(section);
-  }
   function openSummary() {
     switchGameView('summary', document.querySelector('[data-view="summary"]'));
     switchSummaryTab('basic');
@@ -113,6 +96,6 @@ var ProgressionRuntime = (function () {
     if (typeof CultivationUI !== 'undefined') CultivationUI.configure({read, commit, isBusy:() => !!blocked(), notify:showToast, onChange:refresh});
   }
   configure();
-  return {read, commit, blocked, mount, mountQuests, mountSettings, openSummary, openQuests,
+  return {read, commit, blocked, mount, mountQuests, openSummary, openQuests,
     isBusy:() => saving};
 })();

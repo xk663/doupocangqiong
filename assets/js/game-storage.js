@@ -5,17 +5,54 @@ var GameStorage = (function () {
   const databaseName = 'DoupocangqiongTavern';
   const runtimeKey = 'doupo_runtime';
 
-  function openDatabase() {
+  const gameTables = {
+    lorebooks: 'id,name,createdAt',
+    presets: 'id,name,createdAt',
+    characterCard: 'id',
+    tavernSettings: 'id',
+    chats: 'id,name,characterName,createdAt,updatedAt'
+  };
+
+  function guardedDatabase() {
     const database = new Dexie(databaseName);
     if (typeof GameTabs !== 'undefined') GameTabs.guardDatabase(database);
-    database.version(1).stores({
-      lorebooks: 'id,name,createdAt',
-      presets: 'id,name,createdAt',
-      characterCard: 'id',
-      tavernSettings: 'id',
-      chats: 'id,name,characterName,createdAt,updatedAt'
-    });
     return database;
+  }
+
+  async function openDatabase(signal) {
+    signal?.throwIfAborted();
+    let database = guardedDatabase();
+    const close = () => database.close();
+    signal?.addEventListener('abort', close, {once:true});
+    try {
+      database.version(1).stores(gameTables);
+      try {
+        // Open explicitly so that a version conflict is reported before the first query.
+        await database.open();
+      } catch (error) {
+        if (error?.name !== 'VersionError' && error?.inner?.name !== 'VersionError') throw error;
+        close();
+        signal?.throwIfAborted();
+        // The engine can add llm* stores at v2. Discover the existing schema
+        // without requesting an upgrade, downgrading, or replacing any stores.
+        database = guardedDatabase();
+        await database.open();
+        const tables = new Map(database.tables.map(table => [table.name, table.schema]));
+        if (!Object.keys(gameTables).every(name => tables.get(name)?.primKey.keyPath === 'id') ||
+            !tables.get('chats').indexes.some(index => index.name === 'updatedAt' && index.keyPath === 'updatedAt')) {
+          throw new DOMException('当前游戏无法使用此存档库的表结构', 'VersionError');
+        }
+        // Dexie 3 exposes discovered tables via table(name), not db.<name>.
+        for (const name of Object.keys(gameTables)) database[name] = database.table(name);
+      }
+      signal?.throwIfAborted();
+      return database;
+    } catch (error) {
+      close();
+      throw error;
+    } finally {
+      signal?.removeEventListener('abort', close);
+    }
   }
 
   // Retire only the old feature switches. Never mutate a backup or its gameplay records.

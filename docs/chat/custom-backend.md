@@ -2,21 +2,21 @@
 
 ## 现在可以直接连接的接口
 
-在「偏好设置 → 核心」添加接口，选择协议并填写地址。下表中路径均相对各自的服务前缀。浏览器直接访问模型服务，只有 Gemini 的固定本机通道例外。
+在「偏好设置 → 核心 → 模型连接」添加接口，选择协议并填写 Base URL。每次新增都默认选中「OpenAI 兼容」，编辑时保留原类型。浏览器直接访问模型服务，只有 Gemini 的固定本机通道例外。
 
 | 渠道 | 获取模型 | 生成正文 | 填写 Key 后的鉴权 | 流式 |
 | --- | --- | --- | --- | --- |
 | OpenAI 兼容 | GET `/v1/models` | POST `/v1/chat/completions` | `Authorization: Bearer …` | SSE |
-| Gemini 原生 | GET `/v1beta/models` | POST `/v1beta/models/{model}:generateContent` | `x-goog-api-key` | `:streamGenerateContent?alt=sse` |
-| Ollama | GET `/api/tags` | POST `/api/chat` | `Authorization: Bearer …` | NDJSON |
-| KoboldCPP | GET `/api/v1/model` | POST `/api/v1/generate` | `Authorization: Bearer …` | 当前只读整段 JSON |
+| OpenAI Responses | GET `/v1/models` | POST `/v1/responses` | `Authorization: Bearer …` | SSE，等待 `response.completed` |
+| Anthropic 兼容 | GET `/v1/models` | POST `/v1/messages` | `x-api-key` 与 `anthropic-version` | SSE，等待 `message_stop` |
+| Gemini 兼容 | GET `/v1beta/models` | POST `/v1beta/models/{model}:generateContent` | `x-goog-api-key` | `:streamGenerateContent?alt=sse` |
 
-OpenAI 兼容示例使用 `https://example.com/v1`。前端只补 `/chat/completions`，需要 `/v1` 时请在地址中写上。若自建服务使用 `/tenant/v1` 等前缀，请把前缀也填入。也可以粘贴完整聊天或模型列表地址。若只有 `/v1/responses`、`/v1/messages` 或自定义 JSON 接口，请在自己的后端添加 Chat Completions 适配路由。
+OpenAI 兼容示例使用 `https://example.com/v1`。前端只补 `/chat/completions`，需要 `/v1` 时请在地址中写上。若自建服务使用 `/tenant/v1` 等前缀，请把前缀也填入。也可以粘贴完整聊天或模型列表地址。切换协议保留已填地址，清空缓存的模型列表和测试结果。旧的 Ollama、KoboldCPP 配置保留原有绑定。
 
 1. 新建独立渠道，避免沿用旧服务的密钥。只填 Key 值，免鉴权服务留空。渠道卡片展示请求路径和鉴权方式，预览省略查询参数。请勿把凭据放进 URL。浏览器本机配置会保留渠道 Key，建议只签发可撤销、有限额的访问令牌，供应商主密钥留在后端。
-2. 查询模型或手填模型标识。列表接口可选，查询返回 404 时仍可手填。保存并校验只检查本地配置。
+2. 查询模型或手填模型标识。列表接口可选，查询返回 404 时仍可手填。字段在完成输入后自动保存，展开「高级设置与请求路径」可以查看实际路径。
 3. 打开「路由测试」，点击「开始测试」。再勾选「测试流式回复」测试一次。每次只发一道算术题，可能计费。收到整段 JSON 时界面会提示流式未生效。首段正文用时从发起请求开始计算，包含网络、代理和生成耗时。
-4. 点击「用于主聊天」。若仍请求旧服务，请核对当前预设绑定的接口、模型及地图或驻地的单独渠道。路由测试使用所选渠道的模型，正式聊天可能受这些覆盖项影响。
+4. 点击「设为默认」。若仍请求旧服务，请核对当前预设绑定的接口、模型及地图或驻地的单独渠道。路由测试使用所选渠道的模型，正式聊天可能受这些覆盖项影响。
 
 ## 最小 OpenAI 兼容契约
 

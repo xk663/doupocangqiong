@@ -62,6 +62,23 @@ const GameTabs = (() => {
     el('game-tab-draft-wrap').hidden = !el('game-tab-draft').textContent;
     el('game-tab-take').disabled = !navigator.locks || !!pending;
   }
+  function showBootFailure(error) {
+    mode = 'failed';
+    finishBoot();
+    el('game-tab-title').textContent = '游戏启动失败';
+    dialog().querySelector('.tab-reader-pages').hidden = true;
+    el('game-tab-refresh').hidden = true;
+    el('game-tab-take').textContent = '重新加载游戏';
+    el('game-tab-take').disabled = false;
+    if (error?.name === 'VersionError' || error?.inner?.name === 'VersionError') {
+      message('本地存档库与当前游戏版本不兼容。请更新游戏后重试，勿清除站点数据。');
+    } else if (error?.name === 'BootTimeoutError') {
+      message('读取本地进度超过 30 秒。请关闭其他游戏页面后重新加载。');
+    } else {
+      message('游戏初始化未完成。请重新加载，若仍失败请保留站点数据并反馈错误。');
+    }
+    dialog().showModal();
+  }
 
   // Opening an absent database in read mode must not create or migrate a save.
   function readChat() {
@@ -144,7 +161,7 @@ const GameTabs = (() => {
     // writer lock alone does not mean the page is ready for a user action.
     document.body.inert = true;
     showBoot('正在读取本地进度，首次进入可能需要几秒钟。');
-    const slowNotice = setTimeout(() => showBoot('本地进度读取较慢，仍在继续。超时后可接管重试。'), 6000);
+    const slowNotice = setTimeout(() => showBoot('本地进度读取较慢，仍在继续。超时后可重新加载。'), 6000);
     const controller = bootController = new AbortController();
     let deadline;
     try {
@@ -158,11 +175,7 @@ const GameTabs = (() => {
       controller.abort();
       if (mode === 'leaving') return;
       closeDatabase();
-      mode = 'reader';
-      finishBoot();
-      openReader(error?.name === 'BootTimeoutError'
-        ? '游戏启动超过 30 秒，已释放写入权。原数据已保留，可点击接管重试。'
-        : '游戏启动未完成，原数据已保留。可点击接管重试。');
+      showBootFailure(error);
       return;
     } finally {
       bootController = null;
@@ -176,6 +189,7 @@ const GameTabs = (() => {
     release = null;
   }
   function take() {
+    if (mode === 'failed') return location.reload();
     if (mode !== 'reader' || pending || !navigator.locks) return;
     const controller = new AbortController(), request = Math.random().toString(36);
     pending = {controller, request};

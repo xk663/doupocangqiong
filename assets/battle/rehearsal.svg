@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 222" class="duel" fill="none">
+      <defs>
+        <radialGradient id="lz-cold"><stop stop-color="#ccfffa" stop-opacity=".95"/><stop offset=".35" stop-color="#4ae1fe" stop-opacity=".65"/><stop offset="1" stop-color="#24a6db" stop-opacity="0"/></radialGradient>
+        <radialGradient id="lz-hot"><stop stop-color="#fff4bd"/><stop offset=".3" stop-color="#ff914f" stop-opacity=".85"/><stop offset="1" stop-color="#ef360f" stop-opacity="0"/></radialGradient>
+        <linearGradient id="lz-cape" x2=".2" y2="1"><stop stop-color="#235168"/><stop offset="1" stop-color="#071423"/></linearGradient>
+        <linearGradient id="lz-coat" x2=".2" y2="1"><stop stop-color="#bd3e2a"/><stop offset="1" stop-color="#360e17"/></linearGradient>
+        <linearGradient id="lz-ground" x2="0" y2="1"><stop stop-color="#182434"/><stop offset="1" stop-color="#06121e"/></linearGradient>
+        <g id="lz-spark">
+          <path d="M0 0l13 -7 -9 7zm41 -15l9 -1 -6 2zm35 6l17 -2 -14 4zm46 -42l6 -6 -3 6zm-25 14l5 -4 -2 4zm-75 -11l6 -5 -2 5zm86 41l8 -5 -4 5zm44 -55l11 -5 -8 6z"/>
+        </g>
+      </defs>
+      <g class="disc" transform="translate(320 112)">
+        <circle r="57" fill="#fbeabd" fill-opacity=".05" stroke="#ffde9c" opacity=".73"/>
+        <circle r="61" stroke="#ffdfa1" stroke-width="2" stroke-dasharray=".8 6.05" opacity=".85"/>
+        <path d="M-68 0a68 68 0 0 1 136 0m-143 0h32m86 0h32M0 -82v30m0 104v24" stroke="#fce1b6" opacity=".56"/>
+        <path d="M0 -75l4 7 -4 7 -4 -7zm-68 70l4 5 -4 5 -4 -5zm136 0l4 5 -4 5 -4 -5z" fill="#ffe1af"/>
+      </g>
+      <ellipse cx="183" cy="147" rx="168" ry="110" fill="url(#lz-cold)" opacity=".72"/>
+      <ellipse cx="458" cy="154" rx="174" ry="105" fill="url(#lz-hot)" opacity=".78"/>
+      <path fill="url(#lz-ground)" d="M0 170l40 3 43 5 53 -2 14 4 62 -1 22 4 26 -1 21 6 31 13 13 -4 23 1 32 -10 20 1 23 -8 41 -4 25 4 73 -10 78 -9v62H0z"/>
+      <path d="M38 173l50 5 45 -2 28 4 43 -1 16 3 -39 1 -38 -4 -22 2 19 2 -39 -1zm166 8l44 3 26 1 -38 2 -19 -3zM594 168l-58 10 -52 6 -28 -4 -29 2 -23 7 24 -4 38 -1 27 4 -14 -4 45 1z" fill="#bfd4de" opacity=".69"/>
+      <g class="blue-fighter">
+        <path d="M162 146Q58 128 16 76q32 52 130 74Q80 143 32 117q33 26 101 36zm-45 20Q99 173 51 171q48 8 78 -1z" fill="#92f7ff" opacity=".85"/>
+        <path d="M180 132Q55 93 103 51Q20 108 175 144M102 137Q33 99 67 65Q28 105 102 137" fill="#4bcce3" opacity=".7"/>
+        <g class="lz-body">
+        <g fill="#071321">
+          <path d="M192 81l-2 -9 -8 -2 -2 -9 5 -5 8 3 1 10q12 0 16 10l2 6 -3 1 -1 6 -6 -1 -4 8 -18 2 8 -14 -5 -6 2 -9z"/>
+          <path d="M191 76C166 59 162 89 139 69q7 16 26 11 -22 11 -42 -6 18 27 51 9l-7 6 20 -8z"/>
+          <path d="M180 92l19 -3 7 10 -10 14 -8 18 -24 -9 -7 -17z"/>
+          <path d="M178 97q-30 6 -50 29l-19 10 5 4 24 -6 32 -12z"/>
+        </g>
+        <path class="scarf" d="M179 91q-13 11 -49 12 12 4 27 1 -23 21 -70 15 18 13 49 7l-20 9q31 -2 48 -17l-9 14 20 -15 6 -15 13 -3z" fill="url(#lz-cape)"/>
+        <path d="M183 93l13 10 4 -11 -6 19 -12 15 -12 -4 7 -19z" fill="#245065"/>
+        <path d="M182 74l8 -3 4 1m-23 49 16 5m-20 -1 21 4" stroke="#dbbd7e" stroke-width="1.8"/>
+        <path d="M192 70l10 2 8 6 2 7m-29 7 -17 6 -29 5" stroke="#acf5ff" stroke-width="1.4"/>
+        <g class="lz-elbow">
+          <path d="M194 96l24 9 -1 12 -23 -5z" fill="#112539"/>
+          <path d="M196 96l22 9" stroke="#a4eeff" stroke-width="1.6"/>
+          <path d="M204 101l-3 13m6 -11 -3 12" stroke="#b88d53" stroke-width="2"/>
+          <g class="lz-palm">
+            <path d="M212 104l27 -2 6 -8 3 -1 1 6 6 2 -2 4 -12 4 -28 8z" fill="#071321"/>
+            <path d="M213 104l26 -2 5 -7" stroke="#a5f5ff" stroke-width="1.6"/>
+            <path d="M232 103l2 8m2 -8 2 7" stroke="#ffcb88" stroke-width="2"/>
+            <g class="palm-fire"><ellipse cx="246" cy="102" rx="44" ry="31" fill="url(#lz-cold)"/><ellipse cx="246" cy="102" rx="6" ry="5" fill="#efffff"/></g>
+          </g>
+        </g>
+        </g>
+        <path class="legs" fill="#071321" d="M165 118l23 9 29 15 -2 30 10 7 -23 1 -3 -28 -25 -5 -18 12 -26 17 -4 4 -20 1 6 -6 10 -2 21 -22z"/>
+        <path d="M166 123q-14 17 -58 18l16 3 -32 15 35 -6 -13 10 34 -9 -6 10 30 -18 16 16 5 -14 -6 -21z" fill="url(#lz-cape)"/>
+        <path d="M191 132l25 10 -1 20m-62 -25l-26 3" stroke="#acf5ff" stroke-width="1.4"/>
+        <path class="palm-tail" fill="#daffff" d="M242 103q29 -2 47 -31 -4 15 -16 23 8 0 16 -8 -11 20 -47 17zm-4 1q-68 44 -183 43 116 13 184 -41z"/>
+        <use href="#lz-spark" transform="translate(111 147)" fill="#cbfbff"/>
+      </g>
+      <g class="red-fighter">
+        <path d="M471 142Q606 95 583 40q41 46 -74 97 38 -12 83 -48 -28 35 -121 53z" fill="#fe8c42"/>
+        <path d="M460 85q42 3 61 -21 -7 19 -32 21 31 5 50 -11 -8 19 -41 19z" fill="#ad2e21"/>
+        <path fill="#180f1a" d="M444 71l31 -2 -5 19 15 5 13 24 -11 18 27 36 14 9 -22 1 -32 -32 -37 5 -9 20 1 5 -24 4 15 -12 6 -32 17 -8 -2 -11 -24 3 -25 -18 -6 -1 -3 -6 10 -2 24 11 20 -9 12 -7 -6 -8z"/>
+        <path d="M468 86q22 0 53 19l-22 -5q29 24 67 16l-17 10 24 -3q-15 18 -53 14l25 16q-39 -4 -55 -25l-2 16 -19 -26 -17 -22z" fill="url(#lz-coat)"/>
+        <path d="M448 97l16 17 7 -22 9 26 -15 9 -20 1zM444 127l26 -4 34 27 -27 -6 14 19 -24 -10 -27 13 6 -32 -19 8z" fill="url(#lz-coat)"/>
+        <path d="M423 76l32 -16 10 -1 27 11 -4 4 -30 4 -34 1z" fill="#130f1a"/>
+        <path d="M425 76l29 -15 10 -1 26 10m-46 9 -1 4 7 8 -15 9 -15 7 -21 -8m50 -18 9 -1m17 10 27 6 17 8m-81 31 -12 5 -4 19" stroke="#ffad6d" stroke-width="1.8"/>
+        <path d="M444 130l27 -5" stroke="#edb065" stroke-width="3"/>
+        <g class="sabre">
+        <path d="M405 120l-19 -25 -22 -44 -9 -25q-7 20 6 42l24 30 15 23z" fill="#160f1c"/>
+        <path d="M355 25q-7 25 31 73 -45 -41 -31 -73z" fill="#fff3bc"/><path d="M372 98l23 -15m-12 14 11 12" stroke="#edb065" stroke-width="3"/>
+        <path d="M350 19Q312 72 403 109 323 63 350 19" fill="#ffc779"/>
+        <ellipse cx="384" cy="96" rx="39" ry="29" fill="url(#lz-hot)"/>
+        </g>
+        <path d="M387 106Q495 182 628 94 503 169 387 106" fill="#ffc779"/>
+        <use href="#lz-spark" transform="translate(376 120)" fill="#fff4c4"/><use href="#lz-spark" transform="translate(424 153) scale(.86)" fill="#ffba56"/>
+      </g>
+</svg>
