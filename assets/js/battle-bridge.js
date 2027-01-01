@@ -70,6 +70,7 @@ function reportText(b,choice){
 }
 function deliver(type,b,play=false){
  const settings=practice?.settings||cfg(),ended=b.state.phase==='ended';
+ delete settings.skillApiId;
  const battle=copy(b);
  // The frame never needs legacy snapshots, future plans or the generator position.
  delete battle.state.visualStart;delete battle.state.trace;delete battle.state.rngIndex;
@@ -87,7 +88,7 @@ function mount(b,play){
  const title=document.createElement('strong');
  title.textContent=practice?'演武场 · 隔离试招':b.state.player.name+' · '+b.enemyName;
  const exit=document.createElement('button');
- exit.textContent=practice?'返回偏好':'收起 · 进度已保存';exit.onclick=close;
+ exit.textContent=practice?'退出试招':'收起 · 进度已保存';exit.onclick=close;
  bar.append(title,exit);
  frame=document.createElement('iframe');frame.title=practice?'演武场试招':'本地回合制战斗';
  frame.src='assets/battle/index.html';
@@ -99,9 +100,10 @@ function mount(b,play){
  });
  overlay.append(bar,frame);document.body.appendChild(overlay);overlay.showModal();exit.focus();
 }
-function rehearse(settings){
+function rehearse(settings,skill,scenario){
  if(saving||overlay)return;
- practice={settings:BattleCore.settings(settings),battle:BattlePractice()};
+ const initial=BattlePractice(skill,scenario);
+ practice={settings:BattleCore.settings(settings),battle:initial,initial,scenario};
  mount(practice.battle,false);
 }
 function open(play=false){
@@ -119,8 +121,8 @@ async function accept(){
   if(!cfg().enabled)throw Error('请先在偏好设置中启用战斗模式');
   const b=current();
   if(!chat().messages.some(m=>m.id===b?.sourceMessageId))throw Error('遭遇来源已失效');
-  const next=BattleCore.begin(b,GameState.player);
-  await commit(next,next.status==='report-pending'?BattleCore.settle(GameState.player,next):null);
+  const next=BattleCore.begin(b,GameState.player,undefined,chat());
+  await commit(next,next.status==='report-pending'?BattleCore.settle(GameState.player,next,typeof getTimeString==='function'?getTimeString():''):null);
   open(true);
  }catch(e){showToast(e.message,'error');}
 }
@@ -190,8 +192,13 @@ window.addEventListener('message',async e=>{
   if(practice){
    if(m.type==='close')return close();
    if(m.revision!==practice.battle.revision)return;
-   if(m.type==='reset')practice.battle=BattlePractice();
-   else if(m.type==='action')practice.battle=BattleCore.transition(practice.battle,m.action);
+   if(m.type==='reset')practice.battle=practice.initial;
+   else if(m.type==='action'){
+    const miss=practice.scenario==='miss'&&!practice.battle.state.events.length&&m.action?.type==='skill';
+    let first=true;
+    const roll=()=>{if(first){first=false;return .99;}return .5;};
+    practice.battle=BattleCore.transition(practice.battle,m.action,miss?roll:undefined);
+   }
    else return;
    deliver('state',practice.battle,m.type==='action');
    return;
@@ -203,7 +210,7 @@ window.addEventListener('message',async e=>{
   if(m.type==='action'){
    idle();
    const next=BattleCore.transition(b,m.action);
-   await commit(next,next.status==='report-pending'?BattleCore.settle(GameState.player,next):null);
+   await commit(next,next.status==='report-pending'?BattleCore.settle(GameState.player,next,typeof getTimeString==='function'?getTimeString():''):null);
    if(token===m.token)deliver('state',next,true);
   }else if(b.status==='report-pending'){
    if(m.type==='preview')send('preview',{report:reportText(b,m.choice),choice:m.choice});
@@ -226,9 +233,9 @@ async function auditSkills(){
  const ok=await MemoryUI.update((current,player)=>{
   const result=BattleCore.backfillSkills(player,current);added=result.added;pending=result.pending.length;
   current.pendingBattleSkills=result.pending;return{chat:current,player:result.player};
- });
+ },{refreshMemory:false});
  if(ok)showToast('已收录 '+added+' 项，待核对 '+pending+' 项；记录已保存','success');
  return ok;
 }
-return{cfg,isBusy,unresolved,guard,close,open,accept,decline,refresh,sendReport,allowed,attachReport,completeReport,settingsUI,auditSkills,isSaving:()=>saving};
+return{cfg,isBusy,unresolved,guard,close,open,accept,decline,refresh,sendReport,allowed,attachReport,completeReport,settingsUI,auditSkills,rehearse,isSaving:()=>saving};
 })();

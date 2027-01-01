@@ -6,9 +6,31 @@
 .save-library header {padding-inline-end:24px}
 .save-library :is(input,select,textarea):focus {outline-color:var(--focus-paper);box-shadow:var(--focus-ring)}
 .save-library .save-action-btn {min-height:var(--tap-size)}
-@media(max-height:740px), (max-width:480px) {
-  .modal-content:has(.save-library) {overflow-y:auto}
-  .save-library {max-height:none;overflow:visible}
-  .save-library-grid {flex:none;overflow:visible}
-  .save-new-options[open] {max-height:none;overflow:visible}
+.save-library-top #save-export-life {margin-inline-start:auto}
+@media(max-width:700px) {
+  .save-library-top {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .save-library-top #save-export-life {margin-inline-start:0}
 }
+/* 仅卷册内容滚动。关闭键留在弹窗上，标题为它保留一行。 */
+@media(max-height:740px), (max-width:700px) {
+  .modal-content:has(.save-library) {padding:0;overflow:hidden}
+  .save-library {
+    display:block;overflow-y:auto;overscroll-behavior:contain;max-height:calc(90dvh - 2px);
+    padding:0 14px 14px;scroll-padding-block:60px 8px;
+  }
+  .save-library header {display:contents}
+  .save-library header>span {display:none}
+  .save-library h2 {
+    position:sticky;top:0;z-index:1;margin:0;padding:12px 44px 12px 0;
+    background:var(--paper-0);border-bottom:1px solid var(--line);font-size:22px;line-height:30px;
+  }
+  .save-library-grid {overflow:visible}
+  .save-new-options[open] {max-height:none;overflow:visible}
+  .save-library :is(input,select,textarea) {font-size:16px;min-height:var(--tap-touch);min-width:0}
+  .save-library-toolbar {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .save-library-toolbar label:first-child {grid-column:1/-1}
+  .save-library .save-action-btn {min-height:var(--tap-touch);font-size:13px;padding-inline:7px}
+  .save-library-top {gap:6px}
+  .save-library-top #save-export-life {margin-inline-start:0}
+}
+body.keyboard-active .save-library {max-height:calc(var(--keyboard-height) - 14px)}

@@ -106,7 +106,9 @@ var WorldMapUI=(function(){
      const clipped=typing&&bottom>top&&(top>1||bottom<rect.height-1);
      this.host.style.setProperty('--map-visible-height',clipped?bottom+'px':'100%');
      this.host.style.setProperty('--map-visible-top',clipped?top+'px':'0px');
-     const shortPanel=tiny.matches||rect.height<300;
+     // The main game may already have fitted its shell to the keyboard. In that
+     // case the atlas isn't clipped, but the search still needs the full pane.
+     const shortPanel=tiny.matches||rect.height<300||globalThis.keyboardManager?.isKeyboardVisible;
      this.host.classList.toggle('world-typing',clipped||(typing&&shortPanel));
     };
     this.bind(globalThis,'resize',fitKeyboard);
@@ -245,6 +247,7 @@ var WorldMapUI=(function(){
    for(const el of this.host.querySelectorAll?.('.world-scenes button,.world-scenes select,.world-travel-toggle,[data-map-action=encounters],[data-map-action=wander]')||[])el.disabled=locked;
    const nodes=this.positions().filter(n=>s.discovered.includes(n.id)&&(this.filter==='all'||(this.filter==='independent'?/space/.test(n.layer):n.layer.includes(this.filter)))).map(n=>({...n,known:true,visited:s.visited.includes(n.id)}));
    const nearby=WorldCore.nearbyNpcs(d,c),pins=nearby.map(n=>{const pos=nodes.find(x=>x.id===n.locationId);return pos?{...n,x:pos.x,y:pos.y}:null;}).filter(Boolean);
+   if(this.discoveryKind==='encounters'&&!this.host.querySelector('.world-discovery-board').hidden)this.encounters(c,nearby);
    const pose=WorldNavigation.position(d,s),displayPose=this.scene==='world'?WorldNavigation.worldPosition(d,s):this.scene===pose.sceneId?pose:null;
    this.host.querySelector('.world-map-legend').innerHTML=route.showRoutes?'已高亮前往 '+esc(WorldCore.node(d,this.selected)?.name||'目的地')+' 的已知路线<span>参考道路 · 大陆行走按直线前往</span>':this.scene==='world'?'点地点预览 · 点空地自由行走<span>松开按键停步 · 拖动平移 · 滚轮缩放</span>':pose.sceneId===this.scene?'点地点查看详情 · 点空地行走<span>拖动平移 · 滚轮缩放</span>':'地区预览 · 点选分支查看独立画景<span>查看不移动角色，也不消耗资源</span>';
    if(!this.running&&this.renderer){
@@ -301,12 +304,17 @@ var WorldMapUI=(function(){
    this.host.querySelector('.world-sheet-summary').textContent=locked||summary;
    this.host.querySelector('.world-sheet-action').innerHTML=primary;
    html+='<div class="world-detail-action">'+primary+'</div>';
+   if(typeof FlameLinks!=='undefined')html+=FlameLinks.location(c.player,source,s.discovered);
    const proposal=WorldMapBridge.getProposal();if(proposal)html+='<section class="world-proposal"><h4>推演中的行动建议</h4><p>'+esc(proposal.type==='travel'?'前往 '+WorldCore.node(d,proposal.targetId).name:({explore:'探寻周边',rest:'休整',talk:'打听消息'}[proposal.type]))+'</p><p class="world-muted">确认后由地图规则检查并结算。</p>'+button('proposal','确认执行','',busy)+button('dismiss','忽略','',busy)+'</section>';
    const people=WorldCore.nearbyNpcs(d,c);if(people.length){html+='<section class="world-section"><h4>人间烟火 <small>原创地方人物</small></h4>';for(const npc of people){const quest=s.quests.find(q=>q.npcId===npc.id),available=npc.available;
     html+='<article class="world-person"><div class="world-avatar">'+esc(npc.name[0])+'</div><div class="world-person-info"><strong>'+esc(npc.name)+'</strong><span>'+esc(npc.role)+' · 信任 '+(s.trust[npc.id]||0)+'</span><small>'+esc(WorldCore.node(d,npc.locationId)?.name)+' · '+(available?'可交谈':'需先靠近')+'</small></div><div class="world-person-actions">'+button('npc-place','寻人','data-id="'+npc.locationId+'"')+button('talk','打听','data-npc="'+npc.id+'"',busy||!available)+button('llm','自由交谈','data-npc="'+npc.id+'"',busy||!available)+(npc.id==='lin-guard'?button('escort','问药车护送','data-npc="'+npc.id+'"',busy||!available):'')+button(quest?.status==='active'?'complete':'accept',quest?.status==='completed'?'已交付':quest?'交付委托':'接取委托','data-npc="'+npc.id+'"',busy||!available||quest?.status==='completed')+'</div>';
     if(quest?.status==='active')html+='<p class="world-muted">'+(quest.kind==='herbs'?'交付低阶药材 ×3（现有 '+WorldCore.inventoryCount(c,'低阶药材')+'）':'到访 '+esc(WorldCore.node(d,quest.target)?.name)+' 后返回')+'</p>';
     html+='</article>'; }html+='</section>';}
-   html+='<section class="world-section"><h4>行旅手札 <small>'+s.visited.length+'处足迹</small></h4>'+(s.journal.length?'<ol class="world-journal">'+s.journal.slice(-5).reverse().map(e=>'<li>'+esc(e.text)+'</li>').join('')+'</ol>':'<p class="world-muted">旅程尚未落笔。与人交谈，或走向远方。</p>')+'</section>';
+   const {recent,clues}=WorldCore.journalView(c);
+   html+='<section class="world-section"><h4>行旅手札 <small>'+s.visited.length+'处足迹</small></h4>';
+   if(c.player.scenario)html+='<p class="world-muted">走近人物，选择「打听」记录线索。自由交谈不结算线索。</p>';
+   if(clues.length)html+='<h4>已知线索</h4><ul class="world-journal world-clues">'+clues.map(text=>'<li>'+esc(text)+'</li>').join('')+'</ul>';
+   html+=(recent.length?'<ol class="world-journal">'+recent.reverse().map(text=>'<li>'+esc(text)+'</li>').join('')+'</ol>':'<p class="world-muted">旅程尚未落笔。与人交谈，或走向远方。</p>')+'</section>';
    html+='<details class="world-source"><summary>地点出处与设计说明</summary><p>'+(n.sourceType==='novel-evidence'?'小说地点线索：'+esc((n.sources||[]).map(x=>typeof x==='object'?JSON.stringify(x):x).join('；')):'为游玩设计的原创地点与互动。')+'</p><p>画面布局、道路耗时和地方人物均为游戏设计值。独立空间通过入口连接，不代表地表方位。</p></details>';
    this.artDispose?.();this.host.querySelector('.world-detail').innerHTML=html;this.artDispose=typeof PlaceScenes!=='undefined'&&PlaceScenes.bindImages?PlaceScenes.bindImages(this.host.querySelector('.world-detail')):null;
   }
@@ -349,18 +357,25 @@ var WorldMapUI=(function(){
    }catch(e){this.queued=null;this.status(e.message,'warning');if(lease!==undefined){WorldMapBridge.finishMovement(lease,null);this.renderSignature=null;}}
    finally{this.running=false;this.preparing=false;this.localMotion=false;if(this.active()){const bar=this.host.querySelector('.world-walkbar');if(bar)bar.hidden=true;this.update();if(this.renderer?.restorePending)this.renderer.restoreGraphics();if(this.queued){const queued=this.queued;this.queued=null;this.move(queued);}}}
   }
+  encounters(context,nearby){
+   const people=nearby.filter(person=>context.state.discovered.includes(person.locationId));
+   const board=this.host.querySelector('.world-discovery-board');
+   const rows=people.map(person=>'<article><strong>'+esc(person.name)+'</strong><p>'+esc(person.role)+' · '+esc(WorldCore.node(this.data,person.locationId)?.name)+'</p>'+button('preview','查看位置','data-id="'+person.locationId+'"')+'</article>');
+   board.innerHTML='<h3>此地可寻之人</h3><p>先查看人物所在地点，再决定是否前往。</p>'+(rows.join('')||'<p>此地区尚无已知人物，可换一处城镇寻访。</p>')+button('close-discovery','收起');
+  }
   discovery(kind){
    const c=this.ctx(),board=this.host.querySelector('.world-discovery-board');if(this.running||this.preparing){this.status('先停步再查看沿途线索');return;}
+   this.discoveryKind=kind;
    board.hidden=false;board.setAttribute('tabindex','-1');
    if(kind==='encounters'){
-    const people=WorldCore.nearbyNpcs(this.data,c).filter(n=>c.state.discovered.includes(n.locationId));
-    board.innerHTML='<h3>此地可寻之人</h3><p>先查看人物所在地点，再决定是否前往。</p>'+people.map(n=>'<article><strong>'+esc(n.name)+'</strong><p>'+esc(n.role)+' · '+esc(WorldCore.node(this.data,n.locationId)?.name)+'</p>'+button('preview','查看位置','data-id="'+n.locationId+'"')+'</article>').join('')+(!people.length?'<p>此地区尚无已知人物，可换一处城镇寻访。</p>':'');
+    this.encounters(c,WorldCore.nearbyNpcs(this.data,c));
    }else{
     const nodes=this.positions().filter(n=>c.state.discovered.includes(n.id)&&n.id!==c.state.locationId);const fresh=nodes.filter(n=>!c.state.visited.includes(n.id)),pool=fresh.length?fresh:nodes;
     const n=pool[(this.sceneryCursor||0)%Math.max(1,pool.length)];this.sceneryCursor=(this.sceneryCursor||0)+1;
     board.innerHTML=n?'<h3>'+(fresh.length?'未曾到访的一景':'重访此间风景')+'</h3><strong>'+esc(n.name)+'</strong><p>'+esc(n.desc)+'</p>'+button('preview','查看画景与路线','data-id="'+n.id+'"'):'<h3>暂无线索</h3><p>先在当前地区探寻周边，获得新的地点线索。</p>';
+    board.innerHTML+=button('close-discovery','收起');
    }
-   board.innerHTML+=button('close-discovery','收起');this.showDetails('.world-discovery-board');
+   this.showDetails('.world-discovery-board');
   }
   action(type,attrs){
    if(!this.active())return;

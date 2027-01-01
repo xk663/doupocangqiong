@@ -96,12 +96,16 @@ test('personnel shares portrait code with rankings without fetching any other ga
 test('failed view resource loading preserves settings/player and a second open retries', async () => {
   const h=harness();const player=copy(h.state.player),before=copy(h.state.settings);
   const opening=h.api.ensureView('flames'),rejected=assert.rejects(opening,/加载失败.*重试/);
-  await h.finish('assets/css/flame-atlas.css');await h.finish('assets/css/beauty-art.css');await h.finish('assets/js/beauty-art.js');
-  await h.finish('assets/js/journey-notes.js');await h.finish('assets/js/flame-ui.js',true);await rejected;
+  await h.finish('assets/css/flame-atlas.css');await h.finish('assets/css/flame-fusion.css');await h.finish('assets/css/beauty-art.css');await h.finish('assets/js/beauty-art.js');
+  await h.finish('assets/js/flame-motion.js');
+  await h.finish('assets/js/journey-notes.js');await h.finish('assets/js/flame-archive.js');
+  await h.finish('assets/js/flame-trail.js');
+  await h.finish('assets/js/flame-refinement.js');await h.finish('assets/js/flame-fusion.js');
+  await h.finish('assets/js/flame-ui.js',true);await rejected;
   assert.deepEqual(copy(h.state.settings),before);assert.deepEqual(h.state.player,player);assert.equal(h.loader.isEnabled('atlas'),true);
   const retry=h.api.ensureView('beauties');await h.finish('assets/js/flame-ui.js');assert.equal(await retry,'atlas');
-  assert.deepEqual(h.paths(),['assets/css/flame-atlas.css','assets/css/beauty-art.css','assets/js/beauty-art.js',
-    'assets/js/journey-notes.js','assets/js/flame-ui.js','assets/js/flame-ui.js']);
+  assert.deepEqual(h.paths(),['assets/css/flame-atlas.css','assets/css/flame-fusion.css','assets/css/beauty-art.css','assets/js/beauty-art.js',
+    'assets/js/flame-motion.js','assets/js/journey-notes.js','assets/js/flame-archive.js','assets/js/flame-trail.js','assets/js/flame-refinement.js','assets/js/flame-fusion.js','assets/js/flame-ui.js','assets/js/flame-ui.js']);
   assert.equal(h.saveCount(),0);
 });
 

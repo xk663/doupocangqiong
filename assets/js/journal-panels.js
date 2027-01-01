@@ -149,6 +149,7 @@ var DoupoPanels = (() => {
  function personnel(){if(typeof PersonnelUI!=='undefined')return PersonnelUI.render();const p=GameState.player,rels=p.relationships||[];mount('personnel',header('贰','此间相识','只记录当前人生中真正建立的关系。',badge(rels.length,'已记录关系'))+`<div class="journal-grid"><article class="journal-card self-card"><span class="journal-tag">你的人生</span><h2>${esc(p.name||'修炼者')}</h2><p>${esc(p.realm||'境界未记录')} · 灵魂 ${esc(p.soulRealm||'未记录')}</p><p>${esc((p.skills||[]).map(s=>s.name).join('、')||'尚未记录功法斗技')}</p></article>`+rels.map((r,i)=>`<article class="journal-card"><span class="journal-tag">${esc(r.relation||r.type||'相识')}</span><h3>${esc(r.name)}</h3><p>${esc(r.realm||'境界未知')}</p><p>${esc(r.desc||r.description||'尚无更多经历记录')}</p><dl><dt>关系值</dt><dd>${esc(r.affinity??'未记录')}</dd></dl><button class="journal-button" onclick="DoupoPanels.person(${i})">查看档案 ↗</button></article>`).join('')+'</div>'+(!rels.length?empty('缘分尚未落笔','在大世界靠近人物交谈，或在故事中结识他人后，此处会留下记录。'):'')+'<details class="journal-guide"><summary>原著人物索引 · 全书线索</summary><div class="journal-grid">'+people.map(p=>card(p[0]+' · '+p[1],p[3]+' '+p[4])).join('')+'</div></details>');}
  function person(i){if(typeof PersonnelUI!=='undefined'){const r=GameState.player.relationships?.[i];if(r)PersonnelUI.editor(String(r.id).startsWith('rel-user-')?r.id:r.name);return;}const r=(GameState.player.relationships||[])[i];if(!r)return;showModal(`<h2>${esc(r.name)}</h2><p>${esc(r.desc||r.description||'当前关系档案')}</p><div class="journal-card"><dl>${[['境界',r.realm],['灵魂',r.soul],['功法',r.skill],['异火',r.fire],['关系值',r.affinity]].map(([k,v])=>`<dt>${k}</dt><dd>${esc(v??'尚未记录')}</dd>`).join('')}</dl></div>`);}
  function draft(kind){
+  if(kind==='alchemy' && typeof FlameLinks!=='undefined')return FlameLinks.studio();
   if(typeof ResidenceUI!=='undefined'&&['rest','meditation','alchemy','martial','expand'].includes(kind))return ResidenceUI.prepare(kind);
   if(typeof WorldMapBridge!=='undefined'&&WorldMapBridge.isBusy()){showToast('请先结束当前移动或推演','info');return;}
   const texts={meditation:'我想在当前所在地寻找适合静修的环境，依据我的实际境界、功法与身体状态安排一次修炼。先说明时间、条件和风险，不直接突破。',alchemy:'我想准备炼药。请先核对我的火属性夹带木气、灵魂感知、药方、药鼎与实际药材，再说明能尝试的丹药和耗材；条件不足时先给准备方案。',martial:'我想研习当前档案中已掌握的功法斗技，先根据传承、境界、熟练度与环境制定计划，不赠送未获得的秘法。',expand:'我想在当前驻足地点筹备长期修炼驻地，请先核实产权、当地势力、金币与材料来源，给出可行方案，不自动获得房产。'};
@@ -182,7 +183,40 @@ var DoupoPanels = (() => {
  }
  function rankings(tab){if(tab)DoupoPanels.rankTab=tab;return DoupoPanels.rankTab==='beauties'?beauties():flameView();}
  function summaryBasic(body){if(typeof SummaryUI!=='undefined')return SummaryUI.render(body);const p=GameState.player,r=RACES.find(x=>x.id===p.race),id=IDENTITIES.find(x=>x.id===p.identity);body.innerHTML=header('叁','此身修行录','斗气、灵魂与所经历的一切，各有自己的刻度。')+'<div class="journal-grid">'+card(esc(p.name||'修炼者'),`${esc(r?.name||'种族未记录')} · ${esc(id?.name||'身份未记录')}<br>${esc(p.age)}岁 · ${esc({male:'男',female:'女',futa:'自定义'}[p.gender]||'未记录')}`)+card('斗气境界',esc(p.realm||'未记录'))+card('灵魂境界',esc(p.soulRealm||'未记录'))+card('此刻所在',esc(WorldState.location)+' · '+esc(WorldState.specificSpot))+card('行囊与盘缠',`${esc(Economy.gold)} 金币 · ${(p.inventory||[]).length} 类物品`)+card('当前记录',`${(p.skills||[]).length} 门功法斗技 · ${(p.relationships||[]).length} 段关系` )+'</div><details class="journal-guide"><summary>境界与修行体系 · 阅读参考</summary><p>斗之气 → 斗者 → 斗师 → 大斗师 → 斗灵 → 斗王 → 斗皇 → 斗宗 → 斗尊 → 巅峰九转 → 半圣 → 斗圣 → 斗帝。</p><p>斗王化翼、斗宗踏空、斗尊空间掌控各有层次；特殊斗技可形成例外，能力仍需条件与消耗。斗帝突破涉及源气，不是经验满即成帝。</p><p>灵魂主轴：凡境 → 灵境 → 天境 → 帝境。帝境灵魂不等于斗帝。炼药品阶独立，功法斗技分天地玄黄四阶。</p></details>';}
- function init(){document.querySelectorAll('#game-sidebar [data-view]').forEach(b=>{b.setAttribute('aria-label',b.title);});const nav=document.getElementById('game-sidebar');nav.setAttribute('aria-label','修行导航');}
+ function init(){
+  const nav=document.getElementById('game-sidebar');
+  nav.setAttribute('aria-label','修行导航');
+  nav.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-label',b.title));
+  const more=document.getElementById('sidebar-more');
+  if(!more)return;
+  const panel=document.getElementById('sidebar-more-panel');
+  const expanded=()=>more.getAttribute('aria-expanded')==='true';
+  function close(restore=false){
+   if(!expanded())return;
+   more.setAttribute('aria-expanded','false');
+   if(restore)more.focus({preventScroll:true});
+  }
+  more.addEventListener('click',()=>more.setAttribute('aria-expanded',String(!expanded())));
+  // 在原按钮打开弹窗之前收起，弹窗关闭时才能回到可见的“更多”。
+  panel.addEventListener('click',event=>{
+   if(event.target.closest('button'))close(true);
+  },true);
+  function dismiss(event){
+   if(!more.contains(event.target)&&!panel.contains(event.target))close();
+  }
+  document.addEventListener('pointerdown',dismiss,true);
+  document.addEventListener('focusin',dismiss);
+  document.addEventListener('keydown',event=>{
+   if(event.key==='Escape'&&expanded()&&!event.isComposing){
+    event.preventDefault();
+    close(true);
+   }
+  });
+  window.matchMedia('(max-width:499px)').addEventListener('change',event=>{
+   close();
+   if(event.matches&&panel.contains(document.activeElement))more.focus({preventScroll:true});
+  });
+ }
  return {rankings,rankTab:"flames",flameView,filterFlames,beauties,searchBeauty,openBeauty,closeBeauty,refreshBeauty,personnel,person,studio,draft,quests,summaryBasic,init,people,flames};
 })();
 document.addEventListener('DOMContentLoaded',DoupoPanels.init);

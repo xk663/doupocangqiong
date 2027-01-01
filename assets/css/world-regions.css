@@ -346,8 +346,6 @@
 .world-sheet-tools>[data-map-action=show-location]::after{content:" ›"}
 @container (max-height:222px){
  .world-map-root .world-stage .world-canvas[data-scene=world]{width:max(100%,1100px)}
-}
-@container (max-height:170px){
  .world-typing .world-side .world-sheet-head,.world-typing .world-directory[open] summary{display:none}
  .world-typing .world-directory{padding-top:0}
  .world-typing .world-side .world-place-list{padding-block:3px}

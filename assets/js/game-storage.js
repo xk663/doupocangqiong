@@ -152,6 +152,35 @@ var GameStorage = (function () {
     return true;
   }
 
+  function stageSettings(changes, theme) {
+    const previous = new Map();
+    function replace(key, value) {
+      const before = localStorage.getItem(key);
+      localStorage.setItem(key, value);
+      previous.set(key, before);
+    }
+    function rollback() {
+      for (const [key, value] of [...previous].reverse()) {
+        if (value === null) localStorage.removeItem(key);
+        else localStorage.setItem(key, value);
+      }
+    }
+    try {
+      const raw = localStorage.getItem(runtimeKey);
+      const runtime = raw === null ? null : TavernCore.parseJSON(raw);
+      const original = raw === null ? TavernCore.parseJSON(localStorage.getItem('doupo_settings') || '{}') : runtime?.settings;
+      if (!original || typeof original !== 'object' || Array.isArray(original)) throw Error('本机设置格式异常');
+      const settings = {...original, ...changes};
+      if (runtime) replace(runtimeKey, JSON.stringify({...runtime, settings}));
+      replace('doupo_settings', JSON.stringify(settings));
+      if (theme) replace('doupo_theme', theme);
+      return rollback;
+    } catch (error) {
+      rollback();
+      throw error;
+    }
+  }
+
   function readRuntime() {
     const raw = localStorage.getItem(runtimeKey);
     if (raw) return TavernCore.parseJSON(raw);
@@ -203,5 +232,5 @@ var GameStorage = (function () {
   }
 
   return {databaseName, currentSettings, openDatabase, readLibrary, progressRecord, persistedPlayer,
-    recover, saveRuntime, readRuntime, loadRuntime, syncSettings};
+    recover, saveRuntime, stageSettings, readRuntime, loadRuntime, syncSettings};
 })();

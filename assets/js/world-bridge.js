@@ -46,7 +46,8 @@ var WorldMapBridge=(function(){
  function talkIntent(npcId,escort=false){
   if(isBusy()){notify('请先停步或等当前操作完成','info');return;}
   const ctx=getContext(false),npc=WorldCore.nearbyNpcs(data(),ctx).find(n=>n.id===npcId&&n.available);if(!npc){notify('请先到达人物附近','info');return;}
-  const text='我在'+WorldCore.node(data(),ctx.state.locationId).name+'向'+npc.name+'（'+npc.role+'）交谈，询问眼下的生活、委托或路况。请按现有关系与已知事实回应，不自动结算旅行或交易。';
+  const place=ctx.player.scenario?npc.locationId:ctx.state.locationId;
+  const text='我在'+WorldCore.node(data(),place).name+'向'+npc.name+'（'+npc.role+'）交谈，询问眼下的生活、委托或路况。请按现有关系与已知事实回应，不自动结算旅行或交易。';
   const prior=WorldCore.revisit(ctx.state,npc);
   let dialogue=prior?text+'\n'+'可根据此人的委托记录展开回访：“'+prior+'” 请按现场情况决定他如何回应；提议尚待答复。':text;
   if(escort&&npc.id==='lin-guard')dialogue+='\n我想问问乌坦城这趟药车是否缺护卫。请车主先讲清谁押车、遇险先护人还是护货，以及我能否拒绝。若谈妥后路上真的遇敌，再按已发生的遭遇处理。护送失利仍可寻找车夫、追查货物或回城说明。';
@@ -64,6 +65,12 @@ var WorldMapBridge=(function(){
   const ctx=getContext(false),action=WorldCore.proposal(data(),ctx,text);if(!action)return false;
   proposal={action,seed:ctx.state.seed,turn:ctx.state.turn,chatId};changed();notify('收到地图行动建议，可在地图中查看并确认','info');return true;
  }
- function getProposal(){if(!proposal)return null;const ctx=getContext(false);if(ctx.state.seed!==proposal.seed||ctx.state.turn!==proposal.turn||!custom&&tavernState.activeChatId!==proposal.chatId){proposal=null;return null;}return proposal.action;}
+ function getProposal(){
+  if(!proposal)return null;
+  const ctx=getContext(false);
+  const away=proposal.action.type==='talk'&&!WorldCore.nearbyNpcs(data(),ctx).some(npc=>npc.id===proposal.action.npcId&&npc.available);
+  if(away||ctx.state.seed!==proposal.seed||ctx.state.turn!==proposal.turn||!custom&&tavernState.activeChatId!==proposal.chatId){proposal=null;return null;}
+  return proposal.action;
+ }
  return {data,getContext,ensure:getContext,isBusy,isMoving:()=>!!movement,beginMovement,finishMovement,cancelMovement,execute,talkIntent,promptContext,offerProposal,getProposal,clearProposal(){proposal=null;changed();},configure(adapter){custom=adapter;proposal=null;movement=null;},subscribe(cb){listeners.add(cb);return()=>listeners.delete(cb);},refresh:changed};
 })();

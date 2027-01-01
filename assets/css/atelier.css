@@ -116,6 +116,7 @@
 }
 .tavern-input:disabled + .tavern-send-btn:enabled:hover { border-color:currentColor }
 .composer-caption { text-align:center; font-size:var(--fs-label); color:var(--ink-faint); padding:0 20px 12px }
+.tavern-notices {display:contents}
 
 @media(max-width:1000px) {
   .tavern-toolbar { padding:12px 16px }
@@ -167,6 +168,42 @@
   .tavern-input { height:var(--tap-touch) }
   .tavern-messages { padding-block:12px }
   .tavern-container { --page-edge:12px; --leaf-pad:18px }
+}
+
+/* 离线提示、场景草稿和失败提示同时出现时，在提示区内滚动。 */
+@media(max-width:700px), (max-height:500px) {
+  .tavern-notices {display:flex;flex-direction:column;flex:none;max-height:25%;overflow:auto;overflow-wrap:anywhere}
+  .tavern-notices > * {flex:none}
+  .tavern-connection:not([hidden]) {padding:0 10px;gap:8px;margin-bottom:5px}
+  .tavern-connection button {min-width:44px}
+  .tavern-tools {flex-wrap:nowrap}
+  .tavern-tool {min-width:44px;min-height:var(--tap-touch)}
+  .tavern-tools:has(#tavern-map-proposal:not([hidden])) {gap:2px}
+}
+@media(max-width:559px) and (max-height:680px), (orientation:landscape) and (max-height:500px) {
+  .tavern-heading {display:none}
+  .tavern-toolbar {padding:4px var(--page-edge)}
+  .tavern-tools {margin-inline:auto}
+  .tavern-input-bar {padding:4px 6px;margin-bottom:6px}
+  .tavern-input {height:var(--tap-touch)}
+  .tavern-messages {padding-block:10px}
+}
+body.keyboard-active .tavern-toolbar {display:none}
+body.keyboard-active .tavern-notices {display:flex;flex-direction:column;flex:none;max-height:35%;overflow:auto}
+body.keyboard-active .tavern-notices > * {flex:none}
+body.keyboard-active .tavern-input-bar {margin-bottom:5px;padding-block:4px}
+body.keyboard-active .tavern-input {height:clamp(44px,calc(var(--keyboard-height) * .15),88px);font-size:16px}
+body.keyboard-active .tavern-messages {padding-block:6px}
+
+/* 矮横屏让提示与输入并排。没有提示时整行留给输入框。 */
+@media(orientation:landscape) and (min-width:476px) and (max-height:500px) {
+  body:not(.keyboard-active) .tavern-main {
+    display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;
+  }
+  .tavern-toolbar,.tavern-messages {grid-column:1/-1}
+  body:not(.keyboard-active) .tavern-notices {align-self:center;max-width:45vw;max-height:72px}
+  body:not(.keyboard-active) .tavern-connection:not([hidden]) {margin-right:0;font-size:var(--fs-label)}
+  body:not(.keyboard-active) .tavern-input-bar {align-self:center}
 }
 
 #game-tab-reader {

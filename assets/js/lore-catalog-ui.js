@@ -1,9 +1,9 @@
 var LoreCatalogUI = (()=>{
   'use strict';
   const core = LorebookCore, esc = TavernCore.escapeHtml;
-  const find = id => tavernState.lorebooks.find(book=>book.id===id);
+  const find = id => tavernState.lorebooks.find(book=>book.id===id&&!book.scenarioOwner);
   const ids = (items,id,checked) => [...new Set([...(items||[]).filter(x=>x!==id),...(checked?[id]:[])])];
-  const visible = () => tavernState.lorebooks.filter(b=>!b.catalogArchive);
+  const visible = () => tavernState.lorebooks.filter(b=>!b.catalogArchive&&!b.scenarioOwner);
   const scope = () => getActiveChat()?.characterCard || tavernState.characterCard;
   const newId = () => crypto.randomUUID();
   const triggerNames = {normal:'普通生成',continue:'续写',impersonate:'代写用户',swipe:'切换回复',regenerate:'重演',quiet:'后台生成'};
@@ -177,16 +177,28 @@ var LoreCatalogUI = (()=>{
     return '<label class="lore-check"><input type="checkbox" name="'+name+'" '+(checked?'checked ':'')+(disabled?'disabled':'')+'>'+esc(label)+'</label>';
   }
 
+  function scenarioInfo(){
+    if(typeof GameState==='undefined'||GameState.player?.scenario===undefined)return '';
+    try {
+      const book=TavernWiring.scenarioBook(GameState.player,getActiveChat(),tavernState.lorebooks);
+      return `<details class="lore-backups" data-scenario-book><summary>${esc(book.name)} · 本人生专属，随会话启用</summary>
+        <p>${esc(book.entries[0].content)}</p></details>`;
+    } catch(error) {
+      return '<p role="status">'+esc(error.message)+' 仍可在存档管理中导出。</p>';
+    }
+  }
+
   function library(body) {
     const card=scope(), books=visible().filter(book=>card?.lorebookIds?.includes(book.id));
     const selected=books.find(book=>book.id===browse?.id)||books[0];
     const assigned=new Set([tavernState.characterCard,...tavernState.chats.map(chat=>chat.characterCard)].flatMap(other=>other?.lorebookIds||[]));
     const unassigned=visible().filter(book=>!assigned.has(book.id));
-    const backups=tavernState.lorebooks.filter(b=>b.catalogArchive);
+    const backups=tavernState.lorebooks.filter(b=>b.catalogArchive&&!b.scenarioOwner);
     body.innerHTML = `<section id="lore-library" class="lore-library">
       <header class="lore-heading"><div><h2>世界书</h2><p>${esc(card?.name||'当前角色卡')} · ${books.length} 本</p></div>
         <div class="lore-actions">${action('import','导入文件')}${action('new-book','新建世界书')}<input type="file" data-lore-import accept=".json,.lorebook,.png" hidden></div>
       </header>
+      ${scenarioInfo()}
       <div class="lore-books">${books.map(book=>{
         const paused=card.pausedLorebookIds?.includes(book.id);
         const installed=book.entries.filter(core.enabled).length;

@@ -317,3 +317,13 @@
 @media (orientation:landscape) and (max-height:500px) {
   #presence-toggle { width:46px; height:52px }
 }
+@media (orientation:landscape) and (max-height:370px) {
+  #view-title > .landing-footer {
+    position:absolute; right:var(--edge); bottom:max(6px,env(safe-area-inset-bottom)); padding:0;
+  }
+  #view-title .landing-copy {padding-block:2px;gap:4px}
+}
+@media (orientation:portrait) and (max-height:540px) {
+  .landing-kicker {display:none}
+  .landing-copy {padding-block:2px}
+}

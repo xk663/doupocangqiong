@@ -9,7 +9,7 @@ var MemoryUI=(function(){
   (typeof SummaryUI!=='undefined'&&SummaryUI.isBusy())||
   (typeof ResidenceUI!=='undefined'&&ResidenceUI.isBusy())||
   (typeof BeautyRoster!=='undefined'&&BeautyRoster.isBusy());}
- async function update(transform){
+ async function update(transform,{refreshMemory=true,signal,validate}={}){
   if(blocked()){showToast('请等待当前行动或保存结束','info');return false;}
   const source=getActiveChat();if(!source||!db){showToast('当前没有可保存的会话','info');return false;}
   const fingerprint=JSON.stringify(source),owner=GameState.player,playerStamp=JSON.stringify(owner);
@@ -17,16 +17,16 @@ var MemoryUI=(function(){
   try{
    const result=transform(clone(source),clone(owner)),next=result.chat,nextPlayer=result.player;
    next.updatedAt=Date.now();
-   const check=()=>{if(tavernState.isSending||getActiveChat()?.id!==source.id||JSON.stringify(getActiveChat())!==fingerprint||GameState.player!==owner||JSON.stringify(owner)!==playerStamp)throw Error('会话或人物已变化，本次修改已取消');};
+   const check=()=>{validate?.();if(tavernState.isSending||getActiveChat()?.id!==source.id||JSON.stringify(getActiveChat())!==fingerprint||GameState.player!==owner||JSON.stringify(owner)!==playerStamp)throw Error('会话或人物已变化，本次修改已取消');};
    if(nextPlayer)next.playerState=clone(nextPlayer);
    const resultSaved=await GameTransactions.commit({
-    chat:next, player:nextPlayer, check,
+    chat:next, player:nextPlayer, check, signal,
     checkStored(stored){
      if(!stored||JSON.stringify(stored)!==fingerprint)throw Error('其他页面已更新会话，请刷新后重试');
     }
    });
    if(resultSaved.mirrored===false)showToast('已存入数据库，本地备份失败','info');
-   const body=document.getElementById('summary-body');if(body)renderMemoryTable(body);
+   const body=document.getElementById('summary-body');if(body&&refreshMemory)renderMemoryTable(body);
    return true;
   }catch(e){showToast('未保存：'+e.message,'error');return false;}
   finally{saving=false;tavernState.isEditingMemory=false;}

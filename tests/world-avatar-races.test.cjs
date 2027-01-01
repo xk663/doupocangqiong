@@ -3,7 +3,7 @@ const nav=require('../assets/js/world-navigation.js'),data=require('../assets/js
 const defer=()=>{let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b;});return {promise,resolve,reject};};
 const flush=async()=>{for(let i=0;i<12;i++)await Promise.resolve();};
 class Node {
- constructor(){this.children=[];this.style={};this.dataset={};this.position={set(){}};this.scale={set(){}};this.anchor={set(){}};this.classList={toggle(){}};}
+ constructor(){this.children=[];this.style={};this.dataset={};this.position={set:(left,top)=>{this.x=left;this.y=top;}};this.scale={set(){}};this.anchor={set(){}};this.classList={toggle(){}};}
  addChild(n){if(this.destroyed)throw Error('destroyed scene');n.parent?.removeChild(n);n.parent=this;this.children.push(n);return n;}
  appendChild(n){return this.addChild(n);}
  removeChild(n){this.children=this.children.filter(x=>x!==n);n.parent=null;return n;}
@@ -34,6 +34,33 @@ function renderer(dom=false){
  const model=(id,scene='wutan')=>({scene:{id:scene,art:'bg-'+scene,name:scene},nodes:[],npcs:[],routes:[],routeIds:[],pose:{x:50,y:50,direction:0},avatar:nav.avatars.find(a=>a.id===id),form:'walk'});
  return {r,host,gates,backgrounds,actors,leases,model};
 }
+for(const dom of [false,true])test((dom?'lightweight':'Pixi')+' separates co-located NPCs and selects each at its rendered position',async()=>{
+ const {r:view,host,model}=renderer(dom),selected=[];
+ host.getBoundingClientRect=()=>({left:20,top:30,width:800,height:500});
+ view.select=(...args)=>selected.push(args);
+ view.onGround=()=>assert.fail('selecting an NPC must not start a trip');
+ const scene=model(nav.avatars[0].id);
+ const guild=data.nodes.find(node=>node.id==='wutan-guild');
+ scene.npcs=data.npcs.filter(person=>person.scene==='wutan').map(person=>Object.freeze({...person,locationId:guild.id,x:guild.x,y:guild.y}));
+ await view.render(scene);
+ const [first,second]=view.pins;
+ if(dom){
+  assert.notEqual(first.style.left,second.style.left);
+  first.onclick();second.onclick();
+ }else{
+  assert.ok(second.x-first.x>28);
+  view.zoomAt(1.5);
+  const scale=view.fit*view.zoom;
+  const originX=20+(view.width-view.W*scale)/2+view.pan.x,originY=30+(view.height-view.H*scale)/2+view.pan.y;
+  for(const pin of view.pins)view.tapAt(originX+pin.x*scale,originY+pin.y*scale);
+ }
+ assert.deepEqual(selected,scene.npcs.map(person=>[guild.id,person.id]));
+ await view.render({...scene,npcs:scene.npcs.slice(1)});
+ assert.equal(view.pins.length,1);
+ if(dom)assert.equal(view.pins[0].style.left,guild.x+'%');
+ else assert.equal(view.pins[0].x,guild.x*view.W/100+25);
+ view.destroy();
+});
 for(const dom of [false,true])test((dom?'lightweight':'Pixi')+' keeps the old figure during loading and only commits the last requested figure',async()=>{
  const {r,host,gates,model}=renderer(dom);await r.render(model('xiaoyan'));const old=r.actor,visible=dom?r.fallbackEl:r.app.stage;
  gates.set('xuner',defer());const b=r.render(model('xuner'));await flush();assert.equal(r.actor,old);assert.ok(!old.destroyed);

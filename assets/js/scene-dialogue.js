@@ -13,7 +13,9 @@ var SceneDialogue = (() => {
     switchGameView('tavern',document.getElementById('sidebar-tavern'));
     const input = composer();
     if (!input) return false;
+    if (input.value) { showToast('聊天已有草稿，请先发送或整理。','info'); return false; }
     input.value = text;
+    delete input.flameDraft;
     if (enabled()) input.sceneDraft = {source, npcId:npc?.id || '', name:npc?.name || '',
       chatId:tavernState.activeChatId || '', lifeId:GameState.player.lifeId || '', placeId:ResidenceCore.key(place()),
       anchor:source === 'map' ? text.split('交谈，')[0] : text.split('\n')[0]};

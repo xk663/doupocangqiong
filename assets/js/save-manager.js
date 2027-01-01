@@ -7,17 +7,17 @@
  // are insufficient because editing or regenerating can change a message in place.
  const backupLimit = 32 * 1024 * 1024;
  const expandedPrefixLimit = 128 * 1024 * 1024;
- function checkBytes(size) {
-   if (size > backupLimit) throw Error('完整备份超过 32 MiB 限制');
+ function checkBytes(size, label = '完整备份') {
+   if (size > backupLimit) throw Error(label+'超过 32 MiB 限制');
  }
- function parseBackup(raw) {
-   checkBytes(new Blob([raw]).size);
+ function parseBackup(raw, label) {
+   checkBytes(new Blob([raw]).size, label);
    let depth=0,quoted=false;
    for(let i=0;i<raw.length;i++){
      const c=raw[i];
      if(quoted){if(c==='\\')i++;else if(c==='"')quoted=false;}
      else if(c==='"')quoted=true;
-     else if(c==='{'||c==='['){if(++depth>128)throw Error('存档嵌套超过 128 层');}
+     else if(c==='{'||c==='['){if(++depth>128)throw Error((label||'存档')+'嵌套超过 128 层');}
      else if(c==='}'||c===']')depth--;
    }
    return core.parseJSON(raw, backupLimit);
@@ -88,11 +88,13 @@
  }
  const object = v => !!v && typeof v === 'object' && !Array.isArray(v);
  function validateShape(save) {
+   const battles=typeof module==='object'&&module.exports?require('./battle-core.js'):globalThis.BattleCore;
    function fail(path) { throw Error('存档字段格式无效：'+path); }
    function record(v,path){ if(v!=null && !object(v)) fail(path); }
    function rows(v,path,valid,max=100000){ if(v!=null && (!Array.isArray(v)||v.length>max||v.some(x=>!valid(x)))) fail(path); }
    function player(p) {
      if(!object(p))fail('player');
+     if(p.skillLibrary!=null)battles.validateLibrary(p);
      for(const key of ['equipment','baseStats','performanceStats','bodySecrets','sexOrgan','sexMindset','beautyChronicle','sceneAgenda','storyQuests','summaryLedger'])record(p[key],'player.'+key);
      for(const key of ['inventory','skills','relationships','history','sensitiveZones'])rows(p[key],'player.'+key,object);
      for(const key of ['talents','freeTalents','douqiAttributes'])rows(p[key],'player.'+key,x=>typeof x==='string');
@@ -118,10 +120,11 @@
    rows(save.settings?.apis,'settings.apis',x=>object(x)&&typeof x.id==='string'&&typeof x.url==='string',1000);
    rows(save.settings?.regexScripts,'regexScripts',r=>object(r)&&typeof r.id==='string'&&typeof r.findRegex==='string',256);
    rows(save.snapshots,'snapshots',p=>object(p)&&typeof p.id==='string'&&Array.isArray(p.messages),20);
-   for(const p of save.snapshots||[]){player(p.player);if(typeof p.chatId!=='string')fail('snapshot.chatId');rows(p.messages,'snapshot.messages',validMessage);}
+   for(const p of save.snapshots||[]){player(p.player);if(p.battle)battles.validate(p.battle);if(typeof p.chatId!=='string')fail('snapshot.chatId');rows(p.messages,'snapshot.messages',validMessage);}
    function validMessage(m){
      if(!object(m)||!['user','assistant','system'].includes(m.role)||typeof m.content!=='string')return false;
      if(m.turnBefore?.player)player(m.turnBefore.player);
+     if(m.turnBefore?.battle)battles.validate(m.turnBefore.battle);
      return true;
    }
    const t=save.tavern;if(!t)return;
@@ -129,7 +132,11 @@
      const list=t[key];if(!Array.isArray(list)||new Set(list.map(x=>x?.id)).size!==list.length)fail('tavern.'+key);
    }
    if(t.activeChatId && !t.chats.some(c=>c.id===t.activeChatId))fail('activeChatId');
-   for(const c of t.chats){rows(c.messages,'chat.messages',validMessage);record(c.variables,'chat.variables');}
+   for(const c of t.chats){
+    rows(c.messages,'chat.messages',validMessage);record(c.variables,'chat.variables');
+    if(c.playerState?.skillLibrary!=null)battles.validateLibrary(c.playerState);
+    if(c.battle)battles.validate(c.battle);
+   }
    for(const b of t.lorebooks)rows(b.entries,'lorebook.entries',e=>object(e)&&
      [e.keys,e.secondaryKeys].every(v=>v==null||Array.isArray(v)&&v.every(k=>typeof k==='string'))&&
      (e.content==null||typeof e.content==='string'));
@@ -139,6 +146,149 @@
    }
    record(t.settings,'tavern.settings');record(t.characterCard,'characterCard');
    rows(t.activeLorebookIds,'activeLorebookIds',x=>typeof x==='string');
+ }
+ const lifeFields=['player','gameTime','worldState','openWorldState','economy','studioState','questSystem'];
+ const deviceField=/^(?:prototype|constructor|previous|(?:active|secondary|activeSecondary|beauty)?api(?:s|Id|Key|Url|Model|Settings|Config)?|key|authorization|(?:access|refresh|auth|id)?token|password|secret|clientSecret|session(?:Id|Token)?|cookie|login|credentials|discord.*|webhook.*|lastBackup.*|backupUrl|cloudBackup.*|deviceSettings|preferences|theme|tavernSettings|sceneDialogue|modelAudit|modelProbeTarget|.*model|chatCompletionSource|backend|url|endpoint|baseUrl|headers|proxyPassword|reverseProxy|customUrl|customIncludeHeaders|customIncludeBody|customExcludeBody|azureBaseUrl|vertexaiExpressProjectId|workersAiAccountId)$/i;
+ function lifeIdValid(value){return typeof value==='string'&&value.trim().length>0;}
+ function checkLifeTime(time){
+  if(!object(time)||!Number.isSafeInteger(time.year)||time.year<1||!Number.isFinite(time.totalHours)||time.totalHours<0||
+     !Number.isInteger(time.month)||time.month<1||time.month>12||!Number.isInteger(time.day)||time.day<1||time.day>30||
+     !Number.isInteger(time.hour)||time.hour<0||time.hour>23||!Number.isInteger(time.minute)||time.minute<0||time.minute>59)
+   throw Error('单人生文件中的游戏时间无效。');
+ }
+ function lifeRows(rows,label){
+  if(!Array.isArray(rows)||rows.some(row=>!object(row)||!lifeIdValid(row.id))||new Set(rows.map(row=>row.id)).size!==rows.length)
+   throw Error('单人生文件的'+label+'缺少有效标识或标识重复。');
+  return new Map(rows.map(row=>[row.id,row]));
+ }
+ function lifeContents(source,reading){
+  const {player,tavern,snapshots}=source,lifeId=player?.lifeId;
+  if(!lifeIdValid(lifeId)||!lifeIdValid(player.name)||!object(tavern))throw Error('请先确认当前人生、角色和会话归属。');
+  const sessions=lifeRows(tavern.chats,'会话'),books=lifeRows(tavern.lorebooks,'世界书'),presets=lifeRows(tavern.presets,'预设');
+  const points=lifeRows(snapshots,'回溯点');
+  const active=tavern.activeChatId??null;
+  if(active!==null&&sessions.get(active)?.lifeId!==lifeId)throw Error('当前会话不属于本人生。');
+  const selectedBooks=new Set(),selectedPresets=new Set(),pending=[];
+  const scenarioId=player.scenario?.lorebookId;
+  const registry=typeof module==='object'&&module.exports?require('./content-pack-core.js'):globalThis.ContentPackCore;
+  function checkPlayer(owner,chat){
+   if(!object(owner)||owner.lifeId!==lifeId)throw Error('角色记录与当前人生归属不符。');
+   if((owner.scenario===undefined)!==(player.scenario===undefined)||owner.scenario?.lorebookId!==scenarioId)
+    throw Error('存在不属于本人生的剧本记录。');
+   if(owner.scenario!==undefined){
+    if(!registry)throw Error('缺少剧本组件，请恢复原版内容包。');
+    registry.scenarioBook(owner,chat,[books.get(scenarioId)].filter(Boolean));
+   }
+  }
+  function includeBook(id,privateAllowed=false){
+   const book=books.get(id);
+   if(!book||!Array.isArray(book.entries)||book.catalogArchive)throw Error('单人生文件缺少关联世界书。');
+   if(book.scenarioOwner&&(!privateAllowed||id!==scenarioId))throw Error('世界书归属与当前人生不符。');
+   if(!selectedBooks.has(id)){selectedBooks.add(id);pending.push(book);}
+  }
+  function includePreset(id){
+   if(id===''&&!presets.size)return;
+   const preset=presets.get(id);
+   if(!preset)throw Error('单人生文件缺少关联预设。');
+   if(!selectedPresets.has(id)){selectedPresets.add(id);pending.push(preset);}
+  }
+  function checkEffects(effects){
+   if(!Array.isArray(effects))throw Error('世界书效果记录无效。');
+   for(const row of effects){
+    let pair;
+    if(Array.isArray(row)&&typeof row[0]==='string')try{pair=JSON.parse(row[0]);}catch{}
+    if(!Array.isArray(pair)||pair.length!==2||!object(row[1]))throw Error('世界书效果引用无效。');
+    includeBook(pair[0],true);
+   }
+  }
+  function copy(value,depth=1){
+   if(depth>128)throw Error('存档嵌套超过 128 层');
+   if(Array.isArray(value))return value.map(item=>copy(item,depth+1));
+   if(!object(value))return value;
+   const result={};
+   for(const [field,entry] of Object.entries(value)){
+    if(deviceField.test(field.replace(/[-_]/g,''))||['__proto__','chats','lorebooks','presets','snapshots','tavern'].includes(field)||
+       (field==='settings'&&presets.get(value.id)!==value)){
+     if(reading)throw Error('单人生文件混入了设备配置或多余资料。');
+     continue;
+    }
+    if(field==='lifeId'&&entry!==lifeId)throw Error('发现跨人生引用，请先核对归属。');
+    if((field==='chatId'||field==='activeChatId')&&sessions.get(entry)?.lifeId!==lifeId)throw Error('会话引用与本人生不符。');
+    if(field==='playerState'&&entry!==null)checkPlayer(entry);
+    if(field==='turnBefore')checkPlayer(entry?.player);
+    if(field==='characterCard'&&!object(entry))throw Error('角色卡格式无效。');
+    if(field==='presetId'||field==='activePresetId'){
+     if(!reading&&field==='presetId'&&sessions.get(value.id)===value&&!entry)continue;
+     includePreset(entry);
+    }
+    if(field==='lorebookId'||field==='bookId')includeBook(entry,true);
+    if(field==='loreEffects')checkEffects(entry);
+    if(['lorebookIds','pausedLorebookIds','activeLorebookIds'].includes(field)){
+     if(!Array.isArray(entry)||new Set(entry).size!==entry.length)throw Error('世界书引用格式无效。');
+     for(const bookId of entry)includeBook(bookId,field==='lorebookIds'&&sessions.get(value.id)===value);
+    }
+    result[field]=copy(entry,depth+1);
+   }
+   return result;
+  }
+  const activePresetId=tavern.settings?.activePresetId||sessions.get(active)?.presetId||tavern.presets[0]?.id||'';
+  includePreset(activePresetId);
+  const activeLorebookIds=tavern.activeLorebookIds??tavern.settings?.activeLorebookIds??[];
+  const library={chats:[],activeChatId:active,settings:{activePresetId},...copy({activeLorebookIds})};
+  checkPlayer(player);
+  for(const chat of sessions.values()){
+   if(!lifeIdValid(chat.lifeId))throw Error('存在归属不清的旧会话，请先核对人生。');
+   if(chat.lifeId!==lifeId){if(reading)throw Error('文件含有其他人生的会话。');continue;}
+   checkPlayer(player,chat);
+   if(!Array.isArray(chat.messages))throw Error('聊天消息格式无效。');
+   const stored=copy(chat);
+   if(!reading){
+    if(!chat.characterCard)stored.characterCard=copy(tavern.characterCard);
+    if(!chat.presetId)stored.presetId=activePresetId;
+   }
+   if(!object(stored.characterCard)||typeof stored.presetId!=='string')throw Error('会话缺少角色卡或预设。');
+   library.chats.push(stored);
+  }
+  const selected={type:'doupo-save',scope:'life',lifeVersion:1,version:source.version,id:source.id,timestamp:source.timestamp};
+  for(const field of lifeFields)selected[field]=copy(source[field]);
+  selected.snapshots=[];
+  for(const point of points.values()){
+   const owner=sessions.get(point.chatId)?.lifeId;
+   if(!owner||point.player?.lifeId!==owner)throw Error('回溯点与所属会话或人生不符。');
+   if(owner!==lifeId){if(reading)throw Error('文件含有其他人生的回溯点。');continue;}
+   checkPlayer(point.player);
+   if(lifeFields.some(field=>!object(point[field])))throw Error('回溯点缺少完整的世界进度，请改用完整备份。');
+   checkLifeTime(point.gameTime);
+   selected.snapshots.push(copy(point));
+  }
+  const records=new Map();
+  for(const record of pending)records.set(record,copy(record));
+  if(reading&&records.size!==books.size+presets.size)throw Error('文件含有未关联的资料。');
+  library.lorebooks=tavern.lorebooks.filter(book=>records.has(book)).map(book=>records.get(book));
+  library.presets=tavern.presets.filter(preset=>records.has(preset)).map(preset=>records.get(preset));
+  selected.tavern=library;
+  return selected;
+ }
+ function validateLife(save){
+  if(save?.type!=='doupo-save'||save.scope!=='life'||save.lifeVersion!==1||![2,3].includes(save.version)||
+     !lifeIdValid(save.id)||!Number.isSafeInteger(save.timestamp)||save.timestamp<=0)throw Error('单人生文件标识或版本无效。');
+  function fieldsOnly(record,allowed){
+   if(!object(record)||Object.keys(record).some(field=>!allowed.includes(field)))throw Error('单人生文件混入了无关字段。');
+  }
+  fieldsOnly(save,['type','scope','lifeVersion','version','id','timestamp',...lifeFields,'tavern','snapshots',...(save.version===3?['rewindPrefixes']:[])]);
+  fieldsOnly(save.tavern,['chats','activeChatId','settings','activeLorebookIds','lorebooks','presets']);
+  fieldsOnly(save.tavern.settings,['activePresetId']);
+  if(lifeFields.some(field=>!object(save[field])))throw Error('单人生文件缺少完整的世界进度。');
+  checkLifeTime(save.gameTime);
+  if(typeof save.tavern.settings.activePresetId!=='string'||!Array.isArray(save.tavern.activeLorebookIds))throw Error('单人生文件缺少启用资料。');
+  checkPrefixes(save);
+  validateShape(save);
+  lifeContents(save,true);
+  return save;
+ }
+ function selectLife(source){
+  if(source?.version!==2||source.rewindPrefixes!==undefined)throw Error('请先展开完整存档，再导出单人生文件。');
+  return validateLife(lifeContents(source,false));
  }
  let lastRewind=null;
  function rewindRecord(lifeId,points){
@@ -311,9 +461,12 @@
    const save=validateGameSnapshot(core.redact(input));
    if(!guard)guard=captureRestoreGuard();
    assertRestoreGuard(guard);
+   if(save.scope==='life')GameTransactions.assertLifeTarget(save);
    const protect=!!GameState.player?.name&&GameState.phase!=='creation';
    const name=text(options.name,60)||text(save.name,60)||text(save.player?.name,30)||'未命名存档';
-   if(!confirm('读取「'+name+'」？'+(protect?'会先保存当前进度为读档恢复点。':'此操作会进入该存档的人生。')))return false;
+   const prompt=save.scope==='life'?lifeSummary(save,options.fileSize||size(save))+'\n\n导入并进入这段人生？本机设置和其他人生将保留。'+
+    (save.player.lifeId===GameState.player?.lifeId?'这会替换当前人生的会话和回溯点。':''):'读取「'+name+'」？';
+   if(!confirm(prompt+(protect?'会先保存当前进度为读档恢复点。':'此操作会进入该存档的人生。')))return false;
    ensureRestoreReady();assertRestoreGuard(guard);
    busy=true;locked=true;refresh();
    if(protect){
@@ -331,7 +484,7 @@
    }
    closeAllModals();
    if(!persisted)showToast('进度已加载，浏览器本地备份未保存；'+(checkpointSaved?'读档前恢复点已保留，':'')+'请导出备份','info');
-   else showToast(save.tavern?'完整进度已恢复':'角色已恢复；旧版存档不包含聊天历史','success');
+   else showToast(save.scope==='life'?'人生已导入，继续对话前请确认本机模型连接':save.tavern?'完整进度已恢复':'角色已恢复；旧版存档不包含聊天历史','success');
    return true;
   }catch(e){showToast('读取未完成：'+e.message+(checkpointSaved?'；读档前恢复点仍已保留':''),'error');return false;}
   finally{
@@ -343,17 +496,68 @@
   const rows=checkedRead();if(!rows)return false;const save=rows.find(s=>s?.id===id&&!s.deletedAt);if(!usable(save)){showToast('存档不存在或已损坏','error');return false;}
   return restore(save);
  }
- function download(save){const name=text(save.player?.name,30).replace(/[\\/:*?"<>|]/g,'_')||'角色';const blob=new Blob([serialize(save)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='斗破苍穹_'+name+'_'+String(save.id).replace(/[^\w-]/g,'_').slice(0,60)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+ function download(save,json=serialize(save)){
+  const name=text(save.player?.name,30).replace(/[\\/:*?"<>|]/g,'_')||'角色';
+  const blob=new Blob([json],{type:'application/json'}),url=URL.createObjectURL(blob),link=document.createElement('a');
+  link.href=url;
+  link.download=(save.scope==='life'?'单人生_':'斗破苍穹_')+name+'_'+String(save.id).replace(/[^\w-]/g,'_').slice(0,60)+'.json';
+  link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ }
+ function lifeSummary(save,fileSize){
+  const {chats,lorebooks,presets}=save.tavern;
+  const info=summary(save);
+  return `单人生 · ${text(info.player,30)}\n${info.time} · ${text(info.place,80)}\n${chats.length} 个会话 · ${save.snapshots.length} 个回溯点\n${lorebooks.length} 本世界书 · ${presets.length} 份预设 · ${fileSize}`;
+ }
+ function exportLife(){
+  try{
+   if(busy||blocked()||GameTransactions.isBusy())throw Error('请先结束当前操作再导出');
+   if(!GameState.player?.lifeId||!GameState.player.name)throw Error('请先进入要导出的人生');
+   const save=buildGameSnapshot('life');
+   const json=serialize(save);
+   if(!confirm(lifeSummary(save,size(json))+'\n\n仅下载这段人生，不含其他人生、模型连接或设备设置。文件包含私人聊天和角色资料，未加密，请妥善保管。\n\n确认下载？'))return false;
+   download(save,json);
+   showToast('已发起单人生文件下载','info');
+   return true;
+  }catch(error){showToast('单人生导出失败：'+error.message,'error');return false;}
+ }
+ async function importLife(file){
+  if(!file)return false;
+  try{
+   checkBytes(file.size);
+   const guard=captureRestoreGuard();
+   const raw=await file.text();
+   assertRestoreGuard(guard);
+   const save=parseBackup(raw);
+   if(save?.scope!=='life')throw Error('请选择单人生文件。完整存档请使用「导入 JSON」。');
+   validateLife(save);
+   return await restore(save,{guard,fileSize:size(raw)});
+  }catch(error){showToast('单人生导入失败：'+error.message,'error');return false;}
+ }
  function exportOne(id){const rows=checkedRead();if(!rows)return false;const save=rows.find(s=>s?.id===id);if(!usable(save)){showToast('存档不存在或已损坏','error');return false;}try{download(save);}catch(e){showToast('无法导出：'+e.message,'error');return false;}showToast('已发起 JSON 存档下载，请妥善保管聊天与角色资料','info');return true;}
  async function importFile(file){
   if(!file)return false;if(busy){showToast('正在读档，请稍后导入','info');return false;}
   try{checkBytes(file.size);const raw=await file.text();if(busy)throw Error('正在读档，请稍后重新导入');const save=pack(core.redact(validateGameSnapshot(parseBackup(raw))));if(!usable(save)||!Number.isFinite(Number(save.timestamp))||Number(save.timestamp)<=0)throw Error('缺少有效的存档标识或日期');const rows=read();
+   if(save.scope==='life')throw Error('请使用「导入单人生」读取此文件。');
    const copy=core.clone(save);copy.id='save-'+crypto.randomUUID();delete copy.deletedAt;delete copy.recoveryBeforeLoad;copy.kind='manual';copy.name=text(copy.name,60)||'导入存档';if(rows.some(s=>s?.id===save.id))copy.name=text(copy.name+' · 导入副本',60);copy.importedAt=Date.now();if(!write([...rows,copy]))return false;refresh();showToast('存档已导入为独立副本，尚未加载','success');return true;
   }catch(e){showToast('导入失败：'+e.message,'error');return false;}
  }
  function controls(){return '<div class="save-library-toolbar"><label>搜索存档<input id="save-search" placeholder="名称、角色、地点或备注" oninput="SaveManager.filter(\'search\',this.value)"></label><label>显示<select id="save-tab" onchange="SaveManager.filter(\'tab\',this.value)"><option value="all">全部存档</option><option value="pinned">已置顶</option><option value="recovery">读档恢复点</option><option value="trash">回收站</option></select></label><label>排序<select id="save-sort" onchange="SaveManager.filter(\'sort\',this.value)"><option value="recent">最近更新</option><option value="oldest">最早更新</option><option value="name">存档名称</option></select></label></div>';}
- function open(){ui={search:'',tab:'all',sort:'recent'};showModal('<section class="save-library"><header><span>山河留卷 · SAVE LIBRARY</span><h2>存档管理</h2><p>留住此刻，也为下一段人生留一条归路。</p></header><div class="save-library-top"><button class="save-action-btn primary" onclick="createSave()">＋ 新建完整存档</button><button class="save-action-btn" onclick="document.getElementById(\'save-import-file\').click()">导入 JSON</button><input id="save-import-file" type="file" accept=".json" hidden onchange="importSave(this.files[0]);this.value=\'\'"></div><details class="save-new-options"><summary>新存档名称与备注（可选）</summary><label>名称<input id="save-new-name" maxlength="60" placeholder="默认使用角色名"></label><label>备注<textarea id="save-new-note" maxlength="300" placeholder="例如：进入魔兽山脉之前"></textarea></label></details>'+controls()+'<p id="save-library-status" class="save-library-status"></p><div id="save-list-container" class="save-library-grid"></div><p class="save-library-help">移入回收站后可恢复；覆盖保留上一版。读取前保留最近一次恢复点，置顶可保留旧恢复点。导出文件包含聊天与角色资料，不含 API 密钥。</p></section>');refresh();}
+ function open(){
+  ui={search:'',tab:'all',sort:'recent'};
+  showModal(`<section class="save-library"><header><span>山河留卷 · SAVE LIBRARY</span><h2>存档管理</h2><p>换设备续玩时，导出当前人生即可。完整存档还包含本机其他会话和资料库。</p></header>
+   <div class="save-library-top">
+    <button class="save-action-btn primary" onclick="createSave()">＋ 新建完整存档</button>
+    <button class="save-action-btn" onclick="document.getElementById('save-import-file').click()">导入 JSON</button>
+    <input id="save-import-file" type="file" accept=".json" hidden onchange="importSave(this.files[0]);this.value=''">
+    <button class="save-action-btn" id="save-export-life" onclick="SaveManager.exportLife()">导出当前人生</button>
+    <button class="save-action-btn" onclick="document.getElementById('save-import-life').click()">导入单人生</button>
+    <input id="save-import-life" type="file" accept=".json" hidden onchange="SaveManager.importLife(this.files[0]);this.value=''">
+   </div>
+   <details class="save-new-options"><summary>新存档名称与备注（可选）</summary><label>名称<input id="save-new-name" maxlength="60" placeholder="默认使用角色名"></label><label>备注<textarea id="save-new-note" maxlength="300" placeholder="例如：进入魔兽山脉之前"></textarea></label></details>
+   ${controls()}<p id="save-library-status" class="save-library-status"></p><div id="save-list-container" class="save-library-grid"></div><p class="save-library-help">移入回收站后可恢复；覆盖保留上一版。读取前保留最近一次恢复点，置顶可保留旧恢复点。导出文件包含聊天与角色资料，不含 API 密钥。</p></section>`);
+  refresh();
+ }
  function refresh(){const container=document.getElementById('save-list-container');if(!container)return;try{const rows=read();container.innerHTML=cards(rows);const status=document.getElementById('save-library-status');if(status)status.textContent=(busy?'正在读取存档… · ':'')+'显示 '+rowsFiltered(rows).length+' 份 · 本机 '+rows.filter(s=>!s?.deletedAt).length+' 份存档 · 回收站 '+rows.filter(s=>s?.deletedAt).length+' 份 · 存档库约 '+size(rows);}catch(e){container.innerHTML='<div class="save-library-empty"><h3>存档库暂时无法读取</h3><p>'+esc(e.message)+'</p><p>原数据未被覆盖，请保留浏览器数据并检查备份。</p></div>';}}
  function filter(key,value){if(key==='search')ui.search=text(value,120);else if(key==='tab'&&['all','pinned','recovery','trash'].includes(value))ui.tab=value;else if(key==='sort'&&['recent','oldest','name'].includes(value))ui.sort=value;refresh();}
- return {validateShape,rewindRecord,loadRewind,persistRewind,pack,serialize,parseBackup,checkPrefixes,restorePoints,read,write,transition,rowsFiltered,summary,cards,create,saveProgress,act,edit,captureRestoreGuard,assertRestoreGuard,restore,load,exportOne,importFile,open,refresh,filter,isBusy:()=>busy};
+ return {selectLife,validateLife,exportLife,importLife,validateShape,rewindRecord,loadRewind,persistRewind,pack,serialize,parseBackup,checkBytes,checkPrefixes,restorePoints,read,write,transition,rowsFiltered,summary,cards,create,saveProgress,act,edit,captureRestoreGuard,assertRestoreGuard,restore,load,exportOne,importFile,open,refresh,filter,isBusy:()=>busy};
 });

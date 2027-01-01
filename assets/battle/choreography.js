@@ -19,6 +19,17 @@
   const proof=sk.name?String(sk.evidence||'').split(sk.name).join(''):'';
   const special=specials.find(x=>sk.name===x.name&&x.proof.test(proof));
   const scale=({黄:.86,玄:1,地:1.2,天:1.4})[sk.grade]||1;
+  if(sk.fire){
+   const fused=sk.fire.members.length>1;
+   const base=resolve({...event,skill:{...sk,fire:null,name:sk.name.slice(0,-sk.fire.name.length-3)}});
+   return {...base,element:'fire',motion:fused?'fusion':base.motion,shape:fused?'orb':base.shape};
+  }
+  if(sk.form?.schema===1){
+   const {motion,shape,element,rhythm}=sk.form;
+   const phase=event.beats>1?(event.beat-1)/(event.beats-1):1;
+   const size=rhythm==='rising'?.7+.52*phase:1;
+   return {motion,shape,element,rhythm,phase,scale:scale*size};
+  }
   if(special)return {special:special.special,motion:special.motion,shape:special.shape,element:special.element,scale};
   let motion=event.type;
   if(motion==='skill')motion=motions.find(([,re])=>re.test(proof))?.[0]||
@@ -45,6 +56,11 @@
    const visual=resolve(e);
    let impact=.55;
    let ms=({skill:1165,attack:815,charge:800,release:1080,guard:620,burn:620,pass:380,surrender:450})[e.type];
+   if(e.beat){
+    if(e.beats>1)ms=e.beat===1?640:e.beat===e.beats?570:420;
+    if(visual.rhythm==='swift')ms*=.8;
+    if(visual.rhythm==='rising')impact=e.beat===1?.65:.47;
+   }
    if(e.type==='meter')ms=Math.min(race?1300:100,e.elapsed*(race?1300:250));
    if(e.critical)ms+=120;
    if(e.type==='attack'&&e.actor==='enemy')impact=.36;

@@ -29,11 +29,38 @@ var ResidenceUI=(function(){
    <footer class="res-footer">${scene?'行动先拟入聊天草稿，人物、条件与结果由当前故事核对。':h?'已登记设施：'+esc(h.facilities.map(f=>ResidenceCore.facilities[f]).join('、')||'尚未确认'):'未登记产权与设施；不会自动获得房产、药鼎或导师。'}${scene?'':`<button class="res-text-button" onclick="ResidenceUI.prepare('expand')">筹备长期居所 ↗</button>`}</footer></div>`;
   artDispose=typeof PlaceScenes!=='undefined'&&PlaceScenes.bindImages?PlaceScenes.bindImages(host):null;
  }
- function actionMenu(scene){return '<nav class="res-scene-actions" aria-label="场景可选行动">'+scene.points.map((p,i)=>'<button type="button" class="res-action-choice" data-res-point="'+p.id+'" aria-label="'+esc(p.label)+'" aria-pressed="'+(p.id===selected)+'" onclick="ResidenceUI.select(\''+p.id+'\')"><span class="res-choice-number" aria-hidden="true">'+(i+1)+'</span>'+esc(p.label)+'</button>').join('')+'</nav>';}
- function panel(){const scene=interactionScene(),point=scene?.points.find(p=>p.id===selected);if(point)return '<span class="journal-eyebrow">'+esc(scene.name)+' · 专属行动</span><h2>'+esc(point.title)+'</h2><p>'+esc(point.description)+'</p><dl class="res-conditions"><div><dt>行动条件</dt><dd>'+esc(point.condition)+'</dd></div><div><dt>交互方式</dt><dd class="ready">先拟定，再由你发送</dd></div></dl><label class="res-field">预留时长<select id="res-duration">'+[[15,'一刻 · 15 分钟'],[30,'半个小时'],[60,'一个小时'],[180,'三个小时']].map(([v,label])=>'<option value="'+v+'" '+(v===point.minutes?'selected':'')+'>'+label+'</option>').join('')+'</select></label><label class="res-field">这次的打算<textarea id="res-intent" rows="3" maxlength="500" placeholder="'+esc(point.description)+'"></textarea></label><button class="res-button primary res-wide" onclick="ResidenceUI.prepare()">拟定'+esc(point.label)+' ↗</button><small class="res-footnote">先写入聊天草稿，由你发送。不会因点击直接成交、取得物品、学习斗技或推进旅行。</small>';
+ function actionMenu(scene){return '<nav class="res-scene-actions" aria-label="场景可选行动">'+scene.points.map((p,i)=>'<button type="button" class="res-action-choice" data-res-point="'+p.id+'" aria-label="'+esc(p.label)+'" aria-pressed="'+(p.id===selected)+'" onclick="ResidenceUI.select(\''+p.id+'\')"><span class="res-choice-number" aria-hidden="true">'+(i+1)+'</span>'+esc(p.label)+'</button>').join('')+'<button class="res-action-choice" onclick="ResidenceUI.showAlchemy()">备药处</button></nav>';}
+ function alchemySelection(){
+  return {fire:Number(document.getElementById('res-fire')?.value||0),recipe:document.getElementById('res-recipe')?.value||'',
+   chat:typeof getActiveChat==='function'?getActiveChat():null};
+ }
+ function showAlchemy(){
+  if(!document.getElementById('res-action-panel')||blocked())return;
+  selected='alchemy';
+  document.getElementById('res-action-panel').innerHTML=panel();
+  document.getElementById('res-action-panel').scrollIntoView?.({block:'nearest'});
+ }
+ function alchemyOptions(p,h){
+  const initial=ResidenceCore.alchemy({player:p,home:h,chat:alchemySelection().chat});
+  const {recipes,model}=initial;
+  const fires=model?.active?model.entries:[];
+  return `<label class="res-field">目标丹方<select id="res-recipe" onchange="ResidenceUI.preview()"><option value="">先核对可行丹方</option>${recipes.map(i=>'<option>'+esc(i.name)+'</option>').join('')}</select></label>
+   <label class="res-field">炼药火源<select id="res-fire" data-life="${esc(p.lifeId||'')}" onchange="ResidenceUI.preview()">
+    <option value="0">普通火源</option>${fires.map(f=>'<option value="'+f.rank+'" '+(!f.allowed.alchemy?'disabled':'')+'>'+esc(f.name+' · '+(f.reason||f.origin))+'</option>').join('')}
+   </select></label><div class="use-note" id="res-fire-preview" aria-live="polite">${alchemyNote(initial)}</div>
+   ${!fires.some(f=>f.allowed.alchemy)?'<small>暂无可用于炼药的异火。请先核实形态与调用权。</small>':''}
+   ${fires.filter(f=>!f.allowed.alchemy).map(f=>'<small>'+esc(f.name+' · '+(f.reason||f.origin))+'</small>').join('')}`;
+ }
+ function alchemyNote(a){return '<strong>'+esc(a.source)+'</strong><p>'+esc(a.risk)+'</p><small>筹备 · '+esc(a.gaps.join('、'))+'</small>';}
+ function preview(){
+  try{document.getElementById('res-fire-preview').innerHTML=alchemyNote(ResidenceCore.alchemy({player:GameState.player,home:home(),...alchemySelection()}));}
+  catch(e){showToast(e.message,'info');showAlchemy();}
+ }
+ function panel(){const scene=interactionScene(),point=scene?.points.find(p=>p.id===selected);if(point&&selected!=='alchemy')return '<span class="journal-eyebrow">'+esc(scene.name)+' · 专属行动</span><h2>'+esc(point.title)+'</h2><p>'+esc(point.description)+'</p><dl class="res-conditions"><div><dt>行动条件</dt><dd>'+esc(point.condition)+'</dd></div><div><dt>交互方式</dt><dd class="ready">先拟定，再由你发送</dd></div></dl><label class="res-field">预留时长<select id="res-duration">'+[[15,'一刻 · 15 分钟'],[30,'半个小时'],[60,'一个小时'],[180,'三个小时']].map(([v,label])=>'<option value="'+v+'" '+(v===point.minutes?'selected':'')+'>'+label+'</option>').join('')+'</select></label><label class="res-field">这次的打算<textarea id="res-intent" rows="3" maxlength="500" placeholder="'+esc(point.description)+'"></textarea></label><button class="res-button primary res-wide" onclick="ResidenceUI.prepare()">拟定'+esc(point.label)+' ↗</button><small class="res-footnote">先写入聊天草稿，由你发送。不会因点击直接成交、取得物品、学习斗技或推进旅行。</small>';
   const h=home(),p=GameState.player,title=ResidenceCore.actions[selected]||ResidenceCore.actions.rest;
   const skills=(p.skills||[]).filter(s=>s&&typeof s.name==='string');
   return `<span class="journal-eyebrow">安顿 · 筹备 · 行动</span><h2>${esc(title)}</h2><p>${esc({rest:'卸下行囊，照看伤势，给下一段路留些余力。',meditation:'择一处清静，依已学法门调息内省。',alchemy:'先辨药材与火候，条件齐备后再谈开炉。',martial:'从真正掌握的法门中，磨练一次运用。'}[selected])}</p><dl class="res-conditions">${ResidenceCore.conditions(p,h,selected).map(c=>`<div><dt>${esc(c.label)}</dt><dd class="${c.ready?'ready':''}">${esc(c.value)}</dd></div>`).join('')}</dl>
+   ${selected==='alchemy'?alchemyOptions(p,h):''}
    <label class="res-field">预留时长<select id="res-duration"><option value="15">一刻 · 15 分钟</option><option value="60" selected>一个小时</option><option value="180">三个小时</option><option value="720">半日 · 12 小时</option></select></label>
    ${['meditation','martial'].includes(selected)&&skills.length?`<label class="res-field">研习法门<select id="res-skill"><option value="">先依当前状况安排</option>${skills.map(s=>`<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('')}</select></label>`:''}
    <label class="res-field">这次的打算<textarea id="res-intent" rows="2" maxlength="500" placeholder="例如：先调息恢复，再向店家询问安静的客房。"></textarea></label><button class="res-button primary res-wide" onclick="ResidenceUI.prepare()">拟定行动，交给正文 ↗</button><small class="res-footnote">先写入聊天草稿，由你发送。预留时长不直接推进时间，实际经过以正文为准。</small>`;
@@ -43,7 +70,19 @@ var ResidenceUI=(function(){
  function move(x,y){const walker=document.querySelector('#game-view-studio .res-walker');if(walker){walker.style.left=x+'%';walker.style.top=y+'%';}}
  function walk(event){const rect=event.currentTarget.getBoundingClientRect();const x=Math.max(12,Math.min(87,(event.clientX-rect.left)/rect.width*100)),y=Math.max(60,Math.min(88,(event.clientY-rect.top)/rect.height*100));move(x,y);}
  function draft(text){if(blocked()){showToast('请先结束移动、保存或正文推演','info');return false;}if(typeof SceneDialogue!=='undefined')return SceneDialogue.draft(text,'residence');const input=document.getElementById('tavern-input');if(!input){showToast('请先打开游戏对话再拟定行动','info');return false;}if(input.value.trim()){showToast('聊天中已有草稿，请先发送或整理，再拟定新的驻地行动','info');return false;}switchGameView('tavern',document.getElementById('sidebar-tavern'));input.value=text;input.focus();showToast('行动已写入草稿，发送后再开始推演','info');return true;}
- function prepare(kind){try{const id=kind||selected,scene=interactionScene();if(scene)return draft(PlaceInteractions.plan({placeId:scene.id,id,world:WorldState,state:GameState.player.exploration,minutes:Number(document.getElementById('res-duration')?.value||scene.points.find(p=>p.id===id)?.minutes||15),intent:document.getElementById('res-intent')?.value||''}));return draft(ResidenceCore.plan({kind:id,minutes:Number(document.getElementById('res-duration')?.value||60),target:document.getElementById('res-skill')?.value||'',intent:document.getElementById('res-intent')?.value||'',player:GameState.player,world:WorldState,home:home()}));}catch(e){showToast(e.message,'error');return false;}}
+ function prepare(kind){try{const id=kind||selected,scene=interactionScene();
+  if(id==='alchemy'){
+   const select=document.getElementById('res-fire');
+   if(!select || selected!=='alchemy')return showAlchemy();
+   if(select.dataset.life!==(GameState.player.lifeId||''))throw Error('人生已变化，请重新选择火源');
+   const options=alchemySelection();
+   const message=ResidenceCore.plan({kind:id,...options,minutes:Number(document.getElementById('res-duration').value),
+    intent:document.getElementById('res-intent').value,player:GameState.player,world:WorldState,home:home()});
+   const ok=draft(message);
+   if(ok&&options.fire&&typeof FlameLinks!=='undefined')FlameLinks.bind(options.fire,'alchemy',options.recipe);
+   return ok;
+  }
+  if(scene)return draft(PlaceInteractions.plan({placeId:scene.id,id,world:WorldState,state:GameState.player.exploration,minutes:Number(document.getElementById('res-duration')?.value||scene.points.find(p=>p.id===id)?.minutes||15),intent:document.getElementById('res-intent')?.value||''}));return draft(ResidenceCore.plan({kind:id,minutes:Number(document.getElementById('res-duration')?.value||60),target:document.getElementById('res-skill')?.value||'',intent:document.getElementById('res-intent')?.value||'',player:GameState.player,world:WorldState,home:home()}));}catch(e){showToast(e.message,'error');return false;}}
  function editor(proposal){const h=proposal||home()||{kind:'temporary',facilities:[]};showModal(`<div class="res-editor"><span class="journal-eyebrow">登记此刻 · 不凭空购置</span><h2>${proposal?'核对正文中的住所变化':'居所档案'}</h2><p>${esc(WorldState.location)} · ${esc(WorldState.specificSpot)}</p>${proposal?`<blockquote>${esc(proposal.evidence)}</blockquote>`:''}<label class="res-field">居所称呼<input id="res-home-name" maxlength="60" value="${esc(h.name||WorldState.specificSpot||'')}" placeholder="为当前落脚处取一个称呼"></label><label class="res-field">居住方式<select id="res-home-kind">${Object.entries(ResidenceCore.kinds).map(([k,v])=>`<option value="${k}" ${h.kind===k?'selected':''}>${v}</option>`).join('')}</select></label><fieldset class="res-facility-checks"><legend>已确认可以使用的设施</legend>${Object.entries(ResidenceCore.facilities).map(([id,title])=>`<label><input type="checkbox" id="res-facility-${id}" ${h.facilities.includes(id)?'checked':''}>${title}</label>`).join('')}</fieldset><label class="res-field">期限、限制与备注<textarea id="res-home-note" rows="3" maxlength="500" placeholder="例如：向导允许借宿一晚；不可使用私人药炉。">${esc(h.note||'')}</textarea></label><p class="res-footnote">仅登记当前故事中真实获得的使用权。登记不扣金币，也不生成设施或物品。</p><button class="res-button primary" onclick="ResidenceUI.save(${proposal?arg(proposal.proposalId):'null'})">确认并保存档案</button></div>`);}
  function review(id){const p=records().proposals.find(p=>p.proposalId===id);if(p)editor(p);else showToast('这条住所建议已不存在','info');}
  async function commit(transform){if(blocked()){showToast('请先结束移动、保存或正文推演','info');return false;}saving=true;
@@ -55,5 +94,5 @@ var ResidenceUI=(function(){
  function invite(){const rels=GameState.player.relationships||[];if(!rels.length){showToast('当前尚无已建立的关系，先去大世界结识人物','info');return;}showModal(`<div class="res-editor"><span class="journal-eyebrow">一封邀约</span><h2>请故人来坐坐</h2><label class="res-field">邀请对象<select id="res-guest">${rels.map((p,i)=>`<option value="${i}">${esc(p.name)}</option>`).join('')}</select></label><p>邀约会写入正文草稿，是否赴约取决于对方意愿、路程和居所权限。</p><button class="res-button primary" onclick="ResidenceUI.sendInvite()">拟定邀请 ↗</button></div>`);}
  function sendInvite(){try{const i=Number(document.getElementById('res-guest').value),person=GameState.player.relationships?.[i];if(!person)throw Error('当前人物关系已变化');if(draft(ResidenceCore.plan({kind:'invite',person:person.name,player:GameState.player,world:WorldState,home:home(),minutes:60})))closeAllModals();}catch(e){showToast(e.message,'error');}}
  async function map(){try{if(blocked())throw Error('请先结束当前行动');const place=typeof PlaceScenes!=='undefined'&&PlaceScenes.resolve(WorldState,GameState.player.exploration);if(!place)return;if(await switchGameView('worldmap',document.getElementById('sidebar-worldmap'))===false)return;if(typeof WorldMapUI==='undefined')throw Error('地图尚未载入，请稍后重试');await WorldMapUI.focus(document.getElementById('game-view-worldmap'),place.id);}catch(e){showToast(e.message,'info');}}
- return {render,map,draft,select,toggleHints,walk,prepare,editor,review,save,dismiss,invite,sendInvite,isBusy:()=>saving,clock};
+ return {render,map,draft,select,showAlchemy,preview,toggleHints,walk,prepare,editor,review,save,dismiss,invite,sendInvite,isBusy:()=>saving,clock};
 })();

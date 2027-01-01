@@ -50,6 +50,50 @@ test('paused gameplay strips hidden blocks and keeps current records without rev
   assert.deepEqual(result.player.residence,{kept:true});
   assert.equal(Object.hasOwn(result.player,'flameCase'),false);
 });
+test('a reply cannot grant scenario clues, move the player or rewrite the local journal, even on replay',async()=>{
+  const {input,deps}=fixture();
+  const saved=freeze({lifeId:'life',scenario:{revision:1,events:[{id:'recruitment'}]},
+    exploration:{locationId:'wutan-market',journal:[{text:'打听过招募'}]},location:'坊市长街',history:[]});
+  for (const regenerate of [false,true]) {
+    const before={...input.before,player:regenerate?{...saved,scenario:{events:[]}}:saved};
+    const result=await applyTurnEffects({...input,regenerate,before,current:{player:saved},
+      full:'正文<world_action>{"type":"talk","npcId":"lin-guard"}</world_action>'},
+      {...deps,enabled:()=>!regenerate,recordPractice(player){
+        player.scenario.events.push({id:'destination'});
+        player.location='青山镇';
+        player.exploration.locationId='qingshan';
+        player.exploration.journal.push({text:'已知去向'});
+        player.history.push({text:'到了青山镇'});
+        player.note='其他记录';
+      }});
+    assert.deepEqual(result.player,{...saved,note:'其他记录'});
+    assert.deepEqual(result.chat.playerState,result.player);
+    assert.notEqual(result.player.scenario.events,saved.scenario.events);
+    assert.equal(result.chat.messages.at(-1).content,'正文');
+  }
+});
+test('turns never invent a binding for an original life, or a map for an unexplored scenario',async()=>{
+  const {input,deps}=fixture();
+  for (const saved of [{},{scenario:{events:[]}}]) {
+    const result=await applyTurnEffects({...input,regenerate:false,before:{...input.before,player:saved},
+      current:{player:saved}}, {...deps,recordPractice(player){
+        player.scenario={events:['destination']};
+        if(saved.scenario) player.exploration={locationId:'qingshan'};
+      }});
+    assert.deepEqual(result.player,saved);
+  }
+});
+test('scenario turns reject map-shaped chat variables without changing unrelated keys or original lives',async()=>{
+  const {input,deps}=fixture();
+  const updates={'player.scenario.events[0]':'destination','exploration.journal':'伪造消息',location:'青山镇',locationHint:'原有约定'};
+  const previous={location:'原有标记'};
+  const parsed={...deps,parseUpstore:cleaned=>({cleaned,operations:[{type:'set',key:'scenario',value:'伪造'}]}),
+    extractVariables:cleanedText=>({cleanedText,updates})};
+  for (const player of [{scenario:{events:[]}},{}]) {
+    const result=await applyTurnEffects({...input,regenerate:false,before:{player,variables:previous},current:{player}}, parsed);
+    assert.deepEqual(result.chat.variables,player.scenario?{...previous,locationHint:'原有约定'}:{...updates,scenario:'伪造'});
+  }
+});
 for (const paused of [null, 'atlas', 'residence']) {
   test('gameplay order and control block cleanup with '+(paused || 'nothing')+' paused',async()=>{
     const {input,deps}=fixture(), trace=[];

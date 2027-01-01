@@ -125,3 +125,18 @@ test('a broken parser cannot publish an undefined reply', async () => {
   const modules = create([{id:'bad', parse:()=>({text:'wrong key'})}]);
   await assert.rejects(modules.settle({text:'正文'}, {}), /解析结果无效.*bad/);
 });
+
+test('a map-only snapshot never routes or settles a scene after the scene switch is turned on', async () => {
+  const host = require('./helpers/game-services.cjs')({
+    GameState:{player:{scenario:{events:[]}},settings:{}},tavernState:{},
+    WorldMapBridge:{promptContext:()=>assert.fail('must not read current facts')}
+  });
+  const scene = {mapOnly:true,mapFacts:'原回合打听到的招募时间'};
+  for (const sceneApi of [undefined,{context:()=>assert.fail('not a scene')}]) {
+    host.SceneDialogue=sceneApi;
+    const prompt=host.TurnRuntime.promptContext({scene});
+    assert.equal(prompt.scene,null);
+    assert.equal(prompt.parts[0],scene.mapFacts);
+  }
+  assert.deepEqual(standard.context({scene},{enabled:()=>false,mapContext:()=>assert.fail()}).parts,[]);
+});

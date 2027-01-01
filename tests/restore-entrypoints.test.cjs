@@ -12,6 +12,10 @@ function harness(){
  const storage=new Map(),records=new Map(),notices=[],confirmations=[],views=[];
  let writable=true,accept=true,failCommit=false,transactions=0;
  const table=name=>({
+  async get(id){return records.get(name+':'+id);},
+  async toArray(){return [...records].filter(([key])=>key.startsWith(name+':')).map(([,record])=>core.clone(record));},
+  async bulkGet(ids){return Promise.all(ids.map(id=>this.get(id)));},
+  async bulkDelete(ids){for(const id of ids)records.delete(name+':'+id);},
   async put(row){records.set(name+':'+row.id,core.clone(row));},
   async bulkPut(rows){for(const row of rows)await this.put(row);}
  });
@@ -51,6 +55,97 @@ function harness(){
   setWritable:value=>{writable=value;},setAccept:value=>{accept=value;},setFailCommit:value=>{failCommit=value;},
   get transactions(){return transactions;}};
 }
+
+function lifeFixture(){
+ const fixture=harness(),{state,records,target}=fixture;
+ const library=state.tavernState;
+ state.LorebookCore=require('../assets/js/lorebook-core.js');
+ state.GameState.settings={activeApi:'device',apis:[{id:'device',url:'http://localhost:1234'}],discordConnected:true,discordAuthCode:'device-only'};
+ state.GameTime={year:1,month:1,day:5,hour:11,minute:5,totalHours:24};
+ state.WorldState.privateLocal='本机世界独有';
+ library.tavernSettings={id:'main',activePresetId:'local-only',pureTextMode:true};
+ library.characterCard={id:'active',name:'本地角色卡',loreCardId:'narrator',lorebookIds:['book'],pausedLorebookIds:[]};
+ library.presets=[{id:'preset',name:'本机预设',settings:{}},{id:'local-only',name:'本机默认',settings:{}}];
+ library.lorebooks=[{id:'book',name:'本机世界书',entries:[]}];
+ for(const key of ['presets','lorebooks'])for(const record of library[key])records.set(key+':'+record.id,core.clone(record));
+ records.set('characterCard:active',core.clone(library.characterCard));
+ const player={name:'旅人',lifeId:'file-life'};
+ const loreEffects=[[JSON.stringify(['book','entry']),{stamp:'stamp',stickyUntil:2,cooldownUntil:3}]];
+ const messages=[{id:'text',role:'user',content:'你好',turnBefore:{player,loreEffects}}];
+ const chat={id:'file-chat',name:'初始会话',lifeId:player.lifeId,playerState:player,messages,loreEffects,variables:{},updatedAt:10,
+  presetId:'preset',lorebookIds:[],characterCard:{id:'active',name:'导入角色卡',loreCardId:'narrator',lorebookIds:['book'],pausedLorebookIds:['book']}};
+ const save=fixture.manager.pack({type:'doupo-save',version:2,scope:'life',lifeVersion:1,id:'file',timestamp:target.timestamp,
+  player,gameTime:{...state.GameTime,day:3},worldState:{location:'新地点'},questSystem:{quests:[],completed:[],failed:[]},economy:{gold:1},studioState:{},openWorldState:{},
+  tavern:{chats:[chat],activeChatId:chat.id,lorebooks:[{id:'book',name:'导入世界书',entries:[{id:'entry',keys:['药'],content:'药铺'}]}],
+   presets:[{id:'preset',name:'导入预设',settings:{}}],settings:{activePresetId:'preset'},activeLorebookIds:['book']},
+  snapshots:[{id:'point',chatId:chat.id,player,messages,loreEffects,gameTime:state.GameTime,worldState:{},economy:{},studioState:{},questSystem:{},openWorldState:{}}]});
+ return {...fixture,save};
+}
+
+test('life import retains this device, isolates narrator assignments and remaps dependencies in every history',async()=>{
+ const {manager,save,state,records,notices}=lifeFixture();
+ const before=core.clone(save),settings=core.clone(state.GameState.settings),library=state.tavernState;
+ assert.equal(save.version,3);
+ assert.equal(await manager.restore(save),true,JSON.stringify(notices));
+ assert.deepEqual(core.clone(save),before);
+ assert.deepEqual(core.clone(state.GameState.settings),settings);
+ assert.equal(library.tavernSettings.pureTextMode,true);
+ assert.equal(library.tavernSettings.activePresetId,'local-only');
+ assert.equal(library.presets[0].name,'本机预设');
+ assert.equal(library.lorebooks[0].name,'本机世界书');
+ assert.equal(state.WorldState.privateLocal,undefined);
+ assert.equal(records.get('characterCard:active').name,'本地角色卡');
+ assert.equal(library.characterCard.name,'本地角色卡');
+ assert.equal(records.get('lorebooks:book').name,'本机世界书');
+ assert.equal(records.get('presets:preset').name,'本机预设');
+ assert.equal(records.get('chats:chat-one').lifeId,'life-one');
+ const chat=records.get('chats:file-chat'),card=chat.characterCard;
+ assert.notEqual(card.loreCardId,'narrator');
+ assert.equal(records.get('presets:'+chat.presetId).name,'导入预设');
+ const [bookId]=card.lorebookIds;
+ assert.deepEqual(card.pausedLorebookIds,[bookId]);
+ assert.equal(records.get('lorebooks:'+bookId).name,'导入世界书');
+ const point=state.TimeRewind.snapshots[0];
+ for(const row of [chat,point,chat.messages[0].turnBefore,point.messages[0].turnBefore]){
+  assert.equal(row.loreEffects[0][0],JSON.stringify([bookId,'entry']));
+ }
+ const migrated=state.LorebookCore.cardAssignments(library.characterCard,library.chats,library.lorebooks,()=>assert.fail('no new aliases on reload'));
+ assert.equal(migrated.chats.length,0);
+});
+
+test('life restoration replaces same-life chats atomically and keeps other lives on success and failure',async()=>{
+ const {manager,save,state,records,notices,setFailCommit}=lifeFixture();
+ const future={id:'future',lifeId:save.player.lifeId,messages:[],updatedAt:30};
+ state.GameState.player=core.clone(save.player);
+ state.tavernState.activeChatId=future.id;
+ state.tavernState.chats.push(future);
+ records.set('chats:future',core.clone(future));
+ const before=core.clone([...records]);
+ setFailCommit(true);
+ assert.equal(await manager.restore(save),false);
+ assert.deepEqual([...records],before);
+ assert.ok(state.tavernState.chats.includes(future));
+ setFailCommit(false);
+ assert.equal(await manager.restore(save),true,JSON.stringify(notices));
+ assert.equal(records.has('chats:future'),false);
+ assert.equal(records.has('chats:chat-one'),true);
+ assert.equal(state.tavernState.chats.some(chat=>chat.id==='future'),false);
+ assert.ok(manager.read().find(row=>row.recoveryBeforeLoad).tavern.chats.some(chat=>chat.id==='future'));
+});
+
+test('life import refuses a foreign chat ID, an inactive branch or an unexpected database collision',async()=>{
+ for(const [id,lifeId,hidden] of [['file-chat','different',false],['branch','file-life',false],['file-chat','different',true],['branch','file-life',true]]){
+  const {manager,save,state,records,notices}=lifeFixture();
+  const collision={id,lifeId,messages:[]};
+  if(!hidden)state.tavernState.chats.push(collision);
+  records.set('chats:'+id,collision);
+  const before=core.clone([...records]);
+  assert.equal(await manager.restore(save),false);
+  assert.match(notices.at(-1).message,/已有|冲突|其他人生|另一人生/);
+  assert.deepEqual([...records],before);
+  assert.equal(state.GameState.player.lifeId,'life-one');
+ }
+});
 
 test('direct backup restoration saves the complete current life before overwriting matching chat IDs',async()=>{
  const h=harness(),{state,manager,target,records}=h;

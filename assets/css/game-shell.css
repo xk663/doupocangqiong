@@ -87,7 +87,10 @@ body:not([data-booting="true"]) #boot-screen { display:none; }
 }
 
 .sidebar-group { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.sidebar-group-main { flex: 1 0 auto; }
+.sidebar-group-main { flex: none; }
+.sidebar-group-extra { flex: 1 0 auto; }
+#game-sidebar #sidebar-more { display:none }
+#sidebar-more-panel { display:contents }
 .sidebar-group-system { padding-top: var(--space-3); border-top: 1px solid #d4c59830; }
 .sidebar-divider { display: block; height: 1px; margin: 6px 14px; background: linear-gradient(90deg, transparent, #d4c5984d, transparent); }
 
@@ -214,7 +217,7 @@ body:not([data-booting="true"]) #boot-screen { display:none; }
   #game-sidebar .sidebar-btn.active::before { left:-7px }
 }
 
-/* 不依赖折叠按钮，DOM 和焦点顺序始终是主导航、系统操作、正文。 */
+/* 横向工具栏，宽度不足时再折叠次要入口。 */
 @media(max-width:700px), (orientation:landscape) and (max-height:500px) {
   #view-game.active { flex-direction:column-reverse }
   #game-sidebar {
@@ -224,7 +227,8 @@ body:not([data-booting="true"]) #boot-screen { display:none; }
   }
   .sidebar-brand,.sidebar-divider { display:none }
   .sidebar-group { flex:1 1 0; flex-direction:row; gap:2px }
-  .sidebar-group-main { flex-grow:7 }
+  .sidebar-group-main { flex-grow:4 }
+  .sidebar-group-extra { flex-grow:3 }
   .sidebar-group-system { flex-grow:3; padding:0 0 0 5px; border-top:0; border-left:1px solid var(--night-line) }
   #game-sidebar .sidebar-btn {
     flex:1 1 0; min-width:0; width:auto; flex-direction:column; gap:3px;
@@ -236,13 +240,6 @@ body:not([data-booting="true"]) #boot-screen { display:none; }
   #game-sidebar .sidebar-btn:focus-visible { outline-offset:-2px }
   #game-sidebar .sidebar-btn.active:focus-visible { outline-color:var(--on-gold) }
 }
-@media(max-width:499px) {
-  #game-sidebar { flex-direction:column; gap:3px; padding-inline:4px; padding-bottom:env(safe-area-inset-bottom,0px) }
-  .sidebar-group { flex:auto; gap:0 }
-  .sidebar-group-system { padding:0; border:0; border-top:1px solid var(--night-line) }
-  #game-sidebar .sidebar-group-system .sidebar-btn { flex-direction:row; gap:7px; padding:0 }
-  #game-sidebar .sidebar-group-system svg { width:16px; height:16px }
-}
 @media(orientation:landscape) and (max-height:500px) {
   #view-game.active { flex-direction:column }
   #game-sidebar { padding-block:3px; border-top:0; border-bottom:1px solid var(--night-line) }
@@ -252,11 +249,27 @@ body:not([data-booting="true"]) #boot-screen { display:none; }
 @media(orientation:landscape) and (max-height:500px) and (min-width:760px) {
   #game-sidebar .sidebar-btn { flex-direction:row; gap:5px }
 }
-@media(max-height:500px) and (any-pointer:coarse) {
-  body.keyboard-active #game-sidebar .sidebar-label { display:none }
-  body.keyboard-active .tavern-heading {display:none}
-  body.keyboard-active .tavern-input {height:var(--tap-touch)}
+@media(max-width:499px) {
+  #game-sidebar { overflow:visible; gap:2px; padding-block:3px max(3px,env(safe-area-inset-bottom)) }
+  #game-sidebar .sidebar-group-main { display:contents }
+  #game-sidebar .sidebar-btn { padding-block:3px; gap:2px }
+  #game-sidebar #sidebar-more { display:flex }
+  #sidebar-more-panel { display:none }
+  #sidebar-more[aria-expanded=true] + #sidebar-more-panel {
+    display:grid; position:absolute; inset:auto 6px calc(100% + 4px);
+    max-height:calc(100dvh - 76px - env(safe-area-inset-bottom)); overflow:auto;
+    padding:8px; gap:6px; background:var(--night-2); color:var(--night-ink);
+    border:1px solid var(--night-line-strong); border-radius:var(--radius-card); box-shadow:var(--shadow-float);
+  }
+  #sidebar-more-panel .sidebar-group-system { padding:6px 0 0; border:0; border-top:1px solid var(--night-line) }
+  #game-sidebar #sidebar-more-panel .sidebar-btn { flex-direction:row; gap:6px }
+  #game-sidebar #sidebar-more[aria-expanded=true],
+  #game-sidebar:has(#sidebar-more-panel .active) #sidebar-more { background:#ffffff14; color:var(--gold-1); border-color:var(--night-line-strong) }
+  @media(orientation:landscape) {
+    #sidebar-more[aria-expanded=true] + #sidebar-more-panel { top:calc(100% + 4px); bottom:auto }
+  }
 }
+body.keyboard-active #game-sidebar { display:none }
 
 /* 通知避开手机底部导航和创角操作栏。 */
 #notifications-container {
@@ -312,8 +325,9 @@ body:not([data-booting="true"]) #boot-screen { display:none; }
   #notifications-container { top: auto; right: auto; left: 50%; bottom: max(84px, calc(env(safe-area-inset-bottom) + 84px)); transform: translateX(-50%); align-items: stretch; width: min(420px, calc(100vw - 24px)); }
   @keyframes toast-in { from { transform: translateY(6px); opacity: 0; } to { transform: none; opacity: 1; } }
 }
-@media(max-width:499px) {
-  #view-game.active ~ #notifications-container { bottom:calc(112px + env(safe-area-inset-bottom)) }
+@media(max-width:700px), (max-height:500px) {
+  body:not(.keyboard-active) #view-game.active ~ #notifications-container {top:max(62px,env(safe-area-inset-top));bottom:auto}
+  #notifications-container .toast {pointer-events:none}
 }
 @media (prefers-reduced-motion: reduce) {
   #game-sidebar .sidebar-btn, .toast { transition: none; animation: none; }

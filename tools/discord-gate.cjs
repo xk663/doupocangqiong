@@ -3,7 +3,7 @@
 const {randomBytes,createHmac}=require('node:crypto');
 const access=require('./discord-access.cjs');
 const {createMemoryStore}=require('./discord-session-store.cjs');
-const {validSession}=require('./session-record.cjs');
+const {validSession,MAX_SESSION_MS}=require('./session-record.cjs');
 const {clientAddress,trustedProxyConfiguration}=require('./client-address.cjs');
 const {emit,context}=require('./backend-observability.cjs');
 const {HISTORY_PATH}=require('./presence.cjs');
@@ -240,7 +240,7 @@ ${canLogin ? '<form method="post" action="/auth/discord/login"><button type="sub
     if(!snowflake(user?.id))throw new DiscordFailure('identity');
     const result=await access.verify({accessToken:token.access_token,requirements,userId:user.id,fetcher,signal:context.getStore()?.authSignal});
     if(!result.allowed)return redirect(res,'/auth/discord/denied?reason='+encodeURIComponent(reasons[result.reason]?result.reason:'unavailable')),true;
-    const id=random(),seconds=Math.min(3600,Math.floor(token.expires_in));
+    const id=random(),seconds=Math.min(MAX_SESSION_MS/1000,Math.floor(token.expires_in));
     if(seconds<1)throw new DiscordFailure('token');
     const old=readCookie(req,sessionName);
     if(opaque(old))await removeSession(old);

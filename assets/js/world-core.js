@@ -1,4 +1,4 @@
-(function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory(require('./world-navigation.js'));else root.WorldCore=factory(root.WorldNavigation);})(typeof globalThis!=='undefined'?globalThis:this,function(Nav){
+(function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory(require('./world-navigation.js'),require('./content-pack-core.js'));else root.WorldCore=factory(root.WorldNavigation,root.ContentPackCore);})(typeof globalThis!=='undefined'?globalThis:this,function(Nav,packs){
  'use strict';
  const clone=x=>JSON.parse(JSON.stringify(x));
  const finite=(v,f=0)=>Number.isFinite(Number(v))?Number(v):f;
@@ -72,6 +72,7 @@
   t.day=Math.max(1,Math.floor(finite(t.day,1)))+Math.floor(t.hour/24);t.hour%=24;
   t.month=Math.max(1,Math.floor(finite(t.month,1)))+Math.floor((t.day-1)/30);t.day=(t.day-1)%30+1;
   t.year=Math.max(1,Math.floor(finite(t.year,1)))+Math.floor((t.month-1)/12);t.month=(t.month-1)%12+1;t.totalHours=finite(t.totalHours)+hours;
+  if(ctx.player?.scenario?.dailyEvents?.length)ctx.player=packs.atScenarioTime(ctx.player,t);
  }
  function gate(data,s,id,player){const n=node(data,id);if(!n)return '地点不存在';if(!s.discovered.includes(id))return '尚未获得地点线索';if(n.lateOnly)return '属于终局之后的时间层，当前未开放';if(rank(player.realm)<(n.minRank||0))return '该入口需要更高境界与进入条件';return '';}
  function path(data,s,from,to,player){
@@ -121,11 +122,61 @@
   let low=0,high=1;for(let i=0;i<24;i++){const mid=(low+high)/2;if(estimate(mid).ok)low=mid;else high=mid;}
   const affordable=estimate(low);return affordable.ok&&affordable.length>=.15?{...affordable,limited:true,limitReason:trip.reason}:trip;
  }
+ function scenarioDefinition(saved){
+  if(saved===undefined)return null;
+  if(!packs)throw Error('剧本内容包尚未载入，请恢复原版内容包。');
+  return packs.resolveScenario(saved);
+ }
+ function resolveNpcSchedule(data,ctx,npcId){
+  const npc=data.npcs.find(person=>person.id===npcId);
+  if(!npc)throw Error('地图人物不存在');
+  const saved=ctx.player?.scenario,definition=scenarioDefinition(saved);
+  const time=ctx.gameTime;
+  if(!definition?.npcIds.includes(npcId)){
+   const hour=finite(time.hour,8);
+   return {locationId:hour>=6&&hour<20?npc.day:npc.night};
+  }
+  const day=packs.scenarioDay(time);
+  if(!Number.isInteger(time.hour)||time.hour<0||time.hour>23||!Number.isInteger(time.minute)||time.minute<0||time.minute>59)
+   throw Error('剧本时刻无效，请核对存档。');
+  const minute=time.hour*60+time.minute;
+  const active=slot=>slot.npcId===npcId&&slot.start<=minute&&minute<slot.end;
+  const locationId=definition.schedule.find(active).placeId;
+  if(node(data,locationId)?.scene!==npc.scene)throw Error('剧本人物所在地点缺失，请恢复地图。');
+  const event=definition.events.find(row=>row.action==='talk'&&row.placeId===locationId&&active(row)&&
+   !saved.dailyEvents?.some(record=>record.revision===saved.revision&&record.day===day&&record.npcId===npcId&&record.id===row.id));
+  return {locationId,day,talkEventId:event?.id};
+ }
  function nearbyNpcs(data,ctx){
-  const root=rootOf(data,ctx.state.locationId),day=finite(ctx.gameTime.hour,8)>=6&&finite(ctx.gameTime.hour,8)<20;
-  return data.npcs.filter(n=>n.scene===root).map(n=>({...n,locationId:day?n.day:n.night,available:(()=>{const location=node(data,day?n.day:n.night),pose=Nav.position(data,ctx.state);return pose.sceneId===n.scene&&Nav.distance(pose,location)<=5;})()}));
+  const root=rootOf(data,ctx.state.locationId),pose=Nav.position(data,ctx.state);
+  return data.npcs.filter(npc=>npc.scene===root).map(npc=>{
+   const {locationId}=resolveNpcSchedule(data,ctx,npc.id);
+   return {...npc,locationId,available:pose.sceneId===npc.scene&&Nav.distance(pose,node(data,locationId))<=5};
+  });
  }
  function currentNpc(data,ctx,id){const npc=nearbyNpcs(data,ctx).find(n=>n.id===id&&n.available);if(!npc)throw Error('先到达人物所在位置，再进行互动');return npc;}
+ function talkClue(data,ctx,npcId){
+  if(ctx.player.scenario===undefined)return '';
+  const {talkEventId,day}=resolveNpcSchedule(data,ctx,npcId);
+  if(!talkEventId)return '';
+  ctx.player=packs.atScenarioTime(ctx.player,ctx.gameTime);
+  const saved=ctx.player.scenario;
+  const event=scenarioDefinition(saved).events.find(row=>row.id===talkEventId);
+  const record={id:event.id,npcId,revision:saved.revision,day};
+  saved.dailyEvents=[...(saved.dailyEvents||[]),record];
+  if(!saved.events.some(first=>first.id===event.id))saved.events.push({...record});
+  return event.content;
+ }
+ function scenarioClues(player){
+  const saved=player.scenario,definition=scenarioDefinition(saved);
+  if(!definition)return [];
+  return saved.events.map(record=>definition.events.find(event=>event.id===record.id).content);
+ }
+ function journalView(ctx){
+  const recent=ctx.state.journal.slice(-5).map(entry=>entry.text);
+  const clues=scenarioClues(ctx.player).filter(clue=>!recent.some(text=>text.includes(clue)));
+  return {recent,clues};
+ }
  function syncQuests(ctx){
   const make=q=>({id:q.id,name:q.name,desc:q.kind==='herbs'?'交付3份低阶药材':'到访目的地并回到委托人处交付',reward:q.kind==='herbs'?'12金币':'8金币',difficulty:'地方委托',source:'world-map'});
   const q=ctx.questSystem;
@@ -192,7 +243,14 @@
    const comfortable=['city','town','inn','market','academy'].includes(here.type)&&Nav.distance(restingPose,restingSpot)<=4,price=comfortable?2:0;
    if(finite(ctx.economy.gold)<price)throw Error('金币不足，可在野外扎营或出售物资');ctx.economy.gold-=price;advance(ctx,comfortable?6:8);s.vigor=Math.min(100,s.vigor+(comfortable?65:40));message=comfortable?'在'+here.name+'歇息6小时，支付2金币，恢复65点行旅精力。':'在'+(s.pose.sceneId==='world'&&!Nav.arrival(data,s,'world',s.pose)?'大陆旷野':here.name)+'扎营8小时，恢复40点行旅精力。';log(s,'rest',message);
   }else if(action.type==='talk'){
-   const npc=currentNpc(data,ctx,action.npcId);advance(ctx,.25);s.trust[npc.id]=Math.min(100,(s.trust[npc.id]||0)+1);discover(s,npc.rumor);message=npc.name+'：'+(revisit(s,npc)||npc.topic);log(s,'talk',message);
+   const npc=currentNpc(data,ctx,action.npcId);
+   const clue=talkClue(data,ctx,npc.id);
+   advance(ctx,.25);
+   s.trust[npc.id]=Math.min(100,(s.trust[npc.id]||0)+1);
+   discover(s,npc.rumor);
+   const prior=revisit(s,npc);
+   message=clue&&!prior?clue:npc.name+'：'+(prior||npc.topic)+(clue?' '+clue:'');
+   log(s,'talk',message);
   }else if(action.type==='buy'||action.type==='sell'){
    const npc=currentNpc(data,ctx,action.npcId);if(!npc.shop)throw Error('此人不经营物资');const item=data.trade.find(x=>x.id===action.itemId);const qty=Number(action.qty||1);if(!item||!Number.isInteger(qty)||qty<1||qty>10)throw Error('交易数量无效');
    if(action.type==='buy'){const price=item.price*qty;if(finite(ctx.economy.gold)<price)throw Error('金币不足');ctx.economy.gold-=price;addItem(ctx,item.name,qty,item.icon);message='向'+npc.name+'购买'+item.name+'×'+qty+'，支付'+price+'金币。';}
@@ -217,7 +275,12 @@
   const s=ctx.state;if(!s)return '';const here=node(data,s.locationId);if(!here)return '';
   const npcs=nearbyNpcs(data,ctx).filter(n=>n.available).map(n=>n.name+'（'+n.role+'，原创地方人物，ID:'+n.id+'）').join('、');
   const currentRoot=rootOf(data,s.locationId),known=s.discovered.filter(id=>node(data,id)),local=known.filter(id=>rootOf(data,id)===currentRoot),contextIds=unique(local.concat(known.filter(id=>Nav.publicLandmark(node(data,id))))).slice(0,18);
-  return '【地图已确认事实】\n地图形象：'+Nav.avatar(ctx.player.gender,s.avatarId).name+'（仅外观，不获得原著身份、能力或关系）；移动方式：'+Nav.forms[s.movementMode||'walk'].name+'\n当前位置：'+(ctx.worldState.specificSpot||here.name)+'；环境：'+here.desc+(ctx.travelResourcesEnabled===false?'\n地图行旅资源消耗暂已停用；移动不要求或扣除体力、金币、干粮、水囊。':('\n行旅精力：'+s.vigor+'/100；金币：'+finite(ctx.economy.gold)+'；干粮：'+inventoryCount(ctx,'干粮')+'；水囊：'+inventoryCount(ctx,'水囊')))+'\n附近可交谈人物：'+(npcs||'尚无已知人物')+'\n近期经历：'+s.journal.slice(-5).map(e=>e.text).join('；')+'\n已发现地点：'+contextIds.map(id=>node(data,id).name+'('+id+')').join('、')+'\n地图位置、物品、金币、委托结算以程序记录为准。叙事不可自动更改地图状态；秘密地点只按已获得线索提及。新增对话事实不等于已经执行旅行或交易。';
+  const {recent,clues}=journalView(ctx);
+  const time=ctx.gameTime;
+  const scenario=ctx.player.scenario===undefined?'':'\n地图时刻：'+time.year+'年'+time.month+'月'+time.day+'日 '+String(time.hour).padStart(2,'0')+':'+String(time.minute).padStart(2,'0')+
+   (clues.length?'\n手札线索：'+clues.join(' '):'')+
+   '\n剧本线索仅由玩家在地图当面打听后确认。只依据已确认的记录回应，不得用正文、变量或行动建议授予线索或改变人物位置。';
+  return '【地图已确认事实】\n地图形象：'+Nav.avatar(ctx.player.gender,s.avatarId).name+'（仅外观，不获得原著身份、能力或关系）；移动方式：'+Nav.forms[s.movementMode||'walk'].name+'\n当前位置：'+(ctx.worldState.specificSpot||here.name)+'；环境：'+here.desc+(ctx.travelResourcesEnabled===false?'\n地图行旅资源消耗暂已停用；移动不要求或扣除体力、金币、干粮、水囊。':('\n行旅精力：'+s.vigor+'/100；金币：'+finite(ctx.economy.gold)+'；干粮：'+inventoryCount(ctx,'干粮')+'；水囊：'+inventoryCount(ctx,'水囊')))+'\n附近可交谈人物：'+(npcs||'尚无已知人物')+'\n近期经历：'+recent.join('；')+scenario+'\n已发现地点：'+contextIds.map(id=>node(data,id).name+'('+id+')').join('、')+'\n地图位置、物品、金币、委托结算以程序记录为准。叙事不可自动更改地图状态；秘密地点只按已获得线索提及。新增对话事实不等于已经执行旅行或交易。';
  }
  function proposal(data,ctx,text){
   const match=String(text).match(/<world_action>\s*([\s\S]{1,500}?)\s*<\/world_action>/i);if(!match)return null;
@@ -228,5 +291,5 @@
   if(a.type==='talk'){if(!nearbyNpcs(data,ctx).some(n=>n.id===a.npcId&&n.available))return null;return {type:'talk',npcId:a.npcId};}
   return {type:a.type};
  }
- return {clone,hash,rank,node,rootOf,initial,normalize,inferLocation,inventoryCount,plan,walkPlan,roamPlan,nearbyNpcs,transition,promptContext,proposal,gate,advance,revisit};
+ return {clone,hash,rank,node,rootOf,initial,normalize,inferLocation,inventoryCount,plan,walkPlan,roamPlan,resolveNpcSchedule,nearbyNpcs,scenarioClues,journalView,transition,promptContext,proposal,gate,advance,revisit};
 });

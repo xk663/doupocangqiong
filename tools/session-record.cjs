@@ -1,6 +1,6 @@
 'use strict';
 
-const MAX_SESSION_MS = 3_600_000;
+const MAX_SESSION_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_RETRY_MS = 300_000;
 function validSession(value, now = Date.now()) {
  if (!value || Array.isArray(value) || typeof value !== 'object') return false;

@@ -20,7 +20,7 @@ var FeatureRuntime = (function () {
       scripts:['residence-art','residence-ui','journey-notes',...scenes],
       styles:['residence','world-regions','place-scenes']},
     {id:'atlas', name:'异火与美人名录',
-      scripts:['beauty-art','journey-notes','flame-ui'], styles:['flame-atlas','beauty-art']},
+      scripts:['beauty-art','flame-motion','journey-notes','flame-archive','flame-trail','flame-refinement','flame-fusion','flame-ui'], styles:['flame-atlas','flame-fusion','beauty-art']},
     {id:'progression', name:'委托与规则修炼',
       scripts:['cultivation-ui','wutan-journey-ui','progression-runtime'], styles:['cultivation','wutan-journey']}
   ];

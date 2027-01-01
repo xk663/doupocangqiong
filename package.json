@@ -8,6 +8,7 @@
     "start": "node tools/serve.cjs",
     "start:auth": "node --env-file=.env.discord tools/serve-discord.cjs",
     "test": "node --test tests/*.test.cjs",
+    "test:scenarios": "node tests/scenario.browser.cjs",
     "test:backend": "node --test tests/backend-*.test.cjs tests/discord-access.test.cjs tests/discord-gate.test.cjs tests/gemini-relay.test.cjs",
     "test:redis": "node --test tests/integration/redis.integration.cjs",
     "check:release": "node tools/release.cjs --require-tracked",
@@ -20,6 +21,7 @@
   "dependencies": {},
   "devDependencies": {
     "esbuild": "0.25.12",
+    "playwright": "1.64.0",
     "typescript": "5.9.3"
   }
 }

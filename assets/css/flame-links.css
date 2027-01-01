@@ -1,0 +1,42 @@
+/* Same ink and paper as the host notebook, including dark and high-contrast themes. */
+.use-card,.use-note {
+  min-width:0;
+  max-width:100%;
+  box-sizing:border-box;
+  overflow-wrap:anywhere;
+  font-size:14px;
+  line-height:1.75;
+  color:var(--ink,var(--text-body));
+  margin:14px 0;
+  padding:14px 16px;
+  border:1px solid color-mix(in srgb,currentColor 18%,transparent);
+  border-radius:10px;
+  background:color-mix(in srgb,var(--accent-green,#458575) 6%,transparent);
+}
+.use-card h3 {margin:0 0 10px;font:600 18px/1.5 var(--font-serif,serif)}
+.use-card p,.use-note p {margin:6px 0;line-height:1.7}
+.use-card article,.use-line {padding:8px 0;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent)}
+.use-card summary,.use-note summary {cursor:pointer;padding:4px 0;font-weight:600}
+.use-card small,.use-note small {color:var(--text-muted);font-size:13px}
+.use-card .use-link,.use-note .use-link {
+  color:var(--accent-green,#367259);
+  font:inherit;
+  font-weight:600;
+  line-height:1.6;
+  padding:6px 4px;
+  margin:0 8px 0 0;
+  background:none;
+  cursor:pointer;
+  border:0;
+  min-height:36px;
+}
+.use-link:hover,.use-link:focus-visible {text-decoration:underline}
+.use-link:disabled {opacity:.55;cursor:default}
+.use-card select,#res-fire,#res-recipe {display:block;min-width:0;width:100%;max-width:100%;padding:9px;box-sizing:border-box;font:inherit;text-overflow:ellipsis;border-radius:7px}
+.people-card-body .use-note {padding:8px 10px;margin:6px 0}
+.people-card-body .use-note p {display:block;max-height:none}
+@media(max-width:650px){
+  .use-card,.use-note {padding:10px 12px}
+  .use-card .use-link,.use-note .use-link {min-height:42px}
+  .use-line span {display:block}
+}

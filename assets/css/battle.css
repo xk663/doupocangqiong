@@ -12,10 +12,10 @@
 #battle-banner>div{flex:1;min-width:min(100%,220px)}
 #battle-banner q{display:block;max-height:3.3em;overflow:auto;margin-top:3px;font-size:13px;line-height:1.6}
 #battle-banner small,.battle-settings small{display:block;color:var(--bp-muted);font-size:13px;line-height:1.6}
-#battle-banner button,.battle-settings button,.battle-modal-bar button{margin:0;padding:8px 12px;border:1px solid var(--bp-rule,#45616a);border-radius:6px;background:transparent;color:inherit;cursor:pointer;font:inherit;min-height:38px}
+#battle-banner button,.battle-settings button,.battle-modal-bar button{margin:0;padding:8px 12px;border:1px solid var(--bp-rule,#45616a);border-radius:6px;background:transparent;color:inherit;cursor:pointer;font:inherit;min-height:44px;min-width:44px}
 .battle-settings button:hover:enabled,#battle-banner button:hover:enabled{border-color:currentColor}
 .battle-settings button:disabled,#battle-banner button:disabled{opacity:.5;cursor:default}
-.battle-settings button[aria-pressed=true],#battle-save,#battle-banner button:first-of-type{background:var(--bp-primary);color:var(--bp-accent);border-color:transparent}
+.battle-settings button[aria-pressed=true],#battle-save:enabled,#battle-banner button:first-of-type{background:var(--bp-primary);color:var(--bp-accent);border-color:transparent}
 .battle-overlay[open]{position:fixed;inset:0;margin:0;padding:0;border:0;width:100%;height:100dvh;max-width:none;max-height:none;overflow:hidden;background:#0b1829;display:flex;flex-direction:column;color:#f5e8ce}
 .battle-modal-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px max(12px,env(safe-area-inset-right)) 4px max(12px,env(safe-area-inset-left));padding-top:max(4px,env(safe-area-inset-top));font:14px/1.5 system-ui,sans-serif;border-bottom:1px solid #3b5061}
 .battle-modal-bar strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -23,41 +23,98 @@
 .battle-overlay iframe{width:100%;flex:1;min-height:0;border:0}
 body:has(.battle-overlay[open]){overflow:hidden}
 .battle-settings{container-type:inline-size;max-width:840px;margin:auto;font:14px/1.6 "Microsoft YaHei",system-ui,sans-serif}
-.battle-settings header{display:block;position:relative;isolation:isolate;padding:22px 6%;border-radius:12px;background:#0a192a;color:#fcecd1;overflow:hidden}
-.battle-settings header:before{content:"";position:absolute;inset:0 0 0 22%;background:url('../battle/rehearsal.svg') right center / contain no-repeat;z-index:-2}
-.battle-settings header:after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,#0a192a 16%,transparent 64%);z-index:-1}
-.battle-settings h2,.battle-settings h3,.battle-settings h4{margin:0;font-family:"Songti SC","STSong","SimSun",serif;font-weight:700;letter-spacing:.1em;color:inherit}
-.battle-settings h2{font-size:30px}
-.battle-settings h3{font-size:19px;margin-bottom:10px}
-.battle-settings header p{font-size:13px;color:#deebef;margin:3px 0 16px}
-#battle-practice{color:#112333;background:#edcb90;border-color:transparent;font-weight:700;padding:8px 15px}
-.battle-settings label,.battle-settings .bp-speed,.battle-settings footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;padding:10px 0}
+.battle-settings :focus-visible,.battle-modal-bar button:focus-visible,#battle-banner button:focus-visible{outline:3px solid var(--focus-paper,#b98946);outline-offset:2px}
+.battle-settings header{
+ position:relative;isolation:isolate;display:block;overflow:hidden;padding:18px 4.4%;border-radius:14px;
+ background:radial-gradient(ellipse at 72% 110%,#284152,transparent 63%),linear-gradient(115deg,#10283a,#0a1727 56%,#151a2b);
+ color:#fcecd1;box-shadow:inset 0 0 0 1px #bba57442
+}
+.battle-settings header:before{content:"";position:absolute;inset:0 -4% 0 29%;background:url('../battle/rehearsal.svg') center bottom / contain no-repeat;z-index:-2}
+.battle-settings header:after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,#0a192a 7%,#0a192ac9 29%,transparent 51%);z-index:-1}
+.battle-settings h2,.battle-settings h3,.battle-settings h4{margin:0;font-family:var(--font-serif,"Songti SC","SimSun",serif);font-weight:700;color:inherit}
+.bp-kicker{display:flex;align-items:center;gap:10px;font-size:13px;color:#edcc96;letter-spacing:.16em}
+.bp-kicker:before{content:"";width:24px;border-top:1px solid}
+.battle-settings h2{font-size:clamp(25px,4.1cqi,36px);letter-spacing:.06em;line-height:1.45;margin:3px 0}
+.bp-duel>div{display:flex;flex-wrap:wrap;gap:2px 1.1em;font-size:13px;color:#e5eef4;margin-bottom:14px}
+.bp-duel b{font-size:16px;color:#8aeddf}
+.bp-duel span+span b{color:#ffb49b}
+#battle-practice{display:inline-flex;align-items:center;justify-content:center;gap:14px;color:#142333;background:linear-gradient(115deg,#ffe7b4,#ebbd77);border-color:#ffdda2;font-weight:700;font-size:16px;padding:7px 20px;letter-spacing:.07em}
+#battle-practice:hover{filter:brightness(1.09)}
+.battle-settings header small{color:#d2e1e7;margin-top:6px;font-size:12px}
+.battle-settings label,.battle-settings .bp-speed,.battle-settings footer{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 0}
+.battle-settings label{cursor:pointer;min-height:48px}
 .battle-settings label span{flex:1}
-.battle-settings>label{padding:18px 0}
-.battle-settings input[type=checkbox]{appearance:none;position:relative;cursor:pointer;background:#788786;width:42px;min-width:42px;height:24px;border:none;border-radius:20px;margin:0}
-.battle-settings input[type=checkbox]:before{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:white}
-.battle-settings input:checked[type=checkbox]{background:var(--bp-primary)}
-.battle-settings input:checked[type=checkbox]:before{left:21px;background:var(--bp-accent)}
+.battle-settings>label{padding:12px 0;font-size:16px}
+.battle-settings input[type=checkbox]{appearance:none;position:relative;cursor:pointer;background:transparent;width:44px;min-width:44px;height:44px;border:0;margin:0}
+.battle-settings input[type=checkbox]:before,.battle-settings input[type=checkbox]:after{content:"";position:absolute;top:10px;left:0;width:44px;height:24px;border-radius:20px;background:#748484}
+.battle-settings input[type=checkbox]:after{top:13px;left:3px;width:18px;height:18px;background:white}
+.battle-settings input:checked[type=checkbox]:before{background:var(--bp-primary)}
+.battle-settings input:checked[type=checkbox]:after{left:23px;background:var(--bp-accent)}
 .battle-settings input:disabled{opacity:.65}
-.bp-columns{display:grid;grid-template-columns:1fr 1fr;gap:6%;padding:18px 0;border-block:1px solid var(--bp-rule)}
+#bp-pending{margin-bottom:14px;color:var(--bp-muted)}
+#bp-pending button{margin-left:8px}
+.bp-columns{display:grid;grid-template-columns:1.05fr 1fr;gap:5%;padding:14px 0 4px;border-block:1px solid var(--bp-rule)}
 .bp-columns section{min-width:0}
-.bp-options{display:flex;gap:4px}
-.bp-options button{flex:1;padding:5px;min-width:42px}
+.battle-settings h3{font-size:19px;letter-spacing:.08em;margin:0 0 10px;display:flex;align-items:center;gap:10px}
+.battle-settings h3:before{content:"";width:7px;height:7px;border:1px solid var(--gold-ink,#ae854a);transform:rotate(45deg);margin-left:2px}
+.bp-options{display:flex;gap:6px}
+.bp-options button{flex:1;padding:5px 3px;min-width:44px}
 .bp-speed .bp-options{flex:1;max-width:190px}
-.battle-settings details{border-bottom:1px solid var(--bp-rule);padding:14px 0;font-size:13px}
-.battle-settings summary{cursor:pointer;font-weight:600}
+.bp-modes button{padding:3px 3px 6px;background:var(--bp-bg);font-weight:600;border-radius:9px}
+.bp-modes button[aria-pressed=true]{color:var(--bp-primary);background:var(--bp-bg);border-color:currentColor;box-shadow:inset 0 0 0 1px currentColor}
+.bp-modes span{display:block;overflow:hidden;border-radius:6px;background:radial-gradient(ellipse at 61% 50%,#235169,#081829);margin-bottom:4px}
+.bp-modes svg{display:block;width:100%;height:38px}
+.bp-modes [data-value=static] :is(.bp-sparks,.bp-wake),.bp-modes [data-value=simple] .bp-sparks{display:none}
+.bp-modes small{font-weight:400;font-size:12px;line-height:1.4}
+.bp-vitals{margin-top:10px;padding:12px 14px;background:var(--bp-bg);border-left:2px solid var(--bp-rule)}
+.battle-settings details{border-bottom:1px solid var(--bp-rule);padding:2px 0;font-size:13px}
+.battle-settings summary{cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;min-height:44px;padding:6px 0;list-style:none}
+.battle-settings summary::-webkit-details-marker{display:none}
+.battle-settings summary:before{content:"";width:7px;height:7px;border:solid var(--bp-primary);border-width:1.5px 1.5px 0 0;transform:rotate(45deg);margin-left:2px}
+.battle-settings details[open] summary:before{transform:rotate(135deg)}
+.battle-settings summary b{font-size:15px}
+.bp-known{flex:1 1 132px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--bp-muted)}
+.battle-settings summary strong{color:var(--gold-ink,#97562b)}
+.battle-settings summary strong:empty{display:none}
 .battle-settings h4{font-size:16px;margin-top:14px}
 .battle-settings article{padding:10px;background:var(--bp-bg);margin:6px 0}
 .battle-settings article button{margin:4px 6px 0 0}
 .battle-settings article p{color:var(--bp-muted);margin:4px 0}
-.battle-settings footer{padding:16px 0}
-@container(max-width:535px){
+.bp-forge p,.bp-forge small{margin:.6em 0;display:block}
+.bp-forge label[hidden]{display:none}
+.bp-forge select,.skill-forge select{font:inherit;color:inherit;background:var(--ui-surface-1,var(--bg-surface,#eeeae1));border:1px solid var(--border,#a59986);border-radius:8px;padding:6px;max-width:100%;min-height:44px}
+.skill-forge details{margin:8px 0;padding:10px;border:1px solid var(--border,#a59986);border-radius:10px;overflow-wrap:anywhere}
+.skill-forge summary{cursor:pointer;color:var(--text-accent,var(--text-primary,inherit));font-weight:600;padding:8px 0}
+.skill-forge blockquote{margin:6px 0;padding:6px 12px;border-inline-start:2px solid var(--gold-ink,#97562b)}
+.skill-forge-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0}
+.skill-forge button{min-height:44px;max-width:100%;border:1px solid var(--border,#a59986);color:inherit;background:var(--ui-surface-1,var(--bg-surface,#eeeae1));border-radius:8px;padding:6px 12px;cursor:pointer;font:inherit}
+.skill-forge button:disabled{opacity:.6;cursor:default}
+.battle-settings footer{padding:10px 0 2px;gap:4px}
+#battle-save{padding-inline:20px}
+#battle-save:disabled{color:var(--bp-muted);opacity:1}
+.battle-settings footer:has(:enabled) small{color:var(--bp-primary)}
+@container(max-width:570px){
  .bp-columns{grid-template-columns:1fr;gap:12px}
- .battle-settings header{padding:14px}
- .battle-settings header:before{left:0;right:-24%;bottom:-35%}
- .battle-settings header:after{background:linear-gradient(125deg,#0a192a 26%,transparent 80%)}
- .battle-settings header p,.battle-settings small{font-size:12px}
- .battle-settings h2{font-size:24px}
+ .bp-columns section+section{padding-top:14px;border-top:1px solid var(--bp-rule)}
+ .battle-settings header{padding:16px 10px;text-align:center}
+ .bp-kicker,.bp-duel>div{justify-content:center}
+ .bp-kicker:after{content:"";width:24px;border-top:1px solid}
+ .battle-settings h2{font-size:clamp(19px,7.6cqi,29px)}
+ .battle-settings header:before{position:static;display:block;height:34cqi;background-size:contain;order:1;margin:-6px -10px 10px}
+ .battle-settings header{display:flex;flex-direction:column;gap:0}
+ .battle-settings header:after{display:none}
+ #battle-practice,.battle-settings header small{order:2}
+ .bp-duel>div{font-size:12px;gap:0 8px;margin:0}
+ .bp-duel b{font-size:14px}
+ .battle-settings small{font-size:12px}
+ .battle-settings>label{font-size:14px}
  .battle-settings button{font-size:13px}
+ #battle-save{padding-inline:12px}
 }
-@media(pointer:coarse){.battle-settings button,.battle-modal-bar button,#battle-banner button{min-height:42px}}
+@container(max-width:306px){
+ .bp-modes small{display:none}
+ .bp-options{gap:4px}
+ .bp-duel>div{font-size:11px;gap:0 5px}
+ .battle-settings header{padding-inline:6px}
+ .bp-known{flex-basis:100%}
+}

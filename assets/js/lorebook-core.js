@@ -41,8 +41,11 @@
   }
 
   function cardAssignments(card, chats, books, makeId) {
-    const known = new Map(books.filter(b=>!b.catalogArchive).map(b=>[b.id,b]));
-    const defaultBook = books.find(b=>!b.catalogArchive&&b.catalogVersion>=3);
+    // Legacy chat IDs are merged by card. Life-owned books must never
+    // participate in that migration, even on a restored narrator card.
+    const shared = books.filter(b=>!b.catalogArchive&&!b.scenarioOwner);
+    const known = new Map(shared.map(b=>[b.id,b]));
+    const defaultBook = shared.find(b=>b.catalogVersion>=3);
     const byCard = new Map(), pausedByCard = new Map(), changed = new Set();
     const rows = [{card},...chats.filter(c=>c.characterCard).map(chat=>({card:chat.characterCard,chat}))].filter(row=>row.card);
     const builtIns=rows.filter(row=>cardIdentity(row.card)===defaultCardId);
@@ -331,6 +334,7 @@
     if (!object(raw)) throw Error('文件必须包含世界书对象');
     const embedded = raw.data?.character_book || raw.character_book;
     const source = embedded || raw;
+    if (source.scenarioOwner) throw Error('剧本专属世界书请随完整人生存档恢复');
     const list = source.type==='risu'?source.data:source.entries;
     if (!Array.isArray(list) && !object(list)) throw Error('缺少有效的世界书条目（entries）');
     const rows = Object.entries(list);

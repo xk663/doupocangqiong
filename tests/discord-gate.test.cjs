@@ -142,14 +142,26 @@ test('membership is rechecked after five minutes and parallel asset loads share 
  assert.equal((await fixture.get('/assets/js/preset-ui.js',{headers})).status,403);
  assert.equal((await fixture.get('/index.html',{headers})).status,401);assert.equal(fixture.calls.length,5);
 });
-test('sessions expire at one hour and logout requires a same-origin POST',async t=>{
- let time=1000;const fixture=await start(t,{clock:()=>time});const result=await fixture.complete(),headers={Cookie:result.session};
+test('session cookie and server expiry use the shorter of seven days and the token lifetime, without sliding on recheck',async context=>{
+ for(const [tokenSeconds,sessionSeconds] of [[8*86400,7*86400],[7200,7200]]){
+  let time=1000;
+  const fixture=await start(context,{clock:()=>time,tokenBody:{access_token:token,token_type:'Bearer',expires_in:tokenSeconds,scope:'identify guilds.members.read'}});
+  const result=await fixture.complete(),headers={Cookie:result.session};
+  assert.ok(result.session);
+  const cookie=result.response.headers.getSetCookie().find(value=>value.startsWith('doupo_discord_session='));
+  assert.ok(cookie.split('; ').includes('Max-Age='+sessionSeconds));
+  time+=sessionSeconds*1000-1;
+  assert.equal((await fixture.get('/auth/discord/status',{headers})).status,200);
+  time++;
+  assert.equal((await fixture.get('/auth/discord/status',{headers})).status,401);
+ }
+});
+test('logout requires a same-origin POST and immediately ends the session',async context=>{
+ const fixture=await start(context);const result=await fixture.complete(),headers={Cookie:result.session};
  assert.equal((await fixture.get('/auth/discord/logout',{headers})).status,405);
  assert.equal((await fixture.get('/auth/discord/logout',{method:'POST',headers:{...headers,Origin:'https://foreign.example'}})).status,403);
  assert.equal((await fixture.get('/auth/discord/logout',{method:'POST',headers:{...headers,Origin:fixture.origin}})).status,303);
  assert.equal((await fixture.get('/auth/discord/status',{headers})).status,401);
- const newer=await fixture.complete();time+=3600001;
- assert.equal((await fixture.get('/index.html',{headers:{Cookie:newer.session}})).status,401);
 });
 test('published server accepts only the configured host even behind a reverse proxy',async t=>{
  const server=createServer({publicOrigin:'https://app.example',gate:async(req,res)=>{res.end('gate');return true;}});

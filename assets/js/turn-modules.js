@@ -113,7 +113,7 @@ var TurnModules = (function () {
     id:'flame', feature:'atlas', contextOrder:50, ...controls('flame'),
     pausedFields:['flameChronicle','flameCase'],
     context({player}, d, out) {
-      if (d.flame) out.parts.push(d.flame.protocol, d.flame.context(player.flameChronicle, d.catalog));
+      if (d.flame) out.parts.push(d.flame.protocol, d.flame.context(player.flameChronicle, d.catalog, player));
     },
     settle(turn, output, d) {
       if (!output) return;
@@ -180,6 +180,10 @@ var TurnModules = (function () {
     context({player}, d, out) {
       const protocol = d.battle?.context(player, d.battleSettings);
       if (protocol) out.afterFormat.push(protocol);
+      if(protocol&&d.battleSettings?.skillMode==='inline'&&d.library){
+        if(out.afterFormat.some(part=>part.startsWith('纯文本模式的后台元数据例外')))out.afterFormat.push('纯文本模式还允许下述技能谱后台元数据例外。');
+        out.afterFormat.push(d.library.protocol);
+      }
     },
     settle(turn, output, d) {
       const {chat, player, text, messageId, notices} = turn;
@@ -217,10 +221,26 @@ var TurnModules = (function () {
   };
   const exploration = {
     id:'exploration',
-    settle({regenerate, current, player}, _, d) {
+    settle({regenerate, current, player}, _, deps) {
       if (!regenerate || !current.player.exploration) return;
       for (const key of ['exploration','inventory','location','history']) {
-        if (current.player[key] !== undefined) player[key] = d.core.clone(current.player[key]);
+        if (current.player[key] !== undefined) player[key] = deps.core.clone(current.player[key]);
+      }
+    },
+    protect({regenerate, current, before, player, variables}, {core}) {
+      const saved = regenerate ? current.player : before.player;
+      if (saved.scenario === undefined) {
+        delete player.scenario;
+        return;
+      }
+      for (const key of ['scenario','exploration','location','history']) {
+        if (Object.hasOwn(saved, key)) player[key] = core.clone(saved[key]);
+        else delete player[key];
+      }
+      for (const key of Object.keys(variables)) {
+        if (!/^(?:(?:GameState\.)?player\.)?(?:scenario|exploration|location|locationId|history|worldState|gameTime)(?:$|\.|\[)/i.test(key.trim())) continue;
+        if (Object.hasOwn(before.variables, key)) variables[key] = core.clone(before.variables[key]);
+        else delete variables[key];
       }
     }
   };

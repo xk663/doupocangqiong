@@ -45,7 +45,7 @@ function harness({storage = new Map(), records = new Map()} = {}) {
     };
   }
   state.db = {
-    chats:table('chats'), tavernSettings:table('settings'),
+    chats:table('chats'), tavernSettings:table('settings'), lorebooks:table('books'),
     async transaction(mode,tables,persist) {
       assert.equal(mode,'rw');
       const old = new Map(records);
@@ -61,6 +61,7 @@ function harness({storage = new Map(), records = new Map()} = {}) {
       }
     }
   };
+  state.db.lorebooks.add = state.db.lorebooks.put;
   return {state, player, hooks, notices, records, storage, tx:state.GameTransactions};
 }
 
@@ -90,6 +91,59 @@ test('local progress rolls back all changed slots and even the oldest evicted sn
   assert.equal(tx.local(next,{snapshot:true}),true);
   assert.equal(s.TimeRewind.snapshots[0].player.name,player.name);
   assert.equal(JSON.stringify(s.TimeRewind.snapshots).includes(s.GameState.settings.apis[0].apiKey),false);
+});
+
+test('multi-day cultivation and commissions expire only daily talks, even when the map is unloaded', () => {
+  const {state,tx,player,hooks,storage} = harness();
+  const packs=state.ContentPackCore=require('../assets/js/content-pack-core.js');
+  const pack=require('../assets/js/doupo-content-pack.js');
+  const world=require('../assets/js/world-core.js'),data=require('../assets/js/world-data.js');
+  const cultivation=require('../assets/js/cultivation-core.js'),journey=require('../assets/js/wutan-journey-core.js');
+  const {book,scenario}=packs.bindScenario(pack.id,'wutan-caravan',player.lifeId,data,
+    fields=>({id:'book',...fields}),fields=>({id:'opening',...fields}));
+  state.tavernState.lorebooks.push(book);
+  const start=world.initial(data,'wutan-market');
+  Object.assign(player,{scenario,realm:'斗之气·一段',exploration:start,cultivation:{mode:'rules',xp:100}});
+  const read=()=>({...state.GameStore.read(),state:state.GameState.player.exploration});
+  const commit=({player,economy,gameTime})=>tx.local({player,economy,gameTime},{snapshot:true});
+  const merchant=()=>world.nearbyNpcs(data,read()).find(person=>person.id==='su-merchant');
+  const ask=()=>commit(world.transition(data,read(),{type:'talk',npcId:'su-merchant'}));
+  Object.assign(state.GameTime,{year:1,month:12,day:30,hour:8,minute:0});
+  state.Economy.gold=100;
+  ask();
+  const first=structuredClone(read().player.scenario.events);
+  assert.equal(first.length,1);
+  for(let index=0;index<24;){
+    const status=cultivation.status(read().player,read().economy);
+    const type=status.canBreakthrough?'breakthrough':'train';
+    const next=cultivation.transition(read(),{type,id:'practice-'+status.revision,expectedRevision:status.revision});
+    if(index===7&&type==='train'){
+      hooks.reject='doupo_runtime';
+      assert.throws(()=>commit(next),/撤回/);
+      assert.equal(read().gameTime.day,30);
+      assert.deepEqual(read().player.scenario.dailyEvents,first);
+      hooks.reject=null;
+    }
+    commit(next);
+    if(type==='train')index++;
+    if(index===1)assert.equal(merchant().locationId,'wutan-guild');
+    if(index===6)assert.equal(merchant().locationId,'wutan-inn');
+  }
+  const trained=JSON.parse(storage.get('doupo_runtime'));
+  assert.deepEqual([trained.gameTime.year,trained.gameTime.month,trained.gameTime.day,trained.gameTime.hour],[2,1,2,8]);
+  assert.deepEqual(trained.player.scenario.dailyEvents,[]);
+  assert.deepEqual(trained.player.scenario.events,first);
+  assert.equal(merchant().available,true);
+  ask();
+  assert.equal(read().player.scenario.dailyEvents[0].day,362);
+  assert.deepEqual(read().player.scenario.events,first);
+  tx.local({gameTime:{...read().gameTime,hour:23}});
+  commit(journey.transition(read(),{type:'accept',revision:0,source:'player'}));
+  assert.equal(read().gameTime.day,3);
+  assert.deepEqual(read().player.scenario.dailyEvents,[]);
+  assert.deepEqual(read().player.scenario.events,first);
+  assert.equal(merchant().locationId,'wutan-inn');
+  assert.equal(read().player.exploration.journal.length,2);
 });
 
 test('legacy and rewind copy failures cannot roll back the canonical envelope', () => {
@@ -228,6 +282,35 @@ test('an opening and its active chat pointer commit together or neither is visib
   await tx.startChat({id:'new'},{});
   assert.equal(records.get('settings:main').activeChatId,'new');
   assert.equal(s.getActiveChat().id,'new');
+});
+
+test('the scenario book, first chat and life commit once, with no publication before commit',async()=>{
+  const {state:s,tx,player,records,hooks} = harness();
+  const packs=require('../assets/js/content-pack-core.js');
+  const pack=require('../assets/js/doupo-content-pack.js');
+  const {book,scenario}=packs.bindScenario(pack.id,'wutan-caravan',player.lifeId,
+    require('../assets/js/world-data.js'),fields=>({id:'book',...fields}),fields=>({id:'opening',...fields}));
+  player.scenario=scenario;
+  const chat={id:'first',lifeId:player.lifeId,lorebookIds:[book.id]};
+  const start=()=>tx.startChat(chat,{},()=>true,book);
+  hooks.beforeCommit=()=>{
+    assert.equal(records.size,3);
+    assert.equal(s.tavernState.lorebooks.length,0);
+    assert.equal(s.tavernState.activeChatId,'a');
+    throw Error('quota');
+  };
+  await assert.rejects(start(),/quota/);
+  assert.equal(records.size,0);
+  assert.equal(s.tavernState.lorebooks.length,0);
+  hooks.beforeCommit=null;
+  await start();
+  assert.deepEqual(records.get('settings:main').playerState.scenario,scenario);
+  assert.deepEqual(records.get('books:book'),book);
+  assert.deepEqual(records.get('chats:first'),chat);
+  assert.equal(s.tavernState.lorebooks[0],book);
+  await tx.startChat({...chat,id:'second'},{});
+  assert.equal(records.size,4);
+  assert.equal(s.tavernState.lorebooks.length,1);
 });
 
 test('an unknown slot is rejected before taking a rewind point or mutating the player', () => {

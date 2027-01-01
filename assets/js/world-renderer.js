@@ -144,7 +144,12 @@ class WorldRenderer {
    // Select the text the user sees, even when it is close to another marker.
    const hit=this.tapTargets?.find(record=>contains(record.box));
    if(hit){this.select(hit.node.id);return;}
-   for(const npc of [...(this.model?.npcs||[])].reverse()){const px=ox+(npc.x*this.W/100+25)*scale,py=oy+(npc.y*this.H/100-15)*scale;if(Math.hypot(x-px,y-py)<=Math.max(14,20*scale)){this.select(npc.locationId,npc.id);return;}}
+   let person=null,nearest=Math.max(14,20*scale);
+   for(const {npc,left,top} of this.personPositions(this.model?.npcs||[])){
+    const distance=Math.hypot(x-ox-left*scale,y-oy-top*scale);
+    if(distance<=nearest){nearest=distance;person=npc;}
+   }
+   if(person){this.select(person.locationId,person.id);return;}
    for(const record of [...(this.tapTargets||[])].reverse()){
     const px=ox+record.node.x*this.W*scale/100,py=oy+record.node.y*this.H*scale/100;
     const label=record.box||(this.model?.scene.id==='world'?null:{x:px-record.text.width*scale/2,y:py+17*scale,w:record.text.width*scale,h:record.text.height*scale});
@@ -288,21 +293,28 @@ class WorldRenderer {
   this.labels=records.map(r=>r.text).filter(Boolean);
   this.labelLayoutKey=null;
  }
+ personPositions(npcs){
+  return npcs.map(npc=>{
+   const group=npcs.filter(person=>person.locationId===npc.locationId);
+   const offset=(group.indexOf(npc)-(group.length-1)/2)*96;
+   return {npc,offset,left:npc.x*this.W/100+(group.length===1?25:offset),top:npc.y*this.H/100-15};
+  });
+ }
  createPeople(npcs){
   const {dom,people}=this.layers,c=this.colors;
   for(const pin of this.pins||[]){if(dom)pin.remove();else pin.destroy({children:true});}
   this.pins=[];this.animated=[];
-  for(const npc of npcs){
+  for(const {npc,offset,left,top} of this.personPositions(npcs)){
    if(dom){
     const button=document.createElement('button');button.type='button';
     button.className='world-fallback-pin world-fallback-npc';button.textContent=npc.name;
     button.setAttribute('aria-label','交互人物 '+npc.name);
-    button.style.left=npc.x+'%';button.style.top=(npc.y-4)+'%';
+    button.style.left=(npc.x+offset*100/this.W)+'%';button.style.top=(npc.y-4)+'%';
     button.onclick=()=>this.select(npc.locationId,npc.id);
     this.fallbackEl.appendChild(button);this.pins.push(button);
    }else{
     const pin=new PIXI.Container();
-    pin.position.set(npc.x*this.W/100+25,npc.y*this.H/100-15);
+    pin.position.set(left,top);
     pin.addChild(new PIXI.Graphics().ellipse(0,16,10,4).fill({color:c.npcShadow,alpha:.25})
      .moveTo(-6,13).lineTo(0,-2).lineTo(6,13).closePath().fill(c.npcBody).circle(0,-5,5).fill(c.npcHead));
     people.addChild(pin);this.pins.push(pin);

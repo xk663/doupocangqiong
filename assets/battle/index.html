@@ -13,13 +13,17 @@
 <main id="battle" hidden>
  <section class="stage" aria-label="交锋">
   <div class="tools">
-   <span id="round"></span>
+   <button id="history">战斗记录</button>
    <button id="replay" hidden>回看招式</button>
    <button id="skip" hidden>跳过演出</button>
    <button id="rate" hidden aria-label="切换本次播放速度"></button>
    <button id="reset" hidden>重试残局</button>
   </div>
-  <div class="heads"><button id="player" class="unit"></button><button id="enemy" class="unit"></button></div>
+  <div class="heads">
+   <button id="player" class="unit" aria-haspopup="dialog"></button>
+   <div class="moment"><span id="round"></span><p id="enemy-intent" hidden></p></div>
+   <button id="enemy" class="unit" aria-haspopup="dialog"></button>
+  </div>
   <div id="scene">
    <svg id="duel" viewBox="0 0 640 210" fill="none" aria-hidden="true"></svg>
    <div id="pop" hidden></div>
@@ -35,7 +39,6 @@
   </div>
  </section>
  <section class="paper">
-  <div class="digest"><span id="recent" role="status"></span><button id="history">战斗记录</button></div>
   <section id="playback" hidden>
    <small id="stepLabel"></small>
    <h2 id="moveName"></h2>
@@ -43,22 +46,39 @@
    <div id="progress"><i></i></div>
   </section>
   <div id="during">
-   <p id="enemy-intent"></p>
    <div id="controls">
-    <div class="moves">
-     <button data-action="attack"><b>普通攻击</b><small>无消耗</small></button>
-     <button id="favorite"><b></b><small></small></button>
-     <button data-action="guard"><b>防御</b><small>直接伤害减半</small></button>
-     <button id="skillsButton" aria-haspopup="dialog">更多斗技</button>
+    <div class="moves" role="group" aria-label="选择行动">
+     <button data-action="attack">
+      <svg viewBox="0 0 40 40" aria-hidden="true"><path fill="currentColor" d="M4 34Q20 24 36 3Q32 19 15 31L21 25ZM13 36Q25 28 36 14Q30 28 13 36ZM6 25L22 12L13 23Z"/></svg>
+      <b>普攻</b><small>无消耗</small>
+     </button>
+     <button data-action="guard">
+      <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3Q26 8 34 9Q34 27 20 37Q6 27 6 9Q14 8 20 3Z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 9Q24 12 29 12Q27 25 20 30Z M17 12L11 13L16 22Z" fill="currentColor"/></svg>
+      <b>防御</b><small>无消耗</small>
+     </button>
+     <button id="favorite" hidden>
+      <svg viewBox="0 0 40 40" aria-hidden="true" fill="currentColor">
+       <path class="palm" d="M11 25L4 16Q4 12 8 14L12 18L10 7Q11 4 14 6L17 16L16 4Q18 1 20 4L21 15L23 5Q25 3 27 6L25 17L30 10Q34 9 33 13L29 24Q18 20 11 25M1 32Q14 19 29 26Q36 29 39 22Q36 35 22 30Q15 27 1 32M9 37Q16 29 32 35L24 36Q15 33 9 37"/>
+       <path class="seal" d="M20 1L25 14L39 20L25 26L20 39L15 26L1 20L15 14ZM20 10L11 20L20 30L29 20Z" fill-rule="evenodd"/>
+      </svg>
+      <b></b><small></small>
+     </button>
+     <button id="skillsButton" aria-haspopup="dialog">
+      <svg viewBox="0 0 40 40" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8Q15 6 20 11Q25 6 36 8V31Q24 29 20 34Q15 29 4 31ZM20 11V33M10 14L15 15M10 20L15 21M25 15L30 14M25 21L30 20"/></svg>
+      <b>更多斗技</b><small></small>
+     </button>
     </div>
-    <div class="decision">
+    <div class="decision" aria-live="polite">
      <div><b id="forecast"></b><p id="risk"></p></div>
      <button class="primary" id="confirm">确认出招</button>
     </div>
-    <div class="minor">
-     <button data-action="pass">放弃行动</button>
-     <button id="surrender">认输</button>
-    </div>
+   </div>
+  </div>
+  <div class="digest">
+   <span id="recent" role="status"></span>
+   <div id="minor" class="minor">
+    <button data-action="pass">放弃行动</button>
+    <button id="surrender">认输</button>
    </div>
   </div>
   <section id="result" hidden>

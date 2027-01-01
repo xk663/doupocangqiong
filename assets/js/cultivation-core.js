@@ -80,7 +80,9 @@
     else if (state.progress >= TRAINING.threshold) reason = '当前进展已满，可突破到' + realm.next + '。';
     else if (state.xp < TRAINING.xp) reason = '历练不足：完成乌坦城委托并领取回报后再来。';
     else if (gold < TRAINING.gold) reason = '金币不足：本次修炼需要 ' + TRAINING.gold + ' 金币。';
-    return { ...state, realm, gold, cost: {...TRAINING, progress:trainingProgress(player)}, reason,
+    const cost = {...TRAINING, progress:trainingProgress(player)};
+    const nextGain = realm.supported ? Math.min(cost.progress, cost.threshold - state.progress) : 0;
+    return { ...state, realm, gold, cost, nextGain, reason,
       canTrain: state.mode === 'rules' && realm.supported && state.progress < TRAINING.threshold && state.xp >= TRAINING.xp && gold >= TRAINING.gold,
       canBreakthrough: state.mode === 'rules' && realm.supported && state.progress === TRAINING.threshold };
   }
@@ -121,11 +123,25 @@
     if (!view.realm.supported) throw Error(view.realm.reason);
     if (action.type === 'train') {
       if (!view.canTrain) throw Error(view.reason);
+      const fire=action.fire;
+      let practice='',loanId;
+      const api=fire && (typeof module==='object'&&module.exports?require('./flame-use.js'):globalThis.FlameUse);
+      if(fire){
+        if (fire.life!==(context.player.lifeId||'')) throw Error('当前人生已变化，请重新核对火种');
+        const model=api.inspect(context.player,{chat:context.chat});
+        practice=api.train(model,fire.rank,fire.goal);
+        if(model.fires[fire.rank].granted)loanId=model.fires[fire.rank].loan.id;
+      }
       result.gameTime = advanceTime(context.gameTime);
       result.economy.gold -= TRAINING.gold;
       state.xp -= TRAINING.xp;
       state.progress = Math.min(TRAINING.threshold, state.progress + view.cost.progress);
       result.message = '修炼完成：消耗 ' + TRAINING.gold + ' 金币、' + TRAINING.xp + ' 历练和 ' + TRAINING.hours + ' 小时，进展 ' + state.progress + '/' + TRAINING.threshold + '。';
+      if(practice){
+        result.message=practice+' · '+result.message;
+        const t=result.gameTime;
+        api.record(result.player,{id,kind:'training',loans:loanId?[loanId]:[],members:[fire.rank],time:t.year+'年'+t.month+'月'+t.day+'日 '+t.hour+':'+String(t.minute).padStart(2,'0'),text:result.message});
+      }
     } else {
       if (!view.canBreakthrough) throw Error('修炼进展尚未达到 ' + TRAINING.threshold + '，不能突破');
       result.player.realm = view.realm.next;

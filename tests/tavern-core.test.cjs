@@ -471,6 +471,104 @@ test('failed flame turn persistence cannot advance the current life fire record'
  const {state}=context(turnFunctions,{FlameCore,HEAVENLY_FLAMES:[{rank:19,name:'青莲地心火'}],callLLMStream:async()=>line+'<flame_updates>'+JSON.stringify([{rank:19,stage:'heard',source:'told',evidence:line}])+'</flame_updates>'});
  state.db.tavernSettings.put=async()=>{throw Error('quota');};await state.runTavernTurn('打听消息',false);assert.equal(state.GameState.player.flameChronicle,undefined);
 });
+test('a failed transaction cannot publish multi-fire links or a method grade, retry is atomic',async()=>{
+  const fusion='林岚成功将九幽金祖火与火山石焰稳定融合。';
+  const method='林岚的焚决从黄阶高级进化为玄阶低级。';
+  const rows=[{rank:7,kind:'fusion',evidence:fusion},{rank:17,kind:'fusion',evidence:fusion},
+    {kind:'fenjue',evidence:method}].map(row=>({...row,source:'confirmed'}));
+  const {state,records}=context([...turnFunctions,'getTavernReplayStamp','retryTavernInput'],{
+    ReplayGuard:require('../assets/js/replay-guard.js'),TavernFailureUI:require('../assets/js/tavern-failure-ui.js').create(),
+    FlameCore:require('../assets/js/flame-core.js'),HEAVENLY_FLAMES:require('../assets/js/doupo-content.js').HEAVENLY_FLAMES,
+    callLLMStream:async()=>fusion+method+'<flame_updates>'+JSON.stringify(rows)+'</flame_updates>'
+  });
+  const skills=[{name:'焚诀',type:'功',grade:'黄',mastery:39,desc:'自定义'}];
+  Object.assign(state.GameState.player,{name:'林岚',lifeId:'duet',talents:['l2'],skills});
+  state.getActiveChat().lifeId='duet';
+  const put=state.db.tavernSettings.put;
+  state.db.tavernSettings.put=async row=>{if(row.id==='main')throw Error('quota');return put(row);};
+  await state.runTavernTurn('尝试融合',false);
+  assert.equal(state.GameState.player.flameChronicle,undefined);
+  assert.deepEqual(records.get('chats:chat-a').messages.map(m=>m.role),['user']);
+  assert.equal(records.has('tavernSettings:main'),false);
+  state.db.tavernSettings.put=put;
+  const pending=state.TavernFailureUI.get('chat-a');
+  assert.equal(pending.phase,'save');
+  await state.retryTavernInput(pending,state.getActiveChat().messages[0].id);
+  for(const player of [state.GameState.player,records.get('chats:chat-a').playerState,records.get('tavernSettings:main').playerState]) {
+    assert.deepEqual(Array.from(player.flameChronicle.bonds,e=>e.result),['stable','evolved']);
+    assert.equal(player.flameChronicle.bonds[1].after,'玄阶低级');
+    assert.deepEqual(core.clone(player.skills),skills);
+  }
+});
+function refinementGame() {
+  const failure='林岚尝试炼化青莲地心火失败，经脉受损，消耗了血莲丹。';
+  const injury='你的身体状态为经脉受损。';
+  const success='林岚成功收服了青莲地心火。';
+  const update=event=>'<flame_updates>'+JSON.stringify([{rank:19,source:'confirmed',...event}])+'</flame_updates>';
+  const replies={
+    failed:failure+injury+update({stage:'failed',kind:'failure',evidence:failure})+
+      '<summary_updates>'+JSON.stringify([{field:'condition',value:'经脉受损',evidence:injury}])+'</summary_updates>',
+    owned:success+update({stage:'owned',kind:'refine',holder:'林岚',evidence:success})
+  };
+  const fixture=context([...turnFunctions,'getTavernReplayStamp','retryTavernInput','takeSnapshot','rewindToSnapshot',
+    'buildGameSnapshot','validateGameSnapshot','restoreGameSnapshot'],{
+    ReplayGuard:require('../assets/js/replay-guard.js'), TavernFailureUI:require('../assets/js/tavern-failure-ui.js').create(),
+    FlameCore:require('../assets/js/flame-core.js'), SummaryCore:require('../assets/js/summary-core.js'),
+    HEAVENLY_FLAMES:[{rank:19,name:'青莲地心火'}],callLLMStream:async()=>replies.failed
+  });
+  const {state,records}=fixture;
+  Object.assign(state.GameState.player,{lifeId:'refinement',name:'林岚',inventory:[{name:'血莲丹',qty:2}],skills:[{name:'焚诀',mastery:1}]});
+  state.getActiveChat().lifeId='refinement';
+  function check(stage) {
+    for(const player of [state.GameState.player,records.get('tavernSettings:main').playerState,records.get('chats:chat-a').playerState]) {
+      const record=player.flameChronicle.records[19];
+      assert.equal(record.stage,stage);
+      assert.equal(record.holder,stage==='owned'?'林岚':'');
+      assert.deepEqual(Array.from(record.events,event=>event.evidence),stage==='owned'?[failure,success]:[failure]);
+      assert.equal(player.condition,'经脉受损');
+      assert.equal(player.summaryLedger.facts.length,1);
+      assert.deepEqual(core.clone(player.inventory),[{name:'血莲丹',qty:2}]);
+      assert.deepEqual(core.clone(player.skills),[{name:'焚诀',mastery:1}]);
+    }
+  }
+  return {...fixture,replies,check};
+}
+test('a failed refinement save rolls back the reply and injury together, then retries and replays only once',async()=>{
+  const {state,records,check}=refinementGame();
+  const put=state.db.tavernSettings.put;
+  state.db.tavernSettings.put=async row=>{if(row.id==='main')throw Error('quota');return put(row);};
+  await state.runTavernTurn('尝试炼化青莲地心火',false);
+  assert.equal(state.GameState.player.flameChronicle,undefined);
+  assert.equal(state.GameState.player.condition,undefined);
+  assert.equal(records.has('tavernSettings:main'),false);
+  assert.deepEqual(records.get('chats:chat-a').messages.map(message=>message.role),['user']);
+  const pending=state.TavernFailureUI.get('chat-a');
+  assert.equal(pending.phase,'save');
+  state.db.tavernSettings.put=put;
+  await state.retryTavernInput(pending,state.getActiveChat().messages[0].id);
+  assert.equal(state.TavernFailureUI.get('chat-a'),null);
+  check('failed');
+  await state.regenerateLastTavern();
+  check('failed');
+  assert.equal(state.getActiveChat().messages.length,2);
+});
+test('refinement success keeps the earlier failure across replay, rewind and JSON restore without settling extra rewards',async()=>{
+  const {state,replies,check}=refinementGame();
+  await state.runTavernTurn('尝试炼化青莲地心火',false);
+  check('failed');
+  state.callLLMStream=async()=>replies.owned;
+  await state.runTavernTurn('重新筹备后再试',false);
+  check('owned');
+  const save=JSON.parse(JSON.stringify(state.buildGameSnapshot()));
+  state.callLLMStream=async()=>'林岚决定休整。';
+  await state.regenerateLastTavern();
+  check('failed');
+  await state.restoreGameSnapshot(save);
+  check('owned');
+  await state.rewindToSnapshot(state.TimeRewind.snapshots.at(-1).id);
+  check('failed');
+  assert.equal(state.getActiveChat().messages.length,2);
+});
 test('overview fields commit with their literal narrative evidence and regeneration stays idempotent',async()=>{
  const SummaryCore=require('../assets/js/summary-core.js'),line='你的身体状态为轻伤，伤口尚未完全恢复。',reply=line+'<summary_updates>'+JSON.stringify([{field:'condition',value:'轻伤',evidence:line}])+'</summary_updates>';
  const {state,records}=context(turnFunctions,{SummaryCore,callLLMStream:async()=>reply});await state.runTavernTurn('查看伤势',false);assert.equal(state.GameState.player.condition,'轻伤');assert.equal(records.get('tavernSettings:main').playerState.summaryLedger.facts.length,1);assert.ok(!state.getActiveChat().messages.at(-1).content.includes('summary_updates'));await state.runTavernTurn('',true);assert.equal(state.GameState.player.summaryLedger.facts.length,1);
@@ -717,6 +815,76 @@ test('request inspection detects preset-blocked lore and preview does not genera
   const before=JSON.stringify(state.GameState);const out=state.prepareTavernRequest(state.getActiveChat(),'关键词',[],true);
   assert.equal(rolls,0);assert.equal(out.selection.trace[0].status,'preset-disabled');assert.equal(JSON.stringify(state.GameState),before);
   assert.ok(!out.result.messages.some(m=>m.content.includes('HIDDEN_LORE')));
+});
+
+function inspectorContext(){
+  const fixture=context(['prepareTavernRequest','assembleTavernPrompt'],{
+    PresetCore:require('../assets/js/preset-core.js'), regexScripts:[]
+  });
+  for(const name of ['tavern-inspector','llm-engine-ui']){
+    const file=path.join(__dirname,'../assets/js/'+name+'.js');
+    vm.runInContext(fs.readFileSync(file,'utf8'),fixture.state);
+  }
+  return fixture;
+}
+
+test('engine preview follows live API, chat preset and history without saving or retaining credentials',async()=>{
+  const {state:s,records}=inspectorContext();
+  const chat=s.getActiveChat();
+  s.GameState.player.lifeId='life-a';
+  s.GameState.settings.apis[0].model='primary';
+  const before=JSON.stringify(s.tavernState);
+  const first=await s.TurnRuntime.previewRequest('  出发  ');
+  assert.equal(first.route.model,'primary');
+  assert.equal(first.selection.input,'出发');
+  assert.equal(JSON.stringify(s.tavernState),before);
+  assert.equal(s.TavernInspector.recent(),null);
+  s.GameState.settings.apis.push({id:'new',model:'new-model',backend:'responses',url:'https://example.org'});
+  s.tavernState.presets.push({id:'bound',settings:{apiId:'new',openai_model:'override',openai_max_tokens:777}});
+  chat.presetId='bound';
+  chat.messages.push({role:'assistant',content:'history-only'});
+  const next=await s.TurnRuntime.previewRequest('private-input');
+  assert.equal(next.route.model,'override');
+  assert.equal(next.wire.model,'override');
+  assert.ok(next.wire.input.some(row=>row.content==='history-only'));
+  assert.equal(next.selection.preset.id,'bound');
+  assert.equal(records.size,0);
+  assert.doesNotMatch(JSON.stringify(next),/LOCAL-SECRET|example\.org/);
+  const report=s.TavernLiteEngineUI.diagnostic(next);
+  assert.equal(report.sampling.max_tokens,777);
+  assert.doesNotMatch(JSON.stringify(report),/private-input|history-only|LOCAL-SECRET|example\.org/);
+  s.tavernState.lastRequestInspection=next;
+  s.GameState.settings.apis=[];
+  assert.equal((await s.TurnRuntime.previewRequest('离线')).wire,null);
+  assert.equal(s.TavernInspector.recent().route.model,'override');
+  s.GameState.player.lifeId='other';
+  assert.equal(s.TavernInspector.recent(),null);
+  s.GameState.player.lifeId='life-a';
+  s.tavernState.activeChatId='other';
+  assert.equal(s.TavernInspector.recent(),null);
+});
+
+test('inspector applies stored then prompt regex, preserving the scene binding and the original draft',async()=>{
+  const {state:s,el}=inspectorContext();
+  const input=el('tavern-input');
+  input.value='原稿';
+  s.GameState.settings.apis.push({id:'scene',model:'scene-model'});
+  s.SceneDialogue={
+    enabled:()=>true, intent:value=>{assert.equal(value,'原稿');return 'scene';},
+    context:()=>'',capture:target=>({target}),route:(opts,scene)=>{if(scene.target)opts.apiId=scene.target;}
+  };
+  const preset={id:'draft',settings:{},extensions:{regex_scripts:[
+    {placement:[1],findRegex:'原稿',replaceString:'中间值'},
+    {placement:[1],promptOnly:true,findRegex:'中间值',replaceString:'最终值'}
+  ]}};
+  const result=await s.TurnRuntime.previewRequest(input.value,preset);
+  assert.equal(result.route.model,'scene-model');
+  assert.equal(result.selection.input,'最终值');
+  assert.equal(input.value,'原稿');
+  assert.equal(s.getActiveChat().messages.length,0);
+  assert.equal(s.getActiveChat().presetId,'preset');
+  preset.extensions.regex_scripts[0].replaceString='';
+  await assert.rejects(s.TurnRuntime.previewRequest(input.value,preset),/正则处理后的用户输入为空/);
 });
 
 test('lorebook effects commit with the reply and regeneration uses the pre-turn state',async()=>{

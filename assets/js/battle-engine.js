@@ -38,7 +38,20 @@ function view(s){
 const opposite=side=>side==='player'?'enemy':'player';
 function technique(actor,action){
  if(action.type==='release')return {name:'蓄力重击',power:2.1,effect:'none',chance:0};
- if(action.type==='skill')return actor.skills.find(x=>x.id===action.id);
+ if(action.type!=='skill')return;
+ const base=actor.skills.find(x=>x.id===action.id);
+ if(!base || !action.fire)return base;
+ const fire=actor.flames?.find(f=>f.key===action.fire);
+ if(!fire || !base.fireKeys?.includes(fire.key))return;
+ const sk={...base,fire,name:base.name+' · '+fire.name,cost:base.cost+20,cooldown:base.cooldown+1};
+ // An existing burn becomes reliable on hit. New burns roll once, including multi-hit techniques.
+ const burning=base.form?base.form.beats.some(b=>b.effects.includes('burn')):base.effect==='burn';
+ sk.chance=burning?1:.7;
+ if(base.form && !burning){
+  sk.form=clone(base.form);
+  sk.form.beats.at(-1).effects.push('burn');
+ }else if(!base.form && base.effect==='none')sk.effect='burn';
+ return sk;
 }
 function damage(actor,target,power,critical,guarded){
  return Math.max(1,Math.round((actor.attack*power-target.defense*.55)*(critical?1.5:1)*(guarded?.5:1)));
@@ -47,11 +60,26 @@ function preview(s,side,action,guarded=s.guard[opposite(side)]){
  const actor=s[side],target=s[opposite(side)],sk=technique(actor,action);
  const strike=action.type==='attack'||(sk&&sk.effect!=='haste');
  const cost=sk?.cost??(action.type==='charge'?90:0);
- return {cost,shortage:Math.max(0,cost-actor.qi),cooldown:sk?.cooldown||0,
+ const blocked=action.type==='skill' && (!sk || sk.requiresFire && !sk.fire);
+ return {...(blocked?{blocked:sk?.fireNote||'请选择可用异火'}:{}),
+  ...(sk?.fire?{fire:sk.fire,chance:sk.chance,name:sk.name}:{}),cost,shortage:Math.max(0,cost-actor.qi),cooldown:sk?.cooldown||0,
   remaining:sk?.id?s.cooldowns[side][sk.id]||0:0,
   hit:strike?clamp(actor.hit-target.dodge,.2,.98):null,
   damage:strike?damage(actor,target,sk?.power??1,false,guarded):0,
-  critical:strike?damage(actor,target,sk?.power??1,true,guarded):0};
+  critical:strike?damage(actor,target,sk?.power??1,true,guarded):0,
+  ...(sk?.fire&&!sk.form?{effects:[...new Set([sk.effect,'burn'])],segments:[damage(actor,target,sk.power,false,guarded)]}:{}),
+  ...(sk?.form?{segments:splitDamage(strike?damage(actor,target,sk.power,false,guarded):0,sk.form.beats),
+   effects:[...new Set(sk.form.beats.flatMap(beat=>beat.effects))]}:{})};
+}
+function splitDamage(total,beats){
+ const weight=beats.reduce((sum,beat)=>sum+beat.weight,0);
+ let allocated=0,cumulative=0;
+ return beats.map(beat=>{
+  cumulative+=beat.weight;
+  const next=Math.round(total*cumulative/weight),portion=next-allocated;
+  allocated=next;
+  return portion;
+ });
 }
 function event(s,side,type,target,sk){
  const e={type,actor:side,target,before:view(s),hit:null,critical:false,blocked:false,
@@ -67,6 +95,46 @@ function resolved(s,e){
  e.lostHp=e.before[e.target].hp-e.after[e.target].hp;
  e.death=e.after[e.target].hp===0;
 }
+function doForm(s,side,sk,p,rng){
+ const other=opposite(side),actor=s[side],target=s[other],beats=sk.form.beats;
+ const strike=p.hit!==null,hit=strike?rng()<p.hit:null;
+ const critical=hit&&rng()<.1,blocked=hit&&s.guard[other];
+ const portions=splitDamage(hit?(critical?p.critical:p.damage):0,beats);
+ for(const [index,beat] of beats.entries()){
+  const frame=event(s,side,'skill',strike?other:side,sk);
+  frame.beat=index+1;frame.beats=beats.length;
+  frame.hit=hit;frame.critical=!!critical;frame.blocked=!!blocked;
+  if(index===0){actor.qi-=sk.cost;s.cooldowns[side][sk.id]=sk.cooldown+1;s.guard[side]=false;log(s,actor.name+'施展'+sk.name+'，消耗 '+sk.cost+' 斗气。');}
+  if(hit===false){
+   log(s,actor.name+'使用'+sk.name+'，被'+target.name+'避开。');
+   resolved(s,frame);
+   break;
+  }
+  if(strike){
+   frame.damage=portions[index];
+   target.hp=Math.max(0,target.hp-frame.damage);
+   log(s,actor.name+'施展'+sk.name+(beats.length>1?'（第 '+frame.beat+' 段）':'')+'，'+target.name+'损失 '+(frame.before[other].hp-target.hp)+' 点气血。');
+  }
+  if(!strike||target.hp>0){
+   const applied=[];
+   for(const effect of beat.effects){
+    if(effect==='haste'){
+     s.status[side].haste=3;applied.push(effect);log(s,actor.name+'速度提升，持续接下来 2 次自身行动。');
+    }else if(effect==='interrupt'){
+     if(side==='player'&&s.charging){
+      s.charging=false;s.enemyIntent={type:'attack'};frame.interrupted=true;log(s,sk.name+'打断了蓄力重击！');
+     }
+    }else if(effect==='slow'||effect==='burn'&&rng()<sk.chance){
+     s.status[other][effect]=2;applied.push(effect);
+     log(s,target.name+(effect==='slow'?'减速':'灼烧')+'，持续至之后第 2 次行动结束。');
+    }
+   }
+   if(applied.length){frame.applied=applied[0];frame.appliedEffects=applied;}
+  }
+  resolved(s,frame);
+  if(strike&&!target.hp)break;
+ }
+}
 function doAction(s,side,action,rng){
  const other=opposite(side),actor=s[side],target=s[other];
  if(action.type==='charge'&&actor.qi<90){
@@ -74,7 +142,8 @@ function doAction(s,side,action,rng){
   action={type:'attack'};
  }
  const sk=technique(actor,action),p=preview(s,side,action);
- if(action.type==='skill'&&(!sk||p.shortage||p.remaining>0))throw Error('该技能目前不可使用');
+ if(action.type==='skill'&&(!sk||p.blocked||p.shortage||p.remaining>0))throw Error('该技能目前不可使用');
+ if(action.type==='skill'&&sk.form){doForm(s,side,sk,p,rng);return;}
  const e=event(s,side,action.type,p.hit===null?side:other,sk);
  s.guard[side]=false;
  if(action.type==='charge'){
@@ -108,8 +177,13 @@ function doAction(s,side,action,rng){
      s.charging=false;s.enemyIntent={type:'attack'};e.interrupted=true;
      log(s,sk.name+'命中，打断了蓄力重击！');
     }
-    if(sk&&['burn','slow'].includes(sk.effect)&&rng()<sk.chance){
+    if(sk?.fire && sk.effect!=='burn' && target.hp>0 && rng()<sk.chance){
+     s.status[other].burn=2;e.applied='burn';e.appliedEffects=['burn'];
+     log(s,target.name+'陷入灼烧，持续 2 回合。');
+    }
+    if(sk&&['burn','slow'].includes(sk.effect)&&rng()<(sk.fire&&sk.effect==='slow'?1:sk.chance)){
      s.status[other][sk.effect]=2;e.applied=sk.effect;
+     if(e.appliedEffects)e.appliedEffects.push(sk.effect);
      log(s,target.name+'陷入'+(sk.effect==='burn'?'灼烧':'减速')+'，持续 2 回合。');
     }
    }
@@ -156,10 +230,18 @@ function act(s,action,rng=Math.random){
  if(s.phase!=='battle'||s.queue[0]!=='player')throw Error('现在不是你的行动时间');
  if(action.type==='skill'){
   const sk=technique(s.player,action);
-  if(!sk||s.player.qi<sk.cost||s.cooldowns.player[sk.id]>0)throw Error('该技能目前不可使用');
+  if(!sk||sk.requiresFire&&!sk.fire||s.player.qi<sk.cost||s.cooldowns.player[sk.id]>0)throw Error('该技能目前不可使用');
  }
  resetTurn(s);s.queue=[];
  doAction(s,'player',action,rng);
+ const cast=s.events[0]?.skill;
+ if(cast?.fire){
+  const lost=s.events.reduce((n,e)=>n+e.lostHp,0);
+  const note=cast.name+'（'+cast.fire.source+'），消耗 '+cast.cost+' 斗气，冷却 '+cast.cooldown+' 次，'+
+   (s.events[0].hit?'实际扣血 '+lost:'未命中');
+  (s.flameUses ||= []).push({members:cast.fire.members,note,...(cast.fire.loanId?{loanId:cast.fire.loanId}:{})});
+  log(s,note+'。');
+ }
  if(s.phase!=='ended'&&!check(s)){
   actionEnd(s,'player');
   advance(s,rng);
@@ -167,4 +249,4 @@ function act(s,action,rng=Math.random){
  return s;
 }
 function report(s){if(s.phase!=='ended')throw Error('战斗尚未结束');const result={win:'玩家获胜',lose:'玩家落败',surrender:'玩家认输'}[s.result];return `【战斗记录】\n对手：${s.enemy.name}（${s.enemy.realm}）\n结果：${result}\n回合：${s.round}\n${s.player.name}剩余气血 ${s.player.hp}/${s.player.maxHp}，斗气 ${s.player.qi}/${s.player.maxQi}。\n${s.enemy.name}剩余气血 ${s.enemy.hp}/${s.enemy.maxHp}。\n经过：\n${s.log.join('\n')}\n请依据上述结果继续剧情，不改变战斗结算。`;}
-return{fresh,start,act,preview,initiative,report,skill,speed,speedDetails,migrate,enemyIntentText};});
+return{fresh,start,act,technique,preview,initiative,report,skill,speed,speedDetails,migrate,enemyIntentText};});

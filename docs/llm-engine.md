@@ -2,7 +2,15 @@
 
 `src/llm-engine/index.mts` 是项目内独立的前端 LLM 引擎。它只接收普通对象和回调，不读取 PixiJS 场景树、DOM 或游戏全局变量。构建产物是 `assets/js/llm-engine.js`，浏览器加载后提供 `globalThis.TavernLiteEngine`，Node 回归测试可以直接 `require` 同一文件。
 
-## 当前入口
+## 游戏内的引擎检查器
+
+「偏好设置 → 引擎」中的「下轮预览」和「预设 → 预览实际请求」共用 `TurnRuntime.previewRequest`。每次预览都通过 `TavernWiring.prepared` 和 `prepareTavernRequest` 读取当前会话，应用输入正则、预设、世界书和模型路由。预览不会调用模型、提交消息或生成骰池。正式推演的概率条目、骰池及裁剪量可能与预览不同。
+
+检查器打开时会读取聊天草稿。在检查器里编辑或试用示例不会回写聊天框。「最近推演」读取本页内存中最近一次组装好的请求，仅在当前人生和会话均匹配时显示，刷新页面后清空。该记录不能证明服务已收到请求或成功回复。
+
+「导出脱敏配置」下载一份 JSON 诊断摘要，仅包含接口类型、部分数值参数和统计数据，不包含地址、密钥、模型名、预设正文和聊天记录。检查器不再复制配置或历史到 `llm*` 表，已有独立调试数据保留。
+
+## 独立引擎入口
 
 ```js
 const storage = TavernLiteEngine.createMemoryStorage();

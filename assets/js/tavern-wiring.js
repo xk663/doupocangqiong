@@ -159,11 +159,23 @@
     role:lore.roles.includes(note.role)?note.role:'system',depth:Math.max(0,Math.min(999,Math.trunc(Number(note.depth??4)||0)))};
  }
 
+ // The browser loads content packs after this adapter. Legacy lives need
+ // neither a registry nor a new field, even in standalone preview hosts.
+ function scenarioBook(player,chat,library){
+  if(player?.scenario===undefined)return null;
+  const registry=typeof module==='object'&&module.exports?require('./content-pack-core.js'):globalThis.ContentPackCore;
+  if(!registry)throw Error('缺少剧本组件，请恢复原版内容包。');
+  return registry.scenarioBook(player,chat,library);
+ }
+
  function resolve(v){
   const s=v.settings||{}, chat=v.chat||{}, card=v.card||{}, cfg=options(s), trace=[];
   const ids=new Set(Array.isArray(card.lorebookIds)?card.lorebookIds:[]);
   const paused=new Set(Array.isArray(card.pausedLorebookIds)?card.pausedLorebookIds:[]);
-  const books=(v.books||[]).filter(b=>ids.has(b.id)&&!paused.has(b.id)&&!b.catalogArchive);
+  const library=v.books||[];
+  const books=library.filter(b=>!b.scenarioOwner&&ids.has(b.id)&&!paused.has(b.id)&&!b.catalogArchive);
+  const bound=scenarioBook(v.player,chat,library);
+  if(bound)books.push(bound);
   const preset=presetFor(chat,v.presets,s,v.presetOverride);
   const userName=String(v.player?.name||'').trim()||'玩家', characterName=card.name||'角色';
   const macros=parameters(v.player,card,v.location);
@@ -188,8 +200,8 @@
     function result(values){
      const matches=evaluation.matches.map((m,i)=>({...m,content:values[i]})).filter(m=>m.content.trim());
      return {userName,preset,input,history,matches,trace,effects:evaluation.effects,used:evaluation.used,note,
-      options:{...cfg,budget},books:books.map(b=>({id:b.id,name:b.name})),inactiveBooks:(v.books||[]).filter(b=>paused.has(b.id)&&ids.has(b.id)).map(b=>({id:b.id,name:b.name})),
-      missingIds:[...ids].filter(id=>!(v.books||[]).some(b=>b.id===id)),scripts,regexParams:macros};
+      options:{...cfg,budget},books:books.map(b=>({id:b.id,name:b.name})),inactiveBooks:library.filter(b=>!b.scenarioOwner&&paused.has(b.id)&&ids.has(b.id)).map(b=>({id:b.id,name:b.name})),
+      missingIds:[...ids].filter(id=>!library.some(b=>b.id===id)),scripts,regexParams:macros};
     }
     const worldScripts=scripts.filter(script=>Array.isArray(script.placement)&&applies(script,{layer:1,source:5}));
     if(v.isolatedLore&&worldScripts.length&&payload.length)return run(payload,worldScripts).then(result);
@@ -207,5 +219,5 @@
   const matching=(scripts||[]).filter(s=>Array.isArray(s.placement)&&applies(s,row));
   return matching.length?(await run([row],matching))[0]:text;
  }
- return {regex,pattern,resolve,options,isolated,run,prepared,applies,nativeScript,importScripts,scriptsFor,presetFor,parameters,stored};
+ return {regex,pattern,resolve,scenarioBook,options,isolated,run,prepared,applies,nativeScript,importScripts,scriptsFor,presetFor,parameters,stored};
 });

@@ -32,7 +32,8 @@ var PersonnelUI=(function(){
  }
  function list(){
   const host=document.getElementById('game-view-personnel'),all=contacts(GameState.player),q=query.trim().toLowerCase(),rows=all.filter(r=>(filter!=='star'||r.star)&&(group==='all'||r.tag===group)&&(!q||[r.name,r.note,r.description,r.tag,r.relation].join(' ').toLowerCase().includes(q))).sort((a,b)=>Number(b.star)-Number(a.star));
-  host.querySelector('.people-grid').innerHTML=rows.map(r=>{const art=typeof BeautyArt!=='undefined'?BeautyArt.file(r.name):null;return '<article class="people-card"><div class="people-card-visual">'+(art?'<img src="'+esc(art)+'" alt="'+esc(r.name)+'形象参考" loading="lazy" decoding="async">':'<span class="people-monogram">'+esc(Array.from(r.name)[0])+'</span>')+'</div><div class="people-card-body"><span class="people-card-source">'+esc(r.source)+' · '+esc(r.relation||r.type||'相识')+'</span><h3>'+esc(r.name)+'</h3><span class="people-card-tag">'+esc(r.tag)+'</span><p>'+esc(r.status==='线索待确认'||String(r.id).startsWith('rel-user-')?[r.description,r.note].filter(Boolean).join(' · '):r.note||r.description||'此间故事，待你慢慢记下。')+'</p>'+(r.trust!=null?'<p>地图信任 · '+esc(r.trust)+'</p>':r.affinity!=null?'<p>关系记录 · '+esc(r.affinity)+'</p>':'')+'<div class="people-card-actions"><button data-person-action="edit" data-name="'+esc(r.key)+'">翻阅手札</button><button data-person-action="star" data-name="'+esc(r.key)+'" aria-pressed="'+r.star+'">'+(r.star?'★ 已牵挂':'☆ 牵挂')+'</button><button data-person-action="chat" data-name="'+esc(r.key)+'">'+(r.status==='线索待确认'?'核实线索':'拟一段相逢')+'</button></div></div></article>';}).join('');
+  const ties=typeof FlameLinks!=='undefined'?FlameLinks.ties(GameState.player):()=>'';
+  host.querySelector('.people-grid').innerHTML=rows.map(r=>{const art=typeof BeautyArt!=='undefined'?BeautyArt.file(r.name):null;return '<article class="people-card"><div class="people-card-visual">'+(art?'<img src="'+esc(art)+'" alt="'+esc(r.name)+'形象参考" loading="lazy" decoding="async">':'<span class="people-monogram">'+esc(Array.from(r.name)[0])+'</span>')+'</div><div class="people-card-body"><span class="people-card-source">'+esc(r.source)+' · '+esc(r.relation||r.type||'相识')+'</span><h3>'+esc(r.name)+'</h3><span class="people-card-tag">'+esc(r.tag)+'</span><p>'+esc(r.status==='线索待确认'||String(r.id).startsWith('rel-user-')?[r.description,r.note].filter(Boolean).join(' · '):r.note||r.description||'此间故事，待你慢慢记下。')+'</p>'+(r.trust!=null?'<p>地图信任 · '+esc(r.trust)+'</p>':r.affinity!=null?'<p>关系记录 · '+esc(r.affinity)+'</p>':'')+ties(r.key)+'<div class="people-card-actions"><button data-person-action="edit" data-name="'+esc(r.key)+'">翻阅手札</button><button data-person-action="star" data-name="'+esc(r.key)+'" aria-pressed="'+r.star+'">'+(r.star?'★ 已牵挂':'☆ 牵挂')+'</button><button data-person-action="chat" data-name="'+esc(r.key)+'">'+(r.status==='线索待确认'?'核实线索':'拟一段相逢')+'</button></div></div></article>';}).join('');
   const empty=host.querySelector('.people-empty');empty.hidden=rows.length>0;empty.innerHTML='<h2>'+(all.length?'此页暂无线索':'第一位故人，或许就在转角')+'</h2><p>'+(all.length?'换个名字或分组，再翻翻这本交游簿。':'去坊市与行商打听消息，或把故事中刚相识的人亲手记下。')+'</p><button data-person-action="new">记下一次相遇</button>';
  }
  function editor(name){
@@ -60,5 +61,10 @@ var PersonnelUI=(function(){
    const local=(GameState.player.exploration?.locationId||GameState.player.startLocation)===r.locationId;
    input.value=(local?'我想试着联系':'我想先打听远在'+r.location+'的')+r.name+'，核对'+r.source+'留下的线索，暂不认定彼此相识。';
   }else input.value='我想在符合当前地点、时间与双方意愿的前提下，与'+r.name+'再聊一聊。'+(r.note?'我记得：'+r.note:'')+'若对方不在附近，先了解其行踪，不直接跨越路程。';switchGameView('tavern',document.getElementById('sidebar-tavern'));input.focus();showToast('相逢已拟入草稿，发送后再推演','info');}
- return {render,editor,save,star,draft,contacts,isBusy:()=>saving};
+ function focus(key,name){
+  filter='all';group='all';query=name;render();
+  const target=[...document.querySelectorAll('.people-card [data-person-action="edit"]')].find(b=>b.dataset.name===key)?.closest('.people-card');
+  if(target){target.querySelectorAll('.use-note').forEach(e=>e.open=true);target.scrollIntoView({block:'center'});}
+ }
+ return {render,focus,editor,save,star,draft,contacts,isBusy:()=>saving};
 })();

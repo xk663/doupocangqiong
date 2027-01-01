@@ -825,10 +825,31 @@ var CreationUI=(function(){
       '<details class="kit-options" id="contact-book"><summary>从世界书查找人物</summary><input class="creation-input" type="search" aria-label="搜索世界书人物" placeholder="按姓名或别名搜索" value="'+esc(bookQuery)+'" oninput="CreationUI.searchPeople(this.value)"><div id="contact-book-results" class="contact-actions">'+bookResults()+'</div></details>'+
       contactEditor()+'<div class="creation-grid three" id="creation-relationships">'+sources+'</div>';
   }
+  function scenarioChoices(){
+    return typeof ContentPackCore==='undefined'?[]:ContentPackCore.get('doupo')?.scenarios||[];
+  }
+  function selectScenario(id){
+    if(GameState.phase!=='creation'||confirmCreation.pending)return;
+    if(id&&!scenarioChoices().some(s=>s.scenarioId===id))return;
+    if(id)p().creationScenarioId=id;
+    else delete p().creationScenarioId;
+    render('enter');
+  }
+  function scenarioPanel(choices){
+    if(!choices.length)return '';
+    const selected=p().creationScenarioId;
+    return panel('选择剧本','<div class="creation-grid two" id="creation-scenarios">'+
+      card('original','原版人生','沿用当前开场与世界书。',null,!selected,'原',"CreationUI.selectScenario('')",'默认')+
+      choices.map(s=>card(s.scenarioId,s.name,s.opening,null,selected===s.scenarioId,'卷',
+        "CreationUI.selectScenario('"+s.scenarioId+"')",'增加本人生专属世界书')).join('')+
+      '</div><p class="creation-note">剧本随本次人生保存，出生点、行囊和初始关系保持不变。</p>');
+  }
   function departure(){
     const place=CreationRules.places.find(x=>x.id===p().startLocation),kit=CreationRules.kitFor(p());
     const issues=CreationRules.validate(p(),catalog());
     const opening=CreationRules.localOpening(p(),identityName());
+    const choices=scenarioChoices(),selected=choices.find(s=>s.scenarioId===p().creationScenarioId);
+    if(selected)opening.opening+='\n\n'+selected.opening;
     const draft=CreationRules.draftSummary(p()),opportunity=CreationRules.opportunityFor(p());
     const custom=CreationRules.customEntries(p()).map(row=>'<p class="creation-note">'+esc(CreationRules.customText(row))+'</p>').join('');
     const traits=(CreationRules.traitOptions||[]).filter(x=>p().traitIds.includes(x.id));
@@ -836,7 +857,7 @@ var CreationUI=(function(){
     const details='<dl class="creation-origin-summary"><div><dt>出生点</dt><dd>'+esc(place?.spot)+'</dd></div><div><dt>命格</dt><dd>'+esc(draft.fate+' · '+CreationRules.fateFor(p()).benefit)+'</dd></div><div><dt>家世</dt><dd>'+esc(draft.family)+'</dd></div><div><dt>机缘</dt><dd>'+esc(draft.opportunity+' · '+opportunity.direction)+'</dd></div><div><dt>体质</dt><dd>'+esc(draft.body)+'</dd></div><div><dt>特质</dt><dd>'+esc(traits.map(x=>x.name).join('、')||'无')+'</dd></div><div><dt>关系</dt><dd>'+esc(draft.relationship)+'</dd></div></dl>'+custom+'<details class="creation-opening-preview"><summary>预览本地开场与行动</summary><p>预览不会保存。联网时模型会按档案重写措辞和行动，保留地点、持有物、资格与关系阶段。</p><p>'+esc(opening.opening).replaceAll('\n','<br>')+'</p><ol>'+opening.options.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol></details>';
     $('creation-content').innerHTML=heading('CHAPTER 09 / 山河待你','选一处地方，开始你的故事','确认出生点，核对境界、机缘与行囊。')+
       '<div class="creation-callout" id="creation-connection" hidden><span>下方可预览开场。离线入场会正式保存，行动只填入草稿。</span><button type="button" class="text-btn" onclick="openConnectionSettings()">去配置</button></div>'+
-      birthplace(place)+
+      scenarioPanel(choices)+birthplace(place)+
       packing(kit)+
       contactPanel()+
       panel('你的新人生','<div class="creation-review"><div><h3>'+esc(p().name||'未填写姓名')+'</h3><p>'+esc(name(RACES,p().race)+' · '+identityName())+'</p><span>'+esc(CreationRules.genderText(p()))+' · '+esc(p().age)+'岁 · 地图形象 '+esc(draft.avatar)+' · '+esc(p().initialRealm)+' · 凡境灵魂</span></div><div><p>启程于 <strong>'+esc(place?.name)+'</strong></p><p>携带 <strong>'+esc(kit?.name)+'</strong></p><p>斗气属性 <strong>'+p().douqiAttributes.map(id=>name(DOUQI_ATTRS,id)).join('、')+(p().woodAffinity?'（夹带木气）':'')+'</strong></p><p>剩余点数 <strong>'+(p().points-p().pointsSpent)+'</strong></p></div></div>'+details+review()+validation);
@@ -1048,6 +1069,6 @@ var CreationUI=(function(){
     TALENT_TIERS[0].label='素质';TALENT_TIERS[1].label='修习';TALENT_TIERS[2].label='悟性';TALENT_TIERS[3].label='禀异';TALENT_TIERS[4].label='传说';
   }
   configure();
-  return {reset,finishContactEdit,editContact,cancelContact,saveContact,readContact,searchPeople,removeContact,undoContacts,
+  return {reset,selectScenario,finishContactEdit,editContact,cancelContact,saveContact,readContact,searchPeople,removeContact,undoContacts,
     changeSupply,changeTool,filterFates,loadMap,atlasError,retryAtlas,mapPin,showMap,searchPlace,setRealm,saveCustom,quoteCustom,clearCustom,cancelCustom,visited:index=>seen.has(index),returning:()=>backToReview,catalog,render,go,showError,summary,refreshConnection,previewPlace,confirmPlace,pick,method,quickBuild,randomSeed,randomize,toggleRandomLock,trait,difficulty,field,setStat,preset,talent,attribute,alchemy,undoAlchemy,wood,nudge:(key,delta)=>setStat(key,p().baseStats[key]+delta),identityFilter:value=>{identityFilter=value;render('origin');},talentFilter:value=>{talentFilter=value;render('talent');},currentIndex:()=>creationChapterIndex,currentChapter:()=>chapterId(creationChapterIndex),isLegacyNavigation:()=>false};
 })();

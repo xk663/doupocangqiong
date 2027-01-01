@@ -49,16 +49,19 @@
 <script defer src="assets/js/story-quests.js"></script>
 <script defer src="assets/js/residence-core.js"></script>
 <script defer src="assets/js/scene-dialogue.js"></script>
+<script defer src="assets/js/flame-bonds.js"></script>
 <script defer src="assets/js/flame-core.js"></script>
 <script defer src="assets/js/cultivation-core.js"></script>
 <script defer src="assets/js/wutan-journey-core.js"></script>
 <script defer src="assets/js/summary-core.js"></script>
 <script defer src="assets/js/battle-rules.js"></script>
 <script defer src="assets/js/battle-engine.js"></script>
+<script defer src="assets/js/skill-library.js"></script>
 <script defer src="assets/js/battle-core.js"></script>
 <script defer src="assets/js/battle-practice.js"></script>
 <script defer src="assets/js/battle-preferences.js"></script>
 <script defer src="assets/js/battle-bridge.js"></script>
+<script defer src="assets/js/skill-forge.js"></script>
 <link rel="stylesheet" href="assets/css/battle.css">
 <script defer src="assets/js/memory-core.js"></script>
 <script defer src="assets/js/memory-ui.js"></script>
@@ -70,9 +73,13 @@
 <script defer src="assets/js/save-manager.js"></script>
 <script defer src="assets/js/beauty-chronicle.js"></script>
 <script defer src="assets/js/api-settings.js"></script>
+<script defer src="assets/js/config-backup.js"></script>
 <script defer src="assets/js/core-settings.js"></script>
 <script defer src="assets/js/user-flames.js"></script>
 <script defer src="assets/js/doupo-content.js"></script>
+<script defer src="assets/js/flame-use.js"></script>
+<script defer src="assets/js/flame-links.js"></script>
+<link rel="stylesheet" href="assets/css/flame-links.css">
 <script defer src="assets/js/creation-rules.js"></script>
 <script defer src="assets/js/lore-canon.js"></script>
 <script defer src="assets/js/lore-catalog-data.js"></script>
@@ -254,6 +261,15 @@
         </svg>
         <span class="sidebar-label">人员</span>
       </button>
+    </div>
+    <button id="sidebar-more" class="sidebar-btn" type="button" aria-expanded="false" aria-controls="sidebar-more-panel">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/>
+      </svg>
+      <span class="sidebar-label">更多</span>
+    </button>
+    <div id="sidebar-more-panel">
+    <div class="sidebar-group sidebar-group-extra" role="group" aria-label="角色与进度">
       <button id="sidebar-summary" class="sidebar-btn" data-view="summary" onclick="switchGameView('summary',this)" title="玩家概要">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
           <circle cx="12" cy="8" r="4"/><path d="M4 22c0-4.4 3.6-8 8-8s8 3.6 8 8"/><path d="M12 14l-2 2 2 2 2-2-2-2z"/>
@@ -292,6 +308,7 @@
         </svg>
         <span class="sidebar-label">返回</span>
       </button>
+    </div>
     </div>
   </nav>
   <!-- Main content area -->

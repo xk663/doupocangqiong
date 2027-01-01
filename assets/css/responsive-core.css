@@ -1,3 +1,18 @@
+/* 覆盖式软键盘只改变 visualViewport，100dvh 仍可能是整屏高度。 */
+body.keyboard-active :is(.view.active, #settings-panel, .modal-overlay) {
+  top:var(--keyboard-top);
+  height:var(--keyboard-height);
+}
+body.keyboard-active .modal-overlay .modal-content {
+  max-height:calc(var(--keyboard-height) - 12px);
+}
+body.keyboard-active #notifications-container {
+  top:calc(var(--keyboard-top) + 6px);
+  bottom:auto;
+  max-height:calc(var(--keyboard-height) * .3);
+  overflow:auto;
+}
+
 /* 矮屏优先把空间留给滚动的消息区与创角内容区。 */
 @media (max-height: 500px) and (orientation: landscape) {
   #game-main {flex:1;min-height:0}

@@ -109,6 +109,7 @@
    notes.push(fallback?'主聊天将改用「'+(fallback.name||fallback.id)+'」。':'主聊天将没有可用接口。');
   }
   if(settings.activeSecondaryApi===api.id)notes.push('辅助聊天使用此接口。');
+  if(settings.battle?.skillApiId===api.id)notes.push('斗技阁需重新选择制作接口。');
   for(const [key,label] of [['map','地图交谈'],['residence','驻地行动']])if(settings.sceneDialogue?.[key]===api.id)notes.push(label+'需重新选择接口。');
   if(typeof tavernState!=='undefined')for(const preset of tavernState.presets||[]){
    if(core.presetOptions(preset).apiId===api.id)notes.push('预设「'+preset.name+'」需重新选择接口。');
@@ -232,7 +233,7 @@
   host.editingId=id;
   cancelQueries();render(id);
   if(body)body.scrollTop=0;
-  host.querySelector?.('[data-field="url"]')?.focus({preventScroll:true});
+  host.querySelector?.('[data-field="url"]')?.focus();
  }
  function back(){
   const host=document.getElementById('api-cards-container');if(!host)return;
@@ -335,32 +336,9 @@
      ${levels.map(([value,label])=>`<option value="${value}" ${(api.thinkingLevel||'default')===value?'selected':''}>${label}</option>`).join('')}
     </select></label><p>地址填反代根地址或 /v1beta，系统自动补齐原生端点。Gemini 2.5 请选择模型默认。</p>`;
  }
- function backup(body){
-  body.innerHTML=`<div class="core-hero"><div class="core-kicker">本地存档</div><h4>保存与迁移</h4>
-    <p>进度文件包含角色与聊天记录，不含接口密钥。导入 JSON 后，在存档管理中加载。</p>
-    <div class="core-actions"><button class="core-primary" onclick="ApiSettings.exportProgress()">导出当前进度</button>
-      <button onclick="document.getElementById('core-import').click()">导入存档</button>
-      <input type="file" id="core-import" accept=".json" hidden onchange="if(this.files[0])importSave(this.files[0]);this.value=''">
-      <button onclick="openSaveManager()">管理与加载</button></div></div>
-    <details><summary>Discord 云备份</summary><p>使用自己的 Webhook 上传聊天与角色档案，不含接口密钥。</p>
-      <label class="core-field">Webhook 地址<input id="discord-webhook-input" type="password" autocomplete="off" placeholder="https://discord.com/api/webhooks/…"></label>
-      <div class="core-actions"><button onclick="saveDiscordConfig()">保存地址</button><button data-cloud="upload">备份到云端</button>
-        <button data-cloud="restore">从云端恢复</button><button onclick="restoreFromLocal()">恢复上次备份副本</button></div></details>
-    <details><summary>接口配置备份 · 仅限本机</summary><p>含 API 密钥，仅保存在当前浏览器，不随存档上传。</p>
-      <div class="core-actions"><button onclick="if(confirm('将接口配置和密钥备份到本机？已有配置副本将被替换。'))backupApiConfig()">备份配置</button>
-        <button data-restore-api>恢复配置</button></div></details>`;
-  const input=body.querySelector('#discord-webhook-input');
-  input.value=GameState.settings.discordWebhook||'';
-  body.querySelectorAll('[data-cloud]').forEach(button=>button.onclick=()=>{
-   if(input.value.trim()!==(GameState.settings.discordWebhook||'')){showToast('请先保存修改后的地址','info');return;}
-   if(button.dataset.cloud==='restore')restoreFromCloud();
-   else if(confirm('将角色档案和聊天记录上传到已保存的 Discord Webhook？不含接口密钥。'))syncToCloud();
-  });
-  body.querySelector('[data-restore-api]').onclick=()=>{
-   if(input.value.trim()!==(GameState.settings.discordWebhook||'')){showToast('请先保存修改后的地址','info');return;}
-   if(confirm('用本机副本覆盖当前接口、密钥和默认接口？游戏进度保持不变。')){checks.clear();restoreApiConfig();}
-  };
+ function resetChecks(){
+  cancelQueries();
+  checks.clear();
  }
- function exportProgress(){try{const data=buildGameSnapshot(),url=URL.createObjectURL(new Blob([SaveManager.serialize(data)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='doupo-save-'+Date.now()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(e){showToast('无法导出：'+e.message,'error');}}
- return {modelsURL,modelNames,fetchModels,commit,change,pickModel,select,add,remove,validate,sync,render,backup,exportProgress,edit,back,canLeave,cancelQueries,recordTest};
+ return {modelsURL,modelNames,fetchModels,commit,change,pickModel,select,add,remove,validate,sync,render,edit,back,canLeave,cancelQueries,recordTest,resetChecks};
 });

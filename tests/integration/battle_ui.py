@@ -5,6 +5,7 @@ from pathlib import Path
 from threading import Thread
 from playwright.sync_api import sync_playwright, expect
 import os
+import re
 
 root = Path(__file__).resolve().parents[2]
 class Handler(SimpleHTTPRequestHandler):
@@ -39,6 +40,12 @@ with sync_playwright() as pw:
         f.locator("#battle").wait_for()
         return f
 
+    def check_targets(scope):
+        small = scope.locator('button:visible').evaluate_all("""buttons => buttons
+            .filter(button => button.offsetWidth < 44 || button.offsetHeight < 44)
+            .map(button => [button.id || button.innerText, button.offsetWidth, button.offsetHeight])""")
+        assert not small, small
+
     def check_layout(f):
         sizes = f.evaluate("""() => ({
             screen:[innerWidth,innerHeight],
@@ -50,53 +57,112 @@ with sync_playwright() as pw:
         print(sizes,flush=True)
         assert sizes['body'][0] <= sizes['screen'][0] and not sizes['clipped']
         assert sizes['confirm'] <= sizes['screen'][1]
+        assert f.locator('#confirm').evaluate("""button => {
+            const box = button.getBoundingClientRect();
+            return box.top >= 0 && button.contains(document.elementFromPoint(box.x+box.width/2, box.y+box.height/2));
+        }""")
+        check_targets(f.locator('#battle'))
 
-    for w,h in ((390,844),(320,568),(736,820),(1024,768),(568,320),(620,850)):
+    for w,h in ((390,844),(320,568),(736,820),(1024,768),(568,320),(620,850),(876,889),(1280,800),(844,390)):
         p=fresh(w,h,True)
         p.locator('#btn-settings').click()
         p.locator('.settings-tab-btn[title="战斗"]').click()
         p.locator('#battle-practice').wait_for()
-        if w in [390,736]:
+        if w in [390,736,876,1280,844] and os.getenv('BATTLE_SCREENSHOTS'):
             p.wait_for_timeout(480)
             shot(p,"settings-"+str(w))
         assert p.locator('#settings-body').evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+        check_targets(p.locator('.battle-settings'))
         p.locator('#battle-practice').click()
         f=duel(p)
         shot(p,"practice-"+str(w))
+        check_targets(p.locator('.battle-modal-bar'))
         check_layout(f)
         p.close()
+
+    def check_exchange(frame):
+        expect(frame.locator('#player')).to_contain_text('106 / 1042')
+        expect(frame.locator('#player')).to_contain_text('90 / 517')
+        expect(frame.locator('#enemy')).to_contain_text('150 / 883')
+
     # Unpublished preferences and live rehearsal never affect the fixture record.
     p=fresh()
     p.locator('#preferences').click()
     snapshot="JSON.stringify([GameState,tavernState.chats,record,localStorage,calls])"
     initial=p.evaluate(snapshot)
+    header=p.locator('.battle-settings header')
+    for text in ('355','575','试一回合'):
+        expect(header).to_contain_text(text)
+    expect(p.locator('#battle-save')).to_be_disabled()
+    expect(p.locator('.battle-settings footer')).to_contain_text('已保存')
+    risks={'[data-action="attack"]':'557','[data-action="guard"]':'278','#favorite':'249'}
+    for mode in ('static','simple','full'):
+        p.locator(f'[data-value="{mode}"]').click()
+        p.locator('#battle-practice').click()
+        f=duel(p)
+        expect(f.locator('#enemy-intent')).to_contain_text('蓄力')
+        if mode=='static':
+            for selector,risk in risks.items():
+                f.locator(selector).click()
+                expect(f.locator(selector)).to_have_attribute('aria-pressed','true')
+                expect(f.locator('#risk')).to_contain_text(risk)
+                expect(f.locator('#player')).to_contain_text('355 / 1042')
+                expect(f.locator('#player')).to_contain_text('165 / 517')
+                expect(f.locator('#enemy')).to_contain_text('575 / 883')
+            for stat in ('82%','425',r'75\s*斗气',r'冷却\s*2'):
+                expect(f.locator('#forecast')).to_contain_text(re.compile(stat))
+        f.locator('#confirm').click()
+        check_exchange(f)
+        expect(f.locator('#replay')).to_be_visible(visible=mode!='static')
+        p.locator('.battle-modal-bar button').click()
+        assert initial==p.evaluate(snapshot)
     p.locator('#battle-enabled').uncheck()
     p.locator('#battle-intent').uncheck()
+    expect(header).to_contain_text('试试你的第一招')
+    assert not re.search('蓄力|重击|挡还是断',header.inner_text())
+    expect(p.locator('#battle-save')).to_be_enabled()
     p.locator('[data-value="0.5"]').click()
     p.locator('#battle-practice').click()
     f=duel(p)
+    expect(f.locator('[data-action="attack"]')).to_have_attribute('aria-pressed','true')
+    for selector in risks:
+        f.locator(selector).click()
+        assert not re.search('蓄力|重击|普攻|打断后|557|278|249',f.locator('#risk').inner_text())
     expect(f.locator('#forecast')).to_contain_text('425')
-    assert '249' not in f.locator('#risk').inner_text()
+    expect(f.locator('#enemy-intent')).to_be_hidden()
     assert not f.locator('#enemy-intent').text_content()
     expect(f.locator('#rate')).to_have_text('0.5×')
+    f.locator('#skillsButton').click()
+    assert not re.search('蓄力|重击|普攻|打断后|预计承伤',f.locator('#skillList').inner_text())
+    f.locator('#closeSkills').click()
     f.locator('#confirm').click()
     expect(f.locator('#duel')).to_have_attribute('data-motion','palm')
     expect(f.locator('#player')).to_contain_text('90 / 517')
     expect(f.locator('#enemy')).to_contain_text('575 / 883')
     expect(f.locator('#pop')).to_contain_text('425')
+    assert f.locator('#pop').evaluate("""pop => {
+        const shot=pop.getBoundingClientRect(), stage=pop.parentElement.getBoundingClientRect();
+        return shot.top >= stage.top && shot.bottom <= stage.bottom && shot.right <= stage.right;
+    }""")
     shot(p,'palm-hit')
     expect(f.locator('#duel')).to_have_attribute('data-motion','blade')
     expect(f.locator('#pop')).to_contain_text('249')
     f.locator('#skip').click()
-    expect(f.locator('#player')).to_contain_text('106 / 1042')
-    expect(f.locator('#enemy')).to_contain_text('150 / 883')
+    check_exchange(f)
+    expect(f.locator('#favorite')).to_be_disabled()
+    expect(f.locator('#favorite small')).to_contain_text('冷却 2 次')
     f.locator('#replay').click()
     f.locator('#skip').click()
-    expect(f.locator('#player')).to_contain_text('106 / 1042')
+    check_exchange(f)
     f.locator('#confirm').click()
     expect(f.locator('#duel')).to_have_attribute('data-motion','fist')
-    f.locator('#skip').click()
+    f.wait_for_function("""() => {
+        const pop = document.querySelector('#pop');
+        return !pop.hidden && pop.textContent.includes('150') && !pop.textContent.includes('462');
+    }""")
     expect(f.locator('#resultTitle')).to_contain_text('获胜')
+    expect(f.locator('#recent')).to_contain_text('150')
+    assert '462' not in f.locator('#recent').inner_text()
     assert f.locator('#preview').is_hidden()
     f.locator('#copy').click()
     expect(f.locator('#player')).to_contain_text('355 / 1042')
@@ -208,17 +274,20 @@ with sync_playwright() as pw:
         record.chats=[structuredClone(c)];
     }""")
     p.locator('#preferences').click()
-    p.locator('.battle-settings details summary').click()
-    expect(p.locator('.battle-settings details')).to_contain_text('可补录 1 / 待核对 2')
+    ledger=p.locator('.bp-ledger summary')
+    expect(ledger).to_contain_text('1 招可补录')
+    expect(ledger).to_contain_text('2 招待核对')
+    ledger.click()
     p.once('dialog',lambda d:d.dismiss())
     p.get_by_text('核对并补录',exact=False).click()
     assert p.evaluate('GameState.player.battleSkills') is None
     p.once('dialog',lambda d:d.accept())
     p.get_by_text('核对并补录',exact=False).click()
-    expect(p.locator('.battle-settings summary')).to_contain_text('已收录 1')
+    expect(ledger).to_contain_text('已收录 1')
     assert p.evaluate("GameState.player.battleSkills[0].messageId")=='m1'
     assert p.evaluate("getActiveChat().pendingBattleSkills.length")==2
     p.locator('[data-pin]').first.click()
+    expect(ledger).to_contain_text('常用 · 落日')
     p.locator('#battle-save').click()
     assert p.evaluate('GameState.settings.battle.preferredSkill===GameState.player.battleSkills[0].id')
     p.locator('#new-offer').click()

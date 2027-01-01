@@ -82,6 +82,19 @@ test('training spends gold, XP and time once, then a full cycle advances precise
   assert.deepEqual(prepared().player, before.player);
 });
 
+test('training preview uses the current life and stops at the threshold or realm limit', () => {
+  const context = prepared();
+  context.player.talents = ['e2'];
+  assert.equal(C.status(context.player).nextGain, 32.5);
+  context.player.cultivation.progress = 95;
+  const gain = C.status(context.player).nextGain;
+  const result = act(context, 'train');
+  assert.equal(gain, 5);
+  assert.equal(result.player.cultivation.progress, 95 + gain);
+  assert.equal(C.status(result.player).nextGain, 0);
+  assert.equal(C.status(fixture('斗者·一星').player).nextGain, 0);
+});
+
 test('insufficient resources, stale requests and invalid time do not change any input state', () => {
   for (const change of [context => { context.economy.gold = 1; }, context => { context.player.cultivation.xp = 2; }, context => { context.gameTime.month = 20; }]) {
     const context = prepared(); change(context);

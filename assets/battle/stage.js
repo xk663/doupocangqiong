@@ -63,16 +63,50 @@ var BattleStage=(function(){
   </g>`;
  }
  svg.innerHTML=`<defs>
-  ${gradient('coat-player','#347e94','#081628')}${gradient('coat-enemy','#ce492a','#380f20')}
+  ${gradient('coat-player','#268891','#081628')}${gradient('coat-enemy','#cf472e','#380f20')}
   <radialGradient id="glint"><stop stop-color="#fffce6"/><stop offset=".3" stop-color="var(--energy,#7af2ee)" stop-opacity=".88"/><stop offset="1" stop-color="var(--energy,#7af2ee)" stop-opacity="0"/></radialGradient>
   <radialGradient id="heat"><stop stop-color="#fffac1"/><stop offset=".3" stop-color="#ff712c"/><stop offset="1" stop-color="#fb4359" stop-opacity="0"/></radialGradient>
+  <linearGradient id="stone" x2="0" y2="1">
+   <stop stop-color="#62717b"/><stop offset=".013" stop-color="#324457"/><stop offset=".09" stop-color="#172939"/><stop offset=".18" stop-color="#0b1929"/>
+  </linearGradient>
+  <radialGradient id="mist"><stop stop-color="#8dafb7" stop-opacity=".45"/><stop offset="1" stop-color="#8dafb7" stop-opacity="0"/></radialGradient>
+  <radialGradient id="light"><stop stop-color="#eee0c0" stop-opacity=".6"/><stop offset=".86" stop-color="#c6d3cd" stop-opacity=".29"/><stop offset="1" stop-color="#aabfc8" stop-opacity=".24"/></radialGradient>
+  <radialGradient id="aqua"><stop stop-color="#53eced" stop-opacity=".55"/><stop offset="1" stop-color="#22bacb" stop-opacity="0"/></radialGradient>
+  <radialGradient id="red"><stop stop-color="#ff9e6b" stop-opacity=".58"/><stop offset="1" stop-color="#ff4222" stop-opacity="0"/></radialGradient>
+  <g id="pine" fill="#0b1c2c">
+   <path d="M0 1L-3 -23L1 -36L-1 -55L4 -36L0 -23L5 1Z"/>
+   <path d="M-1 -64Q-4 -53 -13 -48L-3 -49Q-7 -45 -22 -39L-12 -39L-19 -36L-3 -40Q-2 -35 -27 -23L-14 -24L-19 -20L0 -28L17 -24L8 -29L24 -29L3 -40L16 -39L10 -43L17 -42L3 -50L10 -49Z"/>
+  </g>
  </defs>
- <g stroke="#ecce8b" opacity=".36" transform="translate(320 100)">
-  <circle r="59"/><circle r="66" stroke-width="2" stroke-dasharray="1 6"/>
-  <path d="M0 -84V-44M0 44V84M-83 0H-45M45 0H83M0 -75l4 9 -4 9 -4 -9Z"/>
+ <g id="terrace">
+  <ellipse cx="320" cy="103" rx="366" ry="148" fill="url(#mist)"/>
+  <g transform="translate(320 77)">
+   <circle r="49" fill="url(#light)" stroke="#e9e3c8" stroke-opacity=".46"/>
+   <circle r="55" stroke="#c3d6cf" stroke-width="1.4" stroke-dasharray=".6 5.16" opacity=".5"/>
+   <path d="M-11 -21L-3 -17L2 -19L-3 -15ZM9 -29L15 -26L22 -29L15 -24Z" fill="#263948"/>
+  </g>
+  <path fill="#283f52" d="M-2000 160L-180 43L-90 76L-23 56L38 84L64 60L86 71L120 37L138 53L145 50L187 92L221 68L237 77L244 76L278 99L295 93L342 113L400 76L420 86L461 60L488 64L526 28L539 41L545 38L599 89L639 70L717 96L786 48L2100 158V182H-2000Z"/>
+  <path fill="#7891a1" opacity=".32" d="M40 87L64 60L57 76ZM85 85L120 37L111 54L115 51L103 75L102 63ZM182 107L221 68L214 81L216 79L208 90L209 85ZM491 63L526 28L512 54L513 47L503 56ZM526 28L539 41L546 38L559 55L544 45L537 46Z"/>
+  <path fill="#acc6ce" opacity=".27" d="M195 82L302 86L270 88L342 90L237 92L267 89ZM286 64L369 58L354 62L421 61L370 65ZM2 104L144 109L102 113ZM428 89L576 81L537 89L557 92Z"/>
+  <path fill="#172c40" d="M-2000 180L-180 64L-84 125L-19 88L11 96L37 78L94 131L144 104L229 146L242 139L271 146L287 130L296 131L344 107L357 110L379 98L391 101L422 84L495 129L548 90L617 131L729 70L2100 182Z"/>
+  <g transform="translate(375 104)" fill="#182c3d">
+   <path d="M-7 0V-8L-15 -10L-6 -12L0 -16L5 -12L14 -10L7 -8V0ZM-5 -12V-19L-12 -20Q-2 -22 0 -30Q2 -22 12 -20L5 -19V-12Z"/>
+   <path stroke="#deb283" stroke-width="1.6" d="M-3 -6H-1M1 -6H3M-1 -17H1"/>
+  </g>
+  <ellipse cx="296" cy="147" rx="313" ry="55" fill="url(#mist)"/>
+  <path fill="#0e2032" d="M-2000 30L-180 77L-91 101L-62 84L-26 103L11 107L73 147L111 155L137 174H514L607 126L645 96L686 94L751 47L804 91L2100 80V182H-2000Z"/>
+  <use href="#pine" transform="translate(32 130) scale(.95)"/><use href="#pine" transform="translate(56 142) scale(.54)"/>
+  <use href="#pine" transform="translate(610 139) scale(.7)"/><use href="#pine" transform="translate(634 119) scale(1.23)"/>
+  <path d="M-2000 174H2110V480H-2000Z" fill="url(#stone)"/>
+  <path stroke="#8ca9b4" opacity=".48" d="M-260 174H880M54 178L222 178M372 178H604M38 192H147M189 192H406M478 192H655M229 201H373"/>
+  <path stroke="#0a1421" stroke-width="1.5" fill="none" d="M-200 190L145 192L195 191L430 192L520 191L840 192M93 174L31 191L-11 216M221 174L202 184L184 186L178 193L132 216M382 174L394 184L390 186L410 194L424 216M552 174L656 204M250 217L292 199L288 196L313 189L309 186L339 180M292 199L266 195L254 196L238 193M508 190L464 184L446 185L431 181"/>
+  <path d="M276 209L296 199L292 197L327 185L295 198L300 199ZM394 183L413 192L407 191Z" fill="#8daab1" opacity=".42"/>
+  <ellipse cx="165" cy="131" rx="156" ry="84" fill="url(#aqua)"/>
+  <ellipse cx="475" cy="131" rx="156" ry="84" fill="url(#red)"/>
+  <path fill="#97e8e5" d="M73 134l7 -6 -3 6ZM111 149l9 -3 -7 5ZM128 92l5 -7 -2 7ZM226 153l4 -6 -1 5ZM47 162l25 -2 -19 3Z"/>
+  <path fill="#ffb18c" d="M525 139l-7 -6 4 7ZM558 159l-10 -5 6 5ZM492 81l-3 -7 5 6ZM419 143l-3 -6 5 5ZM585 150l-19 -2 17 4Z"/>
+  ${sides.map(s=>`<ellipse cx="${origin[s]}" cy="182" rx="90" ry="5.5" fill="#040b15" opacity=".78"/>`).join('')}
  </g>
- <path d="M38 182L190 180 243 183 457 180 595 182" stroke="#678497"/>
- ${sides.map(s=>`<ellipse cx="${origin[s]}" cy="181" rx="97" ry="7" fill="#030a13"/>`).join('')}
  <g id="echo"></g>${sides.map(fighter).join('')}<g id="power"></g><g id="shards"></g>`;
  const rigs={};
  for(const side of sides){
@@ -134,6 +168,7 @@ var BattleStage=(function(){
   svg.style.setProperty('--energy',color);
   power.style.color=color;
   power.innerHTML=(v.element==='fire'?flame:'')+(artwork[v.shape]||'')+
+   (v.element==='water'&&e.beat?'<path fill="#45ddff" fill-opacity=".4" stroke="#c6ffff" stroke-width="2" d="M-146 20Q-88 24 -54 -24T6 -20Q-13 -31 -9 -4Q-2 26 -67 35Z"/>':'')+
    (v.element==='thunder'?lightning:'')+(v.special==='tide'?tide:'')+(v.motion==='palm'?print:'')+
    (v.motion==='fusion'?'<g stroke="#79faff" stroke-width="6"><ellipse rx="52" ry="18" transform="rotate(-30)"/><ellipse rx="52" ry="18" transform="rotate(30)"/></g>':'');
   if(v.motion==='step')echo.innerHTML=[1,2].map(i=>`<use href="#body-${e.actor}" x="${-direction[e.actor]*i*40}" opacity="${.45/i}"/>`).join('');
@@ -151,6 +186,21 @@ var BattleStage=(function(){
   svg.classList.toggle('monster',view.kind==='beast');
   for(const side of sides)figure(side,view,view[side].weaponStyle||'');
  }
+ // Align feedback to the scaled figure, even when the SVG is letterboxed.
+ function showOutcome(target,label,age){
+  if(age<0||age>.44){pop.hidden=true;return;}
+  if(pop.hidden){
+   pop.textContent=label;
+   pop.hidden=false;
+   const scene=pop.parentElement.getBoundingClientRect(),matrix=svg.getScreenCTM();
+   const x=matrix.a*origin[target]+matrix.e-scene.left;
+   const half=pop.offsetWidth/2;
+   pop.style.left=Math.max(half,Math.min(scene.width-half,x))+'px';
+   const top=Math.max(1,matrix.d*34+matrix.f-scene.top-pop.offsetHeight);
+   pop.style.setProperty('--anchor',top+'px');
+  }
+  pop.style.transform='translate(-50%, max(calc(1px - var(--anchor)), '+(-age*73)+'px))';
+ }
  function animate(part,t,view,label){
   const {visual:v,event:e,impact}=part,dir=direction[e.actor],age=t-impact;
   const load=span(t,0,impact*.46)*(1-span(t,impact*.46,impact*.78));
@@ -164,18 +214,14 @@ var BattleStage=(function(){
   const self=e.target===e.actor;
   const end=origin[e.target]-dir*(e.blocked?73:13);
   const x=self?origin[e.actor]+dir*push*(e.type==='burn'?0:74):anchorX+(end-anchorX)*travel;
-  const y=self?109:anchorY+(100-anchorY)*travel-9*Math.sin(travel*Math.PI);
+  const level=e.beats>1?132-44*v.phase:100;
+  const y=self?109:anchorY+(level-anchorY)*travel-9*Math.sin(travel*Math.PI);
   const flash=span(t,impact*.53,impact*.76)*(1-span(age,.02,.2));
   const scale=(.42+travel*.58)*v.scale;
   pose(power,`translate(${x} ${y}) scale(${dir*scale} ${scale})`,flash);
-  pose(shards,`translate(${self?origin[e.actor]:end} 100) scale(${.22+span(age,0,.32)*1.6})`,
+  pose(shards,`translate(${self?origin[e.actor]:end} ${level}) scale(${.22+span(age,0,.32)*1.6})`,
    (e.hit||e.type==='burn')?span(age,0,.025)*(1-span(age,.06,.36)):0);
-  pop.hidden=age<0||age>.44;
-  if(!pop.hidden){
-   pop.textContent=label;
-   pop.style.left=(e.target==='player'?27:73)+'%';
-   pop.style.transform='translate(-50%,'+(-age*73)+'px)';
-  }
+  showOutcome(e.target,label,age);
  }
  return {rest,prepare,animate,clear};
 })();
