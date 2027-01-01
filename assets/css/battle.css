@@ -40,7 +40,6 @@ body:has(.battle-overlay[open]){overflow:hidden}
 .bp-duel span+span b{color:#ffb49b}
 #battle-practice{display:inline-flex;align-items:center;justify-content:center;gap:14px;color:#142333;background:linear-gradient(115deg,#ffe7b4,#ebbd77);border-color:#ffdda2;font-weight:700;font-size:16px;padding:7px 20px;letter-spacing:.07em}
 #battle-practice:hover{filter:brightness(1.09)}
-.battle-settings header small{color:#d2e1e7;margin-top:6px;font-size:12px}
 .battle-settings label,.battle-settings .bp-speed,.battle-settings footer{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 0}
 .battle-settings label{cursor:pointer;min-height:48px}
 .battle-settings label span{flex:1}
@@ -82,7 +81,10 @@ body:has(.battle-overlay[open]){overflow:hidden}
 .battle-settings article p{color:var(--bp-muted);margin:4px 0}
 .bp-forge p,.bp-forge small{margin:.6em 0;display:block}
 .bp-forge label[hidden]{display:none}
-.bp-forge select,.skill-forge select{font:inherit;color:inherit;background:var(--ui-surface-1,var(--bg-surface,#eeeae1));border:1px solid var(--border,#a59986);border-radius:8px;padding:6px;max-width:100%;min-height:44px}
+.bp-forge select,.skill-forge select{font:inherit;border-radius:8px;padding:6px;max-width:100%;min-height:44px}
+.bp-forge select{border:1px solid var(--line-strong,var(--bp-rule))}
+.bp-forge select,.bp-forge option{color:var(--bp-color);background:var(--bp-bg)}
+.skill-forge select{color:inherit;background:var(--ui-surface-1,var(--bg-surface,#eeeae1));border:1px solid var(--border,#a59986)}
 .skill-forge details{margin:8px 0;padding:10px;border:1px solid var(--border,#a59986);border-radius:10px;overflow-wrap:anywhere}
 .skill-forge summary{cursor:pointer;color:var(--text-accent,var(--text-primary,inherit));font-weight:600;padding:8px 0}
 .skill-forge blockquote{margin:6px 0;padding:6px 12px;border-inline-start:2px solid var(--gold-ink,#97562b)}
@@ -103,7 +105,7 @@ body:has(.battle-overlay[open]){overflow:hidden}
  .battle-settings header:before{position:static;display:block;height:34cqi;background-size:contain;order:1;margin:-6px -10px 10px}
  .battle-settings header{display:flex;flex-direction:column;gap:0}
  .battle-settings header:after{display:none}
- #battle-practice,.battle-settings header small{order:2}
+ #battle-practice{order:2}
  .bp-duel>div{font-size:12px;gap:0 8px;margin:0}
  .bp-duel b{font-size:14px}
  .battle-settings small{font-size:12px}

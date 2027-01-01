@@ -80,8 +80,7 @@ var BattlePreferences=(function(){
   body.innerHTML='<section class="battle-settings">'+
    '<header><div class="bp-kicker">演武场 · 第三回合</div><h2></h2>'+
    '<div class="bp-duel"><div><span></span><span></span></div></div>'+
-   '<button id="battle-practice">试一回合<svg viewBox="0 0 25 12" width="25" height="12" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.5" d="M0 6H23L17 1M23 6L17 11"/></svg></button>'+
-   '<small>不扣正式资源 · 不调用模型</small></header>'+
+   '<button id="battle-practice">试一回合<svg viewBox="0 0 25 12" width="25" height="12" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.5" d="M0 6H23L17 1M23 6L17 11"/></svg></button></header>'+
    toggle('battle-enabled','enabled','剧情遇敌时，允许我亲自出招','开启后仍可留在正文。关闭也能在演武场试招。')+
    '<div id="bp-pending" hidden>当前战斗与战报处理完成前，无法关闭。<button></button></div>'+
    '<div class="bp-columns"><section><h3>画面与速度</h3>'+modeChoices()+
@@ -99,7 +98,7 @@ var BattlePreferences=(function(){
    '<footer><small role="status"></small><button id="battle-save">保存偏好</button></footer></section>';
   const root=body.querySelector('.battle-settings'),find=q=>root.querySelector(q);
   const status=find('footer small'),save=find('#battle-save');
-  const mode=find('#bp-skill-mode'),binding=find('#bp-skill-api');
+  const mode=find('#bp-skill-mode'),binding=find('#bp-skill-api'),help=find('#bp-skill-help');
   for(const api of GameState.settings.apis||[]){
    if(api.enabled!==false)binding.add(new Option((api.name||api.id)+' · '+(api.model||'默认模型'),api.id));
   }
@@ -123,7 +122,8 @@ var BattlePreferences=(function(){
   function sync(){
    find('.bp-forge .bp-known').textContent=mode.selectedOptions[0].textContent;
    find('#bp-skill-binding').hidden=mode.value!=='custom';
-   find('#bp-skill-help').textContent=mode.value==='off'?'本地制作和演武不调用模型。':mode.value==='inline'?'每轮最多附带一招，增加正文长度。格式错误不补发。':'有新招才额外发一次，最多三招，输出上限 1800 tokens。发送习得原句、相关描述、已知片段、功法与已收服异火名称及角色境界、属性。失败不自动重试。';
+   help.textContent=mode.value==='off'?'':mode.value==='inline'?'每轮最多附带一招，增加正文长度。格式错误不补发。':'有新招才额外发一次，最多三招，输出上限 1800 tokens。发送习得原句、相关描述、已知片段、功法与已收服异火名称及角色境界、属性。失败不自动重试。';
+   help.hidden=!help.textContent;
    find('h2').textContent=draft.showIntent&&sample.charging?'这一刀，挡还是断？':'试试你的第一招';
    updateSummary();
    root.querySelectorAll('button[data-key]').forEach(el=>{
