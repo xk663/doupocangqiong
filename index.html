@@ -239,30 +239,30 @@
 <div id="view-game" class="view">
   <!-- Sidebar -->
   <nav id="game-sidebar" aria-label="游戏导航">
-    <div class="sidebar-brand" aria-hidden="true"><span>斗破</span><small>山河行旅</small></div>
+    <div class="sidebar-brand" aria-hidden="true"></div>
     <div class="sidebar-group sidebar-group-main" role="group" aria-label="游玩与档案">
       <button id="sidebar-tavern" class="sidebar-btn active" data-view="tavern" onclick="switchGameView('tavern',this)" title="游戏">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-          <path d="M3 21h18"/><path d="M5 21V5a2 2 0 012-2h10a2 2 0 012 2v16"/><path d="M9 9h6"/><path d="M9 13h4"/><circle cx="12" cy="18" r="2"/>
+          <path d="m8 13 9-9 4-1-1 4-9 9M5 11l8 8M3 21l5.5-5.5M3 18l3 3M5 3v4M3 5h4"/>
         </svg>
         <span class="sidebar-label">游戏</span>
       </button>
       <button id="sidebar-worldmap" class="sidebar-btn" data-view="worldmap" onclick="switchGameView('worldmap',this)" title="大世界">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-          <circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.5 2.5 4 5.5 4 9s-1.5 6.5-4 9"/><path d="M12 3c-2.5 2.5-4 5.5-4 9s1.5 6.5 4 9"/>
+          <circle cx="17.5" cy="6" r="2.5"/><path d="m2 18 7.5-13 6 10 2-3 4.5 6H2Zm5-8 2.5 1.5 2.5-1.5M6 21h12"/>
         </svg>
         <span class="sidebar-label">大世界</span>
       </button>
       <button id="sidebar-studio" class="sidebar-btn" data-view="studio" onclick="switchGameView('studio',this)" title="修炼驻地">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-          <path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/>
+          <path d="M12 2v2C9 7 6 8 2 8l3 3h14l3-3c-4 0-7-1-10-4ZM6 11v9m12-9v9M10 20v-6h4v6M3 20h18M8 8h8"/>
         </svg>
         <span class="sidebar-label">驻地</span>
       </button>
       <span class="sidebar-divider" aria-hidden="true"></span>
       <button id="sidebar-personnel" class="sidebar-btn" data-view="personnel" onclick="switchGameView('personnel',this)" title="人员">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-          <circle cx="9" cy="7" r="4"/><path d="M1 21v-2a4 4 0 014-4h8a4 4 0 014 4v2"/><circle cx="17" cy="8" r="3"/><path d="M20 21v-2a3 3 0 00-2-2.8"/>
+          <circle cx="9" cy="8" r="3.6"/><path d="M2 20c0-3.6 3-6 7-6s7 2.4 7 6H2Zm13-15a3.4 3.4 0 0 1 0 6.6M18 14c2.5.8 4 3 4 6h-3"/>
         </svg>
         <span class="sidebar-label">人员</span>
       </button>
@@ -277,33 +277,34 @@
     <div class="sidebar-group sidebar-group-extra" role="group" aria-label="角色与进度">
       <button id="sidebar-summary" class="sidebar-btn" data-view="summary" onclick="switchGameView('summary',this)" title="玩家概要">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-          <circle cx="12" cy="8" r="4"/><path d="M4 22c0-4.4 3.6-8 8-8s8 3.6 8 8"/><path d="M12 14l-2 2 2 2 2-2-2-2z"/>
+          <path d="M10 4a2 2 0 0 1 4 0M4 21v-2c0-3 2-4 4-5l6 7m6 0v-2c0-3-2-4-4-5l-4 4.5M8 8l5-2 3 2"/><circle cx="12" cy="8.5" r="4"/>
         </svg>
         <span class="sidebar-label">概要</span>
       </button>
       <button id="sidebar-flames" class="sidebar-btn" data-view="flames" onclick="switchGameView('flames',this)" title="排行榜">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-          <path d="M12 2C8 8 4 12 4 16a8 8 0 0016 0c0-4-4-8-8-14z"/><path d="M12 16c1.1 0 2-.9 2-2s-2-4-2-4-2 3-2 4 .9 2 2 2z"/>
+          <path d="M10 2c2 5-2 7-2 10-1.6-.8-2-2.4-2-4-4.4 6-1.6 13 6 13s10.4-7 6-13c0 2-1 3-2 3 .5-4.5-2-7-6-9Z"/><path d="M12 13c0 2-2.5 3-2.5 5a2.5 2.5 0 0 0 5 0c0-2-1-3.8-2.5-5Z"/>
         </svg>
         <span class="sidebar-label">排行榜</span>
       </button>
       <button id="sidebar-quests" class="sidebar-btn" data-view="quests" onclick="switchGameView('quests',this)" title="任务">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-          <path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12l2 2 4-4"/>
+          <path d="M5 3h14a2 2 0 0 1 2 2v2h-4M5 3a2 2 0 0 0-2 2v2h4V5a2 2 0 0 0-2-2Zm2 3v11m10-12v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2h10a2 2 0 0 0 2 4m-5-10 1.5 1.5 3-3.5"/>
         </svg>
         <span class="sidebar-label">任务</span>
       </button>
     </div>
+    <div class="sidebar-landscape" aria-hidden="true"></div>
     <div class="sidebar-group sidebar-group-system" role="group" aria-label="系统">
       <button id="sidebar-save" class="sidebar-btn" onclick="createSave()" title="快速存档">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-          <path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/>
+          <path d="M4 9H2l3-5h14l3 5H4v11h16V9M9.5 13h5"/>
         </svg>
         <span class="sidebar-label">存档</span>
       </button>
       <button id="sidebar-settings" class="sidebar-btn" onclick="openSettings()" title="设置">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-          <circle cx="12" cy="12" r="3"/><path d="M12 1v4m0 14v4M4.2 4.2l2.8 2.8m10 10l2.8 2.8M1 12h4m14 0h4M4.2 19.8l2.8-2.8m10-10l2.8-2.8"/>
+          <circle cx="12" cy="12" r="3"/><path d="M10 2h4l.6 2.7 2.2 1.2 2.6-.7 2 3.5-2 1.9v2.8l2 1.9-2 3.5-2.6-.7-2.2 1.2L14 22h-4l-.6-2.7-2.2-1.2-2.6.7-2-3.5 2-1.9v-2.8l-2-1.9 2-3.5 2.6.7 2.2-1.2Z"/>
         </svg>
         <span class="sidebar-label">设置</span>
       </button>
