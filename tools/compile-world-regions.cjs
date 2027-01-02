@@ -13,7 +13,7 @@ for(const r of catalogue.regions){
   data.edges.push({id:r.id+'--'+p.id,a:r.id,b:p.id,hours:.25,gold:0,kind:'road',sourceType:'game-design',note:'地区分支为游戏场景设计，进入条件与归属以正文为准。'});
  }
 }
-const entries=catalogue.regions.flatMap(r=>[{id:r.id,name:r.name,regionId:r.id,regionName:r.name,aliases:[],art:r.mapArt,localName:r.localName,localArt:r.localArt,overview:true,points:r.branches.filter(p=>!p.secret).map(p=>({id:r.id+'-towards-'+p.id,x:p.x,y:p.y,label:'了解'+p.name,title:p.name+' · 核对访问条件',description:'在'+r.name+'入口了解'+p.name+'的公开路线与访问条件。',prompt:'我在'+r.name+'，想先询问'+p.name+'的公开方位、路况、通行资格和时间费用；先核对真实条件，不因此到达或获得任何许可。',condition:'路线、进入资格与行旅代价需要实际满足',minutes:15}))},...r.branches.map(p=>({id:p.id,name:p.name,regionId:r.id,regionName:r.name,aliases:[],art:p.art,artOf:p.artOf,secret:p.secret,points:p.interactions}))]);
+const entries=catalogue.regions.flatMap(r=>[{id:r.id,name:r.name,regionId:r.id,regionName:r.name,aliases:r.id==='leishan'?['雷山／风雷山脉大会区域']:[],art:r.mapArt,localName:r.localName,localArt:r.localArt,overview:true,points:r.branches.filter(p=>!p.secret).map(p=>({id:r.id+'-towards-'+p.id,x:p.x,y:p.y,label:'问路去'+p.name,title:p.name,description:'打听去'+p.name+'的路，问问沿途是否好走。',prompt:'我想打听去'+p.name+'的路，问问沿途是否好走。',condition:'路线、进入资格与行旅代价需要实际满足',minutes:15}))},...r.branches.map(p=>({id:p.id,name:p.name,regionId:r.id,regionName:r.name,aliases:[],art:p.art,artOf:p.artOf,secret:p.secret,points:p.interactions}))]);
 const out=path.join(root,'output/region-expansion/staged');fs.mkdirSync(out,{recursive:true});
 fs.writeFileSync(path.join(out,'world.json'),JSON.stringify(data,null,2)+'\n');
 fs.writeFileSync(path.join(root,'tests/fixtures/region-map-preview-data.js'),"var DoupoWorldData="+JSON.stringify(data)+";\n");

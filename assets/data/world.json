@@ -1260,7 +1260,7 @@
     },
     {
       "id": "leishan",
-      "name": "雷山／风雷山脉大会区域",
+      "name": "雷山",
       "subtitle": "地区探索 · 六处分支与专属画景",
       "root": "leishan",
       "art": "assets/images/regions/leishan-v2.webp",
@@ -2085,7 +2085,7 @@
       "y": 43,
       "parent": "加玛帝国",
       "layer": "surface",
-      "desc": "家族坊市与商贸城市；萧家坊市偏南",
+      "desc": "城南的家族坊市里，药材铺和杂货摊沿街排开。",
       "sources": [
         {
           "chapter": 11,
@@ -2101,7 +2101,8 @@
         73
       ],
       "localName": "乌坦城门",
-      "localArt": "assets/images/places/wutan-v1.webp"
+      "localArt": "assets/images/places/wutan-v1.webp",
+      "sourceNote": "家族坊市与商贸城市；萧家坊市偏南"
     },
     {
       "id": "xiao-home",
@@ -2112,7 +2113,7 @@
       "y": 30,
       "parent": "乌坦城",
       "layer": "surface",
-      "desc": "萧家宅邸外与周边后山；家族内院不默认向无关旅人开放。",
+      "desc": "宅门外有一条通往后山的路。",
       "sources": [
         {
           "chapter": 1,
@@ -2134,7 +2135,7 @@
       "y": 59,
       "parent": "魔兽山脉外围",
       "layer": "surface",
-      "desc": "佣兵入山与医馆生活据点",
+      "desc": "佣兵和采药人常在镇上补给，结伴入山。",
       "sources": [
         {
           "chapter": 106,
@@ -2148,7 +2149,8 @@
       "localPosition": [
         50,
         90
-      ]
+      ],
+      "sourceNote": "佣兵入山与医馆生活据点"
     },
     {
       "id": "beast-mountains",
@@ -2159,7 +2161,7 @@
       "y": 48,
       "parent": "加玛周边",
       "layer": "surface",
-      "desc": "外围与深处危险不同，包含山洞和魔兽活动区",
+      "desc": "山路穿过密林，越往深处走，魔兽越难对付。",
       "sources": [
         {
           "chapter": 106,
@@ -2173,7 +2175,8 @@
       "localPosition": [
         50,
         94
-      ]
+      ],
+      "sourceNote": "外围与深处危险不同，包含山洞和魔兽活动区"
     },
     {
       "id": "blackrock",
@@ -2184,7 +2187,7 @@
       "y": 33,
       "parent": "加玛帝国",
       "layer": "surface",
-      "desc": "炼药师考核与飞行运输行",
+      "desc": "城中有炼药师公会和飞行运输行。",
       "sources": [
         {
           "chapter": 172,
@@ -2198,7 +2201,8 @@
       "localPosition": [
         50,
         94
-      ]
+      ],
+      "sourceNote": "炼药师考核与飞行运输行"
     },
     {
       "id": "mo-city",
@@ -2209,7 +2213,7 @@
       "y": 68,
       "parent": "塔戈尔沙漠边缘",
       "layer": "surface",
-      "desc": "炎热、地图铺与沙漠情报",
+      "desc": "出城就是沙漠，行商常在这里买地图、补水。",
       "sources": [
         {
           "chapter": 174,
@@ -2223,7 +2227,8 @@
       "localPosition": [
         50,
         94
-      ]
+      ],
+      "sourceNote": "炎热、地图铺与沙漠情报"
     },
     {
       "id": "tager",
@@ -2234,7 +2239,7 @@
       "y": 82,
       "parent": "加玛周边",
       "layer": "surface",
-      "desc": "沙丘、补给与蛇人部落网络",
+      "desc": "沙丘间散布着绿洲，穿越沙海要先打听水源。",
       "sources": [
         {
           "chapter": 202,
@@ -2248,7 +2253,8 @@
       "localPosition": [
         50,
         94
-      ]
+      ],
+      "sourceNote": "沙丘、补给与蛇人部落网络"
     },
     {
       "id": "shimo",
@@ -2259,7 +2265,7 @@
       "y": 76,
       "parent": "塔戈尔沙漠周边",
       "layer": "surface",
-      "desc": "漠铁佣兵团据点",
+      "desc": "进出沙漠的商队在此补给、雇用佣兵。",
       "sources": [
         {
           "chapter": 183,
@@ -2273,18 +2279,19 @@
       "localPosition": [
         50,
         90
-      ]
+      ],
+      "sourceNote": "漠铁佣兵团据点"
     },
     {
       "id": "lotus-cave",
-      "name": "青莲相关地底岩浆洞穴",
+      "name": "地底岩浆洞穴",
       "type": "cave",
       "scene": "world",
       "x": 34,
       "y": 84,
       "parent": "石漠城附近",
       "layer": "underground",
-      "desc": "入口、隧道、岩浆、青莲；火源是否仍在取决于章节",
+      "desc": "狭长的石道通往岩浆深处。",
       "sources": [
         {
           "chapter": 189,
@@ -2294,7 +2301,8 @@
       "sourceType": "novel-evidence",
       "secret": true,
       "minRank": 0,
-      "lateOnly": false
+      "lateOnly": false,
+      "sourceNote": "入口、隧道、岩浆、青莲；火源是否仍在取决于章节"
     },
     {
       "id": "snake-center",
@@ -2305,7 +2313,7 @@
       "y": 88,
       "parent": "塔戈尔大沙漠",
       "layer": "surface",
-      "desc": "说明性显示名；不要声称蛇人圣城是此版字面专名",
+      "desc": "沙城里水渠交错，神殿前有一道长阶。",
       "sources": [
         {
           "chapter": 208,
@@ -2319,7 +2327,8 @@
       "localPosition": [
         50,
         94
-      ]
+      ],
+      "sourceNote": "说明性显示名；不要声称蛇人圣城是此版字面专名"
     },
     {
       "id": "salt-city",
@@ -2330,7 +2339,7 @@
       "y": 63,
       "parent": "加玛东部",
       "layer": "surface",
-      "desc": "墨家总部所在大城",
+      "desc": "商货从码头运进城，沿街开着不少作坊。",
       "sources": [
         {
           "chapter": 246,
@@ -2344,7 +2353,8 @@
       "localPosition": [
         50,
         94
-      ]
+      ],
+      "sourceNote": "墨家总部所在大城"
     },
     {
       "id": "capital",
@@ -2355,7 +2365,7 @@
       "y": 24,
       "parent": "加玛帝国",
       "layer": "surface",
-      "desc": "皇室、公会与大会空间",
+      "desc": "从南门入城，沿街能到药市和炼药师公会。",
       "sources": [
         {
           "chapter": 331,
@@ -2369,7 +2379,8 @@
       "localPosition": [
         50,
         94
-      ]
+      ],
+      "sourceNote": "皇室、公会与大会空间"
     },
     {
       "id": "yunlan",
@@ -2380,7 +2391,7 @@
       "y": 14,
       "parent": "帝都附近",
       "layer": "surface",
-      "desc": "山阶、广场、云岚宗和深山禁地",
+      "desc": "石阶沿山势盘旋，通往云岚宗山门。",
       "sources": [
         {
           "chapter": 331,
@@ -2394,7 +2405,8 @@
       "localPosition": [
         50,
         94
-      ]
+      ],
+      "sourceNote": "山阶、广场、云岚宗和深山禁地"
     },
     {
       "id": "ghost-pass",
@@ -2405,7 +2417,7 @@
       "y": 39,
       "parent": "加玛边境",
       "layer": "surface",
-      "desc": "返乡路线边境关隘",
+      "desc": "驿道在此穿过边关，过往商队要停下受检。",
       "sources": [
         {
           "chapter": 672,
@@ -2419,7 +2431,8 @@
       "localPosition": [
         50,
         94
-      ]
+      ],
+      "sourceNote": "返乡路线边境关隘"
     },
     {
       "id": "blackhill-fort",
@@ -2430,7 +2443,7 @@
       "y": 27,
       "parent": "加玛东北边境",
       "layer": "surface",
-      "desc": "区域战争边境节点",
+      "desc": "城垒依山而建，烽火台沿山脊排开。",
       "sources": [
         {
           "chapter": 756,
@@ -2444,7 +2457,8 @@
       "localPosition": [
         50,
         94
-      ]
+      ],
+      "sourceNote": "区域战争边境节点"
     },
     {
       "id": "xuanhuang-fort",
@@ -2453,9 +2467,9 @@
       "scene": "world",
       "x": 41,
       "y": 12,
-      "parent": "后期炎盟战线",
+      "parent": "斗气大陆",
       "layer": "surface",
-      "desc": "与早期镇鬼关、黑山要塞分开",
+      "desc": "从城墙的望台上能看清平原上的来路。",
       "sources": [
         {
           "chapter": 1374,
@@ -2469,7 +2483,8 @@
       "localPosition": [
         50,
         94
-      ]
+      ],
+      "sourceNote": "与早期镇鬼关、黑山要塞分开"
     },
     {
       "id": "redplain",
@@ -2478,9 +2493,9 @@
       "scene": "world",
       "x": 49,
       "y": 12,
-      "parent": "玄黄要塞行程周边",
+      "parent": "玄黄要塞附近",
       "layer": "surface",
-      "desc": "空间转移后抵达的地表区域",
+      "desc": "赤土间夹着草坡和旧营垒，河道从平原穿过。",
       "sources": [
         {
           "chapter": 1374,
@@ -2494,7 +2509,8 @@
       "localPosition": [
         50,
         94
-      ]
+      ],
+      "sourceNote": "空间转移后抵达的地表区域"
     },
     {
       "id": "blackcorner",
@@ -2503,9 +2519,9 @@
       "scene": "world",
       "x": 46,
       "y": 60,
-      "parent": "大陆区域拓扑未定",
+      "parent": "斗气大陆",
       "layer": "surface",
-      "desc": "多势力并存；全球中心坐标不由此句确定",
+      "desc": "商道在这里交汇，各方势力各守一段地盘。",
       "sources": [
         {
           "chapter": 381,
@@ -2519,7 +2535,8 @@
       "localPosition": [
         50,
         94
-      ]
+      ],
+      "sourceNote": "多势力并存；全球中心坐标不由此句确定"
     },
     {
       "id": "blackseal",
@@ -2530,7 +2547,7 @@
       "y": 65,
       "parent": "黑角域",
       "layer": "surface",
-      "desc": "拍卖与前往和平镇路线的节点",
+      "desc": "拍卖场外聚着行商，附近的街巷里有人收售古物。",
       "sources": [
         {
           "chapter": 402,
@@ -2544,7 +2561,8 @@
       "localPosition": [
         50,
         94
-      ]
+      ],
+      "sourceNote": "拍卖与前往和平镇路线的节点"
     },
     {
       "id": "peace",
@@ -2555,7 +2573,7 @@
       "y": 57,
       "parent": "迦南学院周边",
       "layer": "surface",
-      "desc": "规则警示和执法；区别于一般黑角城市",
+      "desc": "镇口立着告示，往来的旅人都要遵守镇规。",
       "sources": [
         {
           "chapter": 402,
@@ -2569,7 +2587,8 @@
       "localPosition": [
         50,
         94
-      ]
+      ],
+      "sourceNote": "规则警示和执法；区别于一般黑角城市"
     },
     {
       "id": "outer",
@@ -2578,9 +2597,9 @@
       "scene": "world",
       "x": 51,
       "y": 52,
-      "parent": "迦南学院区域",
+      "parent": "迦南学院",
       "layer": "surface",
-      "desc": "外院选拔与通往内院的组织关系",
+      "desc": "外院设有接引处、演武场和借阅书册的地方。",
       "sources": [
         {
           "chapter": 433,
@@ -2594,7 +2613,8 @@
       "localPosition": [
         50,
         94
-      ]
+      ],
+      "sourceNote": "外院选拔与通往内院的组织关系"
     },
     {
       "id": "inner",
@@ -2603,9 +2623,9 @@
       "scene": "world",
       "x": 47,
       "y": 47,
-      "parent": "迦南学院区域",
+      "parent": "迦南学院",
       "layer": "hidden-surface",
-      "desc": "森林深处位置保密，不等于普通公开大道目的地",
+      "desc": "内院藏在密林深处。",
       "sources": [
         {
           "chapter": 434,
@@ -2615,7 +2635,8 @@
       "sourceType": "novel-evidence",
       "secret": true,
       "minRank": 1,
-      "lateOnly": false
+      "lateOnly": false,
+      "sourceNote": "森林深处位置保密，不等于普通公开大道目的地"
     },
     {
       "id": "tower",
@@ -2626,7 +2647,7 @@
       "y": 44,
       "parent": "迦南学院内院",
       "layer": "underground",
-      "desc": "塔尖和一层入口露出，其余向地下延伸",
+      "desc": "塔身大半埋在地下，地面上只露出塔尖和一层入口。",
       "sources": [
         {
           "chapter": 460,
@@ -2636,7 +2657,8 @@
       "sourceType": "novel-evidence",
       "secret": false,
       "minRank": 0,
-      "lateOnly": false
+      "lateOnly": false,
+      "sourceNote": "塔尖和一层入口露出，其余向地下延伸"
     },
     {
       "id": "magma",
@@ -2647,7 +2669,7 @@
       "y": 47,
       "parent": "迦南学院地下",
       "layer": "underground",
-      "desc": "心炎、天火尊者及更深危险区域",
+      "desc": "岩浆在地下翻涌，热浪沿岩壁升腾。",
       "sources": [
         {
           "chapter": 900,
@@ -2657,7 +2679,8 @@
       "sourceType": "novel-evidence",
       "secret": true,
       "minRank": 4,
-      "lateOnly": false
+      "lateOnly": false,
+      "sourceNote": "心炎、天火尊者及更深危险区域"
     },
     {
       "id": "tianya",
@@ -2668,7 +2691,7 @@
       "y": 39,
       "parent": "天擎山脉",
       "layer": "surface",
-      "desc": "通中州虫洞交通枢纽",
+      "desc": "往中州去的旅客在山城里等候空间船。",
       "sources": [
         {
           "chapter": 937,
@@ -2682,7 +2705,8 @@
       "localPosition": [
         50,
         94
-      ]
+      ],
+      "sourceNote": "通中州虫洞交通枢纽"
     },
     {
       "id": "tianqing",
@@ -2691,9 +2715,9 @@
       "scene": "world",
       "x": 54,
       "y": 32,
-      "parent": "黑角域至中州交通线",
+      "parent": "斗气大陆",
       "layer": "surface",
-      "desc": "天涯城所在地，黑角域至此万里",
+      "desc": "山路越过石脊，通往天涯城。",
       "sources": [
         {
           "chapter": 937,
@@ -2707,7 +2731,8 @@
       "localPosition": [
         50,
         94
-      ]
+      ],
+      "sourceNote": "天涯城所在地，黑角域至此万里"
     },
     {
       "id": "zhongzhou",
@@ -2718,7 +2743,7 @@
       "y": 40,
       "parent": "斗气大陆",
       "layer": "surface",
-      "desc": "北中南东等区域及复杂虫洞网络",
+      "desc": "各地城池相隔遥远，往来常要借道空间虫洞。",
       "sources": [
         {
           "chapter": 937,
@@ -2732,7 +2757,8 @@
       "localPosition": [
         50,
         94
-      ]
+      ],
+      "sourceNote": "北中南东等区域及复杂虫洞网络"
     },
     {
       "id": "tianbei",
@@ -2743,7 +2769,7 @@
       "y": 22,
       "parent": "中州北域",
       "layer": "surface",
-      "desc": "韩家与洪家争端所在城市",
+      "desc": "街市沿水渠铺开，两岸靠石桥相连。",
       "sources": [
         {
           "chapter": 952,
@@ -2757,7 +2783,8 @@
       "localPosition": [
         50,
         94
-      ]
+      ],
+      "sourceNote": "韩家与洪家争端所在城市"
     },
     {
       "id": "wanshe",
@@ -2768,7 +2795,7 @@
       "y": 25,
       "parent": "中州北域商路",
       "layer": "surface",
-      "desc": "商队路线与伏击风险",
+      "desc": "商道从峡中穿过，过往商队要提防毒蛇。",
       "sources": [
         {
           "chapter": 944,
@@ -2782,7 +2809,8 @@
       "localPosition": [
         50,
         94
-      ]
+      ],
+      "sourceNote": "商队路线与伏击风险"
     },
     {
       "id": "qifeng",
@@ -2793,7 +2821,7 @@
       "y": 14,
       "parent": "中州北域",
       "layer": "surface",
-      "desc": "风雷北阁相关；区别四阁大会雷山",
+      "desc": "山路穿过松林，沿途有石亭供人歇脚。",
       "sources": [
         {
           "chapter": 973,
@@ -2807,7 +2835,8 @@
       "localPosition": [
         50,
         94
-      ]
+      ],
+      "sourceNote": "风雷北阁相关；区别四阁大会雷山"
     },
     {
       "id": "tianmu",
@@ -2818,7 +2847,7 @@
       "y": 16,
       "parent": "中州北域",
       "layer": "surface",
-      "desc": "天山血潭争夺与噬金鼠族",
+      "desc": "云雾常年笼罩山头，山脚有登山的路。",
       "sources": [
         {
           "chapter": 981,
@@ -2832,7 +2861,8 @@
       "localPosition": [
         50,
         94
-      ]
+      ],
+      "sourceNote": "天山血潭争夺与噬金鼠族"
     },
     {
       "id": "bloodpool",
@@ -2843,7 +2873,7 @@
       "y": 12,
       "parent": "天目山脉",
       "layer": "surface-and-underground",
-      "desc": "地表血潭、深处修炼区域分层",
+      "desc": "潭水泛红，水面上浮着一层薄雾。",
       "sources": [
         {
           "chapter": 981,
@@ -2857,18 +2887,19 @@
       "localPosition": [
         50,
         94
-      ]
+      ],
+      "sourceNote": "地表血潭、深处修炼区域分层"
     },
     {
       "id": "leishan",
-      "name": "雷山／风雷山脉大会区域",
+      "name": "雷山",
       "type": "mountain",
       "scene": "world",
       "x": 80,
       "y": 22,
-      "parent": "中州",
+      "parent": "中州 · 风雷山脉",
       "layer": "surface",
-      "desc": "四方阁大会节点；具体范围需保留上下文",
+      "desc": "雷声在山间回荡，松崖外有一座观雷台。",
       "sources": [
         {
           "chapter": 1014,
@@ -2882,7 +2913,8 @@
       "localPosition": [
         50,
         94
-      ]
+      ],
+      "sourceNote": "四方阁大会节点；具体范围需保留上下文"
     },
     {
       "id": "tianhuang",
@@ -2893,7 +2925,7 @@
       "y": 49,
       "parent": "中州中域",
       "layer": "surface",
-      "desc": "城市与空间交通",
+      "desc": "商街连着虫洞换乘处，常有远客在这里歇脚。",
       "sources": [
         {
           "chapter": 1039,
@@ -2907,7 +2939,8 @@
       "localPosition": [
         50,
         94
-      ]
+      ],
+      "sourceNote": "城市与空间交通"
     },
     {
       "id": "burning-valley",
@@ -2918,7 +2951,7 @@
       "y": 56,
       "parent": "炙火山脉",
       "layer": "surface",
-      "desc": "谷内传承与炼药合作",
+      "desc": "谷口热浪扑面，沿石阶可望见炉火。",
       "sources": [
         {
           "chapter": 1044,
@@ -2932,7 +2965,8 @@
       "localPosition": [
         50,
         94
-      ]
+      ],
+      "sourceNote": "谷内传承与炼药合作"
     },
     {
       "id": "ye-city",
@@ -2943,7 +2977,7 @@
       "y": 59,
       "parent": "中州中域",
       "layer": "surface",
-      "desc": "叶家与北广场空间虫洞",
+      "desc": "北广场设有空间虫洞，候行的旅客在廊下等候。",
       "sources": [
         {
           "chapter": 1125,
@@ -2957,7 +2991,8 @@
       "localPosition": [
         50,
         94
-      ]
+      ],
+      "sourceNote": "叶家与北广场空间虫洞"
     },
     {
       "id": "holy-pill",
@@ -2968,7 +3003,7 @@
       "y": 45,
       "parent": "丹域",
       "layer": "surface",
-      "desc": "丹塔、丹会与星域入口相关",
+      "desc": "药市环城而开，炼药师和药商常在此碰面。",
       "sources": [
         {
           "chapter": 1191,
@@ -2982,7 +3017,8 @@
       "localPosition": [
         50,
         94
-      ]
+      ],
+      "sourceNote": "丹塔、丹会与星域入口相关"
     },
     {
       "id": "starfield",
@@ -2991,9 +3027,9 @@
       "scene": "world",
       "x": 79,
       "y": 41,
-      "parent": "圣丹城入口网络",
+      "parent": "圣丹城",
       "layer": "special-space",
-      "desc": "联手撕裂加固的封火空间，不是普通宇宙星空",
+      "desc": "空间四周层层封闭，边缘隐约有波动。",
       "sources": [
         {
           "chapter": 1191,
@@ -3003,7 +3039,8 @@
       "sourceType": "novel-evidence",
       "secret": true,
       "minRank": 7,
-      "lateOnly": false
+      "lateOnly": false,
+      "sourceNote": "联手撕裂加固的封火空间，不是普通宇宙星空"
     },
     {
       "id": "dead-soul",
@@ -3014,7 +3051,7 @@
       "y": 9,
       "parent": "中州西北",
       "layer": "surface",
-      "desc": "魂殿分殿救援区域",
+      "desc": "林间残碑覆着青苔，山谷深处有冷泉。",
       "sources": [
         {
           "chapter": 1213,
@@ -3028,7 +3065,8 @@
       "localPosition": [
         50,
         94
-      ]
+      ],
+      "sourceNote": "魂殿分殿救援区域"
     },
     {
       "id": "tianxing",
@@ -3039,7 +3077,7 @@
       "y": 69,
       "parent": "中州南域",
       "layer": "surface",
-      "desc": "星陨阁隐蔽入口的外部山脉",
+      "desc": "山路隐入雾林，石径几次穿过溪流。",
       "sources": [
         {
           "chapter": 1227,
@@ -3053,18 +3091,19 @@
       "localPosition": [
         50,
         94
-      ]
+      ],
+      "sourceNote": "星陨阁隐蔽入口的外部山脉"
     },
     {
       "id": "star-realm",
-      "name": "星陨阁总部／星界",
+      "name": "星界",
       "type": "hidden-space",
       "scene": "world",
       "x": 65,
       "y": 75,
-      "parent": "天星山脉入口",
+      "parent": "独立空间",
       "layer": "special-space",
-      "desc": "天然陨石星力构成，城池规模；不同于普通斗圣开辟空间",
+      "desc": "星光散落在一片城池大小的空间里。",
       "sources": [
         {
           "chapter": 1227,
@@ -3074,7 +3113,8 @@
       "sourceType": "novel-evidence",
       "secret": true,
       "minRank": 7,
-      "lateOnly": false
+      "lateOnly": false,
+      "sourceNote": "天然陨石星力构成，城池规模；不同于普通斗圣开辟空间"
     },
     {
       "id": "beast-region",
@@ -3085,7 +3125,7 @@
       "y": 69,
       "parent": "斗气大陆",
       "layer": "surface",
-      "desc": "十万大山是概数；与中州区别",
+      "desc": "群山连绵，山民沿林间小道往来。",
       "sources": [
         {
           "chapter": 1233,
@@ -3099,7 +3139,8 @@
       "localPosition": [
         50,
         94
-      ]
+      ],
+      "sourceNote": "十万大山是概数；与中州区别"
     },
     {
       "id": "bone-mountains",
@@ -3110,7 +3151,7 @@
       "y": 78,
       "parent": "兽域西南",
       "layer": "surface",
-      "desc": "兽骨海洋、奇异兽力、远古遗迹",
+      "desc": "山岩间散落着巨大的兽骨。",
       "sources": [
         {
           "chapter": 1233,
@@ -3124,7 +3165,8 @@
       "localPosition": [
         50,
         94
-      ]
+      ],
+      "sourceNote": "兽骨海洋、奇异兽力、远古遗迹"
     },
     {
       "id": "dragon-islands",
@@ -3135,7 +3177,7 @@
       "y": 81,
       "parent": "虚无空间",
       "layer": "void-space",
-      "desc": "龙族岛域与分裂时期四岛，不是普通海岛",
+      "desc": "群岛悬在虚空之中。",
       "sources": [
         {
           "chapter": 1299,
@@ -3145,7 +3187,8 @@
       "sourceType": "novel-evidence",
       "secret": true,
       "minRank": 7,
-      "lateOnly": false
+      "lateOnly": false,
+      "sourceNote": "龙族岛域与分裂时期四岛，不是普通海岛"
     },
     {
       "id": "void-thunder",
@@ -3156,7 +3199,7 @@
       "y": 89,
       "parent": "虚无空间",
       "layer": "void-space",
-      "desc": "雷能聚集区，需特殊通行能力",
+      "desc": "雷霆在虚空中汇聚，越靠近池心越密集。",
       "sources": [
         {
           "chapter": 1307,
@@ -3166,7 +3209,8 @@
       "sourceType": "novel-evidence",
       "secret": true,
       "minRank": 7,
-      "lateOnly": false
+      "lateOnly": false,
+      "sourceNote": "雷能聚集区，需特殊通行能力"
     },
     {
       "id": "ancient-city",
@@ -3177,7 +3221,7 @@
       "y": 37,
       "parent": "中州东域",
       "layer": "surface",
-      "desc": "进入古族领域的重要门户",
+      "desc": "城外有迎客的庭院，入城前要先问明礼数。",
       "sources": [
         {
           "chapter": 1315,
@@ -3191,7 +3235,8 @@
       "localPosition": [
         50,
         94
-      ]
+      ],
+      "sourceNote": "进入古族领域的重要门户"
     },
     {
       "id": "ancient-realm",
@@ -3200,9 +3245,9 @@
       "scene": "world",
       "x": 95,
       "y": 46,
-      "parent": "古圣城等入口",
+      "parent": "独立空间",
       "layer": "independent-space",
-      "desc": "古族内部空间，不能等同整个中州东域",
+      "desc": "古族居住在这片独立空间里。",
       "sources": [
         {
           "chapter": 1321,
@@ -3212,7 +3257,8 @@
       "sourceType": "novel-evidence",
       "secret": true,
       "minRank": 7,
-      "lateOnly": false
+      "lateOnly": false,
+      "sourceNote": "古族内部空间，不能等同整个中州东域"
     },
     {
       "id": "heaven-tomb",
@@ -3221,9 +3267,9 @@
       "scene": "world",
       "x": 95,
       "y": 55,
-      "parent": "古界开放入口",
+      "parent": "独立空间",
       "layer": "special-space",
-      "desc": "三层墓域与时间差，开启有条件",
+      "desc": "墓域层层深入，越往深处越难辨认来路。",
       "sources": [
         {
           "chapter": 1339,
@@ -3233,7 +3279,8 @@
       "sourceType": "novel-evidence",
       "secret": true,
       "minRank": 7,
-      "lateOnly": false
+      "lateOnly": false,
+      "sourceNote": "三层墓域与时间差，开启有条件"
     },
     {
       "id": "wild-town",
@@ -3244,7 +3291,7 @@
       "y": 9,
       "parent": "莽荒古域外围",
       "layer": "surface",
-      "desc": "外围集结与入口据点",
+      "desc": "进山的猎队和收购药材的商人常在这里碰面。",
       "sources": [
         {
           "chapter": 1402,
@@ -3258,7 +3305,8 @@
       "localPosition": [
         50,
         94
-      ]
+      ],
+      "sourceNote": "外围集结与入口据点"
     },
     {
       "id": "wild-region",
@@ -3269,7 +3317,7 @@
       "y": 5,
       "parent": "中州东北之外",
       "layer": "surface",
-      "desc": "荒野、兽潮与菩提古树事件",
+      "desc": "巨树遮蔽山道，林间时有兽群出没。",
       "sources": [
         {
           "chapter": 1402,
@@ -3283,7 +3331,8 @@
       "localPosition": [
         50,
         94
-      ]
+      ],
+      "sourceNote": "荒野、兽潮与菩提古树事件"
     },
     {
       "id": "snake-veins",
@@ -3294,7 +3343,7 @@
       "y": 88,
       "parent": "九幽地冥蟒领地",
       "layer": "underground",
-      "desc": "地下族群活动区",
+      "desc": "地下通道蜿蜒交错，岩壁间透着湿气。",
       "sources": [
         {
           "chapter": 1456,
@@ -3304,7 +3353,8 @@
       "sourceType": "novel-evidence",
       "secret": false,
       "minRank": 0,
-      "lateOnly": false
+      "lateOnly": false,
+      "sourceNote": "地下族群活动区"
     },
     {
       "id": "yellow-spring",
@@ -3315,7 +3365,7 @@
       "y": 93,
       "parent": "冥蛇地脉深处",
       "layer": "underground",
-      "desc": "寒阴水域、湖底与修炼，不是冥界",
+      "desc": "泉水阴寒，越往深处寒意越重。",
       "sources": [
         {
           "chapter": 1456,
@@ -3325,7 +3375,8 @@
       "sourceType": "novel-evidence",
       "secret": true,
       "minRank": 7,
-      "lateOnly": false
+      "lateOnly": false,
+      "sourceNote": "寒阴水域、湖底与修炼，不是冥界"
     },
     {
       "id": "demon-plain",
@@ -3334,9 +3385,9 @@
       "scene": "world",
       "x": 83,
       "y": 8,
-      "parent": "中州相关地表区域",
+      "parent": "中州",
       "layer": "surface",
-      "desc": "受妖火事件改变的外部地表；不补未经核实的绝对坐标",
+      "desc": "平原上暑气逼人，沿路有石壁可以避热。",
       "sources": [
         {
           "chapter": 1523,
@@ -3350,7 +3401,8 @@
       "localPosition": [
         50,
         94
-      ]
+      ],
+      "sourceNote": "受妖火事件改变的外部地表；不补未经核实的绝对坐标"
     },
     {
       "id": "demon-realm",
@@ -3359,9 +3411,9 @@
       "scene": "world",
       "x": 86,
       "y": 3,
-      "parent": "妖火降世入口",
+      "parent": "独立空间",
       "layer": "special-space",
-      "desc": "幻境、强者受困、净莲妖圣后手",
+      "desc": "热浪扭曲了远处的景物。",
       "sources": [
         {
           "chapter": 1500,
@@ -3371,7 +3423,8 @@
       "sourceType": "novel-evidence",
       "secret": true,
       "minRank": 8,
-      "lateOnly": false
+      "lateOnly": false,
+      "sourceNote": "幻境、强者受困、净莲妖圣后手"
     },
     {
       "id": "fallen-mountains",
@@ -3380,9 +3433,9 @@
       "scene": "world",
       "x": 61,
       "y": 67,
-      "parent": "魂殿与天府势力交界",
+      "parent": "斗气大陆",
       "layer": "surface",
-      "desc": "陨落之巅所在；不是炼气塔",
+      "desc": "断裂的古道沿山脊伸向峰顶。",
       "sources": [
         {
           "chapter": 1528,
@@ -3396,7 +3449,8 @@
       "localPosition": [
         50,
         94
-      ]
+      ],
+      "sourceNote": "陨落之巅所在；不是炼气塔"
     },
     {
       "id": "shennong",
@@ -3407,7 +3461,7 @@
       "y": 88,
       "parent": "中州极南边缘",
       "layer": "surface",
-      "desc": "毒虫药材山脉、药界入口",
+      "desc": "山中药材繁多，采药时要提防毒虫和瘴气。",
       "sources": [
         {
           "chapter": 1558,
@@ -3421,7 +3475,8 @@
       "localPosition": [
         50,
         94
-      ]
+      ],
+      "sourceNote": "毒虫药材山脉、药界入口"
     },
     {
       "id": "medicine-realm",
@@ -3430,9 +3485,9 @@
       "scene": "world",
       "x": 75,
       "y": 96,
-      "parent": "神农山脉入口",
+      "parent": "独立空间",
       "layer": "independent-space",
-      "desc": "药族内部世界，灭族前后状态不同",
+      "desc": "这里是药族居住的独立空间。",
       "sources": [
         {
           "chapter": 1558,
@@ -3442,7 +3497,8 @@
       "sourceType": "novel-evidence",
       "secret": true,
       "minRank": 7,
-      "lateOnly": false
+      "lateOnly": false,
+      "sourceNote": "药族内部世界，灭族前后状态不同"
     },
     {
       "id": "buried-heaven",
@@ -3453,7 +3509,7 @@
       "y": 10,
       "parent": "中州西北",
       "layer": "surface",
-      "desc": "古战场和魂界入口相关",
+      "desc": "山间留有古战场的残垒。",
       "sources": [
         {
           "chapter": 1601,
@@ -3467,7 +3523,8 @@
       "localPosition": [
         50,
         94
-      ]
+      ],
+      "sourceNote": "古战场和魂界入口相关"
     },
     {
       "id": "soul-realm",
@@ -3476,9 +3533,9 @@
       "scene": "world",
       "x": 59,
       "y": 3,
-      "parent": "葬天山脉等入口关系",
+      "parent": "独立空间",
       "layer": "independent-space",
-      "desc": "魂族内部空间，入口状态受事件影响",
+      "desc": "这里是魂族居住的独立空间。",
       "sources": [
         {
           "chapter": 1601,
@@ -3488,7 +3545,8 @@
       "sourceType": "novel-evidence",
       "secret": true,
       "minRank": 9,
-      "lateOnly": false
+      "lateOnly": false,
+      "sourceNote": "魂族内部空间，入口状态受事件影响"
     },
     {
       "id": "emperor-cave",
@@ -3497,9 +3555,9 @@
       "scene": "world",
       "x": 54,
       "y": 54,
-      "parent": "迦南地下岩浆深处",
+      "parent": "地下",
       "layer": "special-space",
-      "desc": "深处门扉与巨大内部空间，古玉定位／开启",
+      "desc": "巨大的石门矗立在洞府前。",
       "sources": [
         {
           "chapter": 1619,
@@ -3509,7 +3567,8 @@
       "sourceType": "novel-evidence",
       "secret": true,
       "minRank": 9,
-      "lateOnly": false
+      "lateOnly": false,
+      "sourceNote": "深处门扉与巨大内部空间，古玉定位／开启"
     },
     {
       "id": "fire-plaza",
@@ -3518,9 +3577,9 @@
       "scene": "world",
       "x": 58,
       "y": 55,
-      "parent": "陀舍古帝洞府内部",
+      "parent": "独立空间",
       "layer": "special-space",
-      "desc": "浮空陆地内部节点与火柱，不直接放地表",
+      "desc": "广场悬在半空，一根根石柱沿广场排开。",
       "sources": [
         {
           "chapter": 1629,
@@ -3530,7 +3589,8 @@
       "sourceType": "novel-evidence",
       "secret": true,
       "minRank": 9,
-      "lateOnly": false
+      "lateOnly": false,
+      "sourceNote": "浮空陆地内部节点与火柱，不直接放地表"
     },
     {
       "id": "two-emperors",
@@ -3539,9 +3599,9 @@
       "scene": "world",
       "x": 76,
       "y": 34,
-      "parent": "结尾中州",
+      "parent": "中州",
       "layer": "surface",
-      "desc": "双帝战中破地而出，结尾以双帝山为名的后世地标与破空地点",
+      "desc": "山峰高耸，峰顶没入云中。",
       "sources": [
         {
           "chapter": 1646,
@@ -3551,7 +3611,8 @@
       "sourceType": "novel-evidence",
       "secret": true,
       "minRank": 0,
-      "lateOnly": true
+      "lateOnly": true,
+      "sourceNote": "双帝战中破地而出，结尾以双帝山为名的后世地标与破空地点"
     },
     {
       "id": "wutan-market",
@@ -3624,7 +3685,7 @@
       "x": 75,
       "y": 75,
       "type": "guild",
-      "desc": "地方佣兵张贴委托，先从可信的小事做起。",
+      "desc": "告示板上贴着佣兵委托。",
       "root": "wutan",
       "parent": "wutan",
       "layer": "surface",
@@ -3704,7 +3765,7 @@
       "x": 55,
       "y": 38,
       "type": "wild",
-      "desc": "林间道路逐渐变窄，需要留意行旅精力。",
+      "desc": "小路越往林中越窄。",
       "root": "qingshan",
       "parent": "qingshan",
       "layer": "surface",
@@ -3736,7 +3797,7 @@
       "x": 25,
       "y": 26,
       "type": "ruin",
-      "desc": "探索与线索可以帮助辨认入口，遗物并非凭空刷新。",
+      "desc": "瀑布后的石壁上有一道狭窄的裂缝。",
       "root": "qingshan",
       "parent": "qingshan",
       "layer": "surface",
@@ -3768,7 +3829,7 @@
       "x": 31,
       "y": 49,
       "type": "guild",
-      "desc": "与漠铁相关的地方消息在此流通，不默认你已入团。",
+      "desc": "佣兵在营地外整装，等候出发。",
       "root": "shimo",
       "parent": "shimo",
       "layer": "surface",
@@ -3784,7 +3845,7 @@
       "x": 65,
       "y": 60,
       "type": "guild",
-      "desc": "向导了解商路和天气，秘密仍需验证。",
+      "desc": "向导熟悉沙漠里的商路和沿途水源。",
       "root": "shimo",
       "parent": "shimo",
       "layer": "surface",
@@ -3800,7 +3861,7 @@
       "x": 78,
       "y": 40,
       "type": "wild",
-      "desc": "一处游戏设计的补给与观察地点，不冒充原著固定坐标。",
+      "desc": "绿洲里有水源，可以在树荫下歇脚。",
       "root": "shimo",
       "parent": "shimo",
       "layer": "surface",
@@ -3816,7 +3877,7 @@
       "x": 65,
       "y": 25,
       "type": "ruin",
-      "desc": "远望沙海，寻找商路变化和异常风柱。",
+      "desc": "登上高处，可以望见沙海中的商路。",
       "root": "shimo",
       "parent": "shimo",
       "layer": "surface",
@@ -3832,7 +3893,7 @@
       "x": 10,
       "y": 13,
       "type": "residence",
-      "desc": "城西北山水亭院，供旅人安顿与静修；居住权限、设施和产权以当前人生的登记为准。",
+      "desc": "城西北有座临水的庭院。",
       "root": "wutan",
       "parent": "wutan",
       "layer": "surface",
@@ -3858,7 +3919,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "青山镇的山泉石亭；临水护栏、石槽边台、上游观测石、泉旁歇脚亭可供观察与询问。"
+      "desc": "泉水流过石槽，旁边有座歇脚的小亭。"
     },
     {
       "id": "beast-mountains-local-1",
@@ -3876,7 +3937,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "魔兽山脉的林缘驿棚；行路图箱、公共歇脚垫、系绳桩架、物资遮雨棚可供观察与询问。"
+      "desc": "行旅在棚下堆放行囊，旁边留着歇脚的地方。"
     },
     {
       "id": "beast-mountains-local-2",
@@ -3894,7 +3955,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "魔兽山脉的溪涧石桥；桥头石刻、水岸观测石、桥侧候行亭、远岸观景坪可供观察与询问。"
+      "desc": "桥头有块石刻，过桥前能从岸边看清水势。"
     },
     {
       "id": "beast-mountains-local-3",
@@ -3912,7 +3973,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "魔兽山脉的断崖观兽台；观景栏台、风向标石、路况公示架、安全退路阶可供观察与询问。"
+      "desc": "凭栏能看见远处的道路，旁边还贴着路况告示。"
     },
     {
       "id": "beast-mountains-local-4",
@@ -3930,7 +3991,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "魔兽山脉的药草坡；辨药石案、晒草竹架、植株护栏、采药公记板可供观察与询问。"
+      "desc": "药草摊在竹架上晾晒，旁边有张辨药的石案。"
     },
     {
       "id": "beast-mountains-local-5",
@@ -3948,7 +4009,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "魔兽山脉的老猎人歇脚坪；接待柜台、廊前茶桌、寄物拴马处、客房外廊可供观察与询问。"
+      "desc": "客房外有条长廊，廊下摆着茶桌。"
     },
     {
       "id": "beast-mountains-local-6",
@@ -3966,7 +4027,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "魔兽山脉的云瀑栈道；路旁堆石、浅溪踏石、荫下休息石、岔路旧牌可供观察与询问。"
+      "desc": "浅溪穿过小路，岔路口立着一块旧牌。"
     },
     {
       "id": "blackrock-local-1",
@@ -3984,7 +4045,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "黑岩城的玄石城门；通行告示、候访石阶、问路案台、来客遮棚可供观察与询问。"
+      "desc": "告示立在石阶旁，来客在棚下等候通行。"
     },
     {
       "id": "blackrock-local-2",
@@ -4002,7 +4063,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "黑岩城的药师公会外坪；公共接待案、外坪公讯牌、候访长廊、区域指引屏可供观察与询问。"
+      "desc": "长廊外贴着告示，来客在案前通报姓名。"
     },
     {
       "id": "blackrock-local-3",
@@ -4020,7 +4081,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "黑岩城的丹炉街；冷却工案、工具陈列架、工单告示板、冷水外槽可供观察与询问。"
+      "desc": "淬火槽旁架着工具，告示板上挂着工单。"
     },
     {
       "id": "blackrock-local-4",
@@ -4038,7 +4099,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "黑岩城的飞行运输栈；候行外台、承运行务案、整备外廊、空间观测栏可供观察与询问。"
+      "desc": "行人在外台等候，长廊一侧有人查验乘行凭证。"
     },
     {
       "id": "blackrock-local-5",
@@ -4056,7 +4117,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "黑岩城的黑岩药市；货品陈列摊、行旅杂货柜、公平秤台、商事公讯柱可供观察与询问。"
+      "desc": "摊前摆着各色货品，旁边有一杆公平秤。"
     },
     {
       "id": "blackrock-local-6",
@@ -4074,7 +4135,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "黑岩城的石灯客舍；接待柜台、廊前茶桌、寄物拴马处、客房外廊可供观察与询问。"
+      "desc": "客房外有条长廊，廊下摆着茶桌。"
     },
     {
       "id": "mo-city-local-1",
@@ -4092,7 +4153,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "漠城的风沙城门；通行告示、候访石阶、问路案台、来客遮棚可供观察与询问。"
+      "desc": "告示立在石阶旁，来客在棚下等候通行。"
     },
     {
       "id": "mo-city-local-2",
@@ -4110,7 +4171,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "漠城的旧图铺巷；公开阅览牌、册籍问询案、公共读书桌、封存柜外沿可供观察与询问。"
+      "desc": "阅览桌旁立着书柜，部分柜门上贴有封条。"
     },
     {
       "id": "mo-city-local-3",
@@ -4128,7 +4189,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "漠城的砂岩交易街；货品陈列摊、行旅杂货柜、公平秤台、商事公讯柱可供观察与询问。"
+      "desc": "摊前摆着各色货品，旁边有一杆公平秤。"
     },
     {
       "id": "mo-city-local-4",
@@ -4146,7 +4207,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "漠城的驼铃歇脚院；接待柜台、廊前茶桌、寄物拴马处、客房外廊可供观察与询问。"
+      "desc": "客房外有条长廊，廊下摆着茶桌。"
     },
     {
       "id": "mo-city-local-5",
@@ -4164,7 +4225,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "漠城的净水井台；临水护栏、石槽边台、上游观测石、泉旁歇脚亭可供观察与询问。"
+      "desc": "泉水流过石槽，旁边有座歇脚的小亭。"
     },
     {
       "id": "mo-city-local-6",
@@ -4182,7 +4243,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "漠城的西城望沙台；观景栏台、风向标石、路况公示架、安全退路阶可供观察与询问。"
+      "desc": "凭栏能看见远处的道路，旁边还贴着路况告示。"
     },
     {
       "id": "tager-local-1",
@@ -4200,7 +4261,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "塔戈尔大沙漠的驼队集散坡；行路图箱、公共歇脚垫、系绳桩架、物资遮雨棚可供观察与询问。"
+      "desc": "行旅在棚下堆放行囊，旁边留着歇脚的地方。"
     },
     {
       "id": "tager-local-2",
@@ -4218,7 +4279,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "塔戈尔大沙漠的月牙补水泉；泉眼围栏、绿荫石凳、风沙记号柱、商旅歇脚架可供观察与询问。"
+      "desc": "泉眼四周围着栅栏，树下有歇脚的石凳。"
     },
     {
       "id": "tager-local-3",
@@ -4236,7 +4297,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "塔戈尔大沙漠的风蚀古碑；风化石片、残缺石门、旧字碑面、外围望台可供观察与询问。"
+      "desc": "残缺的石门外，风化的碑面上还留着几行字迹。"
     },
     {
       "id": "tager-local-4",
@@ -4254,7 +4315,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "塔戈尔大沙漠的赤砂瞭望脊；观景栏台、风向标石、路况公示架、安全退路阶可供观察与询问。"
+      "desc": "凭栏能看见远处的道路，旁边还贴着路况告示。"
     },
     {
       "id": "tager-local-5",
@@ -4272,7 +4333,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "塔戈尔大沙漠的避风石窟口；行路图箱、公共歇脚垫、系绳桩架、物资遮雨棚可供观察与询问。"
+      "desc": "行旅在棚下堆放行囊，旁边留着歇脚的地方。"
     },
     {
       "id": "tager-local-6",
@@ -4290,7 +4351,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "塔戈尔大沙漠的蛇迹沙谷；路旁堆石、浅溪踏石、荫下休息石、岔路旧牌可供观察与询问。"
+      "desc": "浅溪穿过小路，岔路口立着一块旧牌。"
     },
     {
       "id": "shimo-caravan",
@@ -4308,7 +4369,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "石漠城的驼队整备院；候行外台、承运行务案、整备外廊、空间观测栏可供观察与询问。"
+      "desc": "行人在外台等候，长廊一侧有人查验乘行凭证。"
     },
     {
       "id": "snake-center-local-1",
@@ -4326,7 +4387,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "蛇人族沙漠中心城市与神殿的盘蛇外门；通行告示、候访石阶、问路案台、来客遮棚可供观察与询问。"
+      "desc": "告示立在石阶旁，来客在棚下等候通行。"
     },
     {
       "id": "snake-center-local-2",
@@ -4344,7 +4405,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "蛇人族沙漠中心城市与神殿的鳞纹水渠；临水护栏、石槽边台、上游观测石、泉旁歇脚亭可供观察与询问。"
+      "desc": "泉水流过石槽，旁边有座歇脚的小亭。"
     },
     {
       "id": "snake-center-local-3",
@@ -4362,7 +4423,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "蛇人族沙漠中心城市与神殿的沙民集市；货品陈列摊、行旅杂货柜、公平秤台、商事公讯柱可供观察与询问。"
+      "desc": "摊前摆着各色货品，旁边有一杆公平秤。"
     },
     {
       "id": "snake-center-local-4",
@@ -4380,7 +4441,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "蛇人族沙漠中心城市与神殿的神殿外阶；外侧礼碑、门前石坪、鼓钟外台、檐下候访案可供观察与询问。"
+      "desc": "门前立着礼碑，来访的人在檐下等候。"
     },
     {
       "id": "snake-center-local-5",
@@ -4398,7 +4459,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "蛇人族沙漠中心城市与神殿的环城巡望台；观景栏台、风向标石、路况公示架、安全退路阶可供观察与询问。"
+      "desc": "凭栏能看见远处的道路，旁边还贴着路况告示。"
     },
     {
       "id": "snake-center-local-6",
@@ -4416,7 +4477,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "蛇人族沙漠中心城市与神殿的绿荫候访庭；公共接待案、外坪公讯牌、候访长廊、区域指引屏可供观察与询问。"
+      "desc": "长廊外贴着告示，来客在案前通报姓名。"
     },
     {
       "id": "salt-city-local-1",
@@ -4434,7 +4495,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "盐城的盐城东关；通行告示、候访石阶、问路案台、来客遮棚可供观察与询问。"
+      "desc": "告示立在石阶旁，来客在棚下等候通行。"
     },
     {
       "id": "salt-city-local-2",
@@ -4452,7 +4513,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "盐城的墨家外街；公共接待案、外坪公讯牌、候访长廊、区域指引屏可供观察与询问。"
+      "desc": "长廊外贴着告示，来客在案前通报姓名。"
     },
     {
       "id": "salt-city-local-3",
@@ -4470,7 +4531,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "盐城的商货码头；渡口栈板、旅客候船棚、货运计量台、水上示向桩可供观察与询问。"
+      "desc": "栈桥伸向水面，岸边有候船棚和称货的秤台。"
     },
     {
       "id": "salt-city-local-4",
@@ -4488,7 +4549,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "盐城的青瓦器坊；冷却工案、工具陈列架、工单告示板、冷水外槽可供观察与询问。"
+      "desc": "淬火槽旁架着工具，告示板上挂着工单。"
     },
     {
       "id": "salt-city-local-5",
@@ -4506,7 +4567,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "盐城的柳岸客栈；接待柜台、廊前茶桌、寄物拴马处、客房外廊可供观察与询问。"
+      "desc": "客房外有条长廊，廊下摆着茶桌。"
     },
     {
       "id": "salt-city-local-6",
@@ -4524,7 +4585,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "盐城的城务告示坪；委托公榜、公开候客椅、行旅路线案、记录公用桌可供观察与询问。"
+      "desc": "委托贴在榜上，一旁的桌椅可供来客抄录。"
     },
     {
       "id": "capital-local-1",
@@ -4542,7 +4603,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "加玛帝都的帝都南门；通行告示、候访石阶、问路案台、来客遮棚可供观察与询问。"
+      "desc": "告示立在石阶旁，来客在棚下等候通行。"
     },
     {
       "id": "capital-local-2",
@@ -4560,7 +4621,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "加玛帝都的炼药公会广场；公共接待案、外坪公讯牌、候访长廊、区域指引屏可供观察与询问。"
+      "desc": "长廊外贴着告示，来客在案前通报姓名。"
     },
     {
       "id": "capital-local-3",
@@ -4578,7 +4639,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "加玛帝都的百药长街；货品陈列摊、行旅杂货柜、公平秤台、商事公讯柱可供观察与询问。"
+      "desc": "摊前摆着各色货品，旁边有一杆公平秤。"
     },
     {
       "id": "capital-local-4",
@@ -4596,7 +4657,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "加玛帝都的皇城外廊；外侧礼碑、门前石坪、鼓钟外台、檐下候访案可供观察与询问。"
+      "desc": "门前立着礼碑，来访的人在檐下等候。"
     },
     {
       "id": "capital-local-5",
@@ -4614,7 +4675,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "加玛帝都的大会候场苑；委托公榜、公开候客椅、行旅路线案、记录公用桌可供观察与询问。"
+      "desc": "委托贴在榜上，一旁的桌椅可供来客抄录。"
     },
     {
       "id": "capital-local-6",
@@ -4632,7 +4693,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "加玛帝都的御河客舍；接待柜台、廊前茶桌、寄物拴马处、客房外廊可供观察与询问。"
+      "desc": "客房外有条长廊，廊下摆着茶桌。"
     },
     {
       "id": "yunlan-local-1",
@@ -4650,7 +4711,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "云岚山的山麓问路亭；通行告示、候访石阶、问路案台、来客遮棚可供观察与询问。"
+      "desc": "告示立在石阶旁，来客在棚下等候通行。"
     },
     {
       "id": "yunlan-local-2",
@@ -4668,7 +4729,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "云岚山的盘云石阶；路旁堆石、浅溪踏石、荫下休息石、岔路旧牌可供观察与询问。"
+      "desc": "浅溪穿过小路，岔路口立着一块旧牌。"
     },
     {
       "id": "yunlan-local-3",
@@ -4686,7 +4747,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "云岚山的宗门外坪；外侧礼碑、门前石坪、鼓钟外台、檐下候访案可供观察与询问。"
+      "desc": "门前立着礼碑，来访的人在檐下等候。"
     },
     {
       "id": "yunlan-local-4",
@@ -4704,7 +4765,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "云岚山的听松候访廊；公共接待案、外坪公讯牌、候访长廊、区域指引屏可供观察与询问。"
+      "desc": "长廊外贴着告示，来客在案前通报姓名。"
     },
     {
       "id": "yunlan-local-5",
@@ -4722,7 +4783,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "云岚山的临崖观云台；观景栏台、风向标石、路况公示架、安全退路阶可供观察与询问。"
+      "desc": "凭栏能看见远处的道路，旁边还贴着路况告示。"
     },
     {
       "id": "yunlan-local-6",
@@ -4740,7 +4801,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "云岚山的山泉洗尘池；临水护栏、石槽边台、上游观测石、泉旁歇脚亭可供观察与询问。"
+      "desc": "泉水流过石槽，旁边有座歇脚的小亭。"
     },
     {
       "id": "ghost-pass-local-1",
@@ -4758,7 +4819,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "镇鬼关的关外候检坡；通行告示、候访石阶、问路案台、来客遮棚可供观察与询问。"
+      "desc": "告示立在石阶旁，来客在棚下等候通行。"
     },
     {
       "id": "ghost-pass-local-2",
@@ -4776,7 +4837,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "镇鬼关的驿骑换乘棚；候行外台、承运行务案、整备外廊、空间观测栏可供观察与询问。"
+      "desc": "行人在外台等候，长廊一侧有人查验乘行凭证。"
     },
     {
       "id": "ghost-pass-local-3",
@@ -4794,7 +4855,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "镇鬼关的关军告示廊；委托公榜、公开候客椅、行旅路线案、记录公用桌可供观察与询问。"
+      "desc": "委托贴在榜上，一旁的桌椅可供来客抄录。"
     },
     {
       "id": "ghost-pass-local-4",
@@ -4812,7 +4873,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "镇鬼关的石垛望哨；观景栏台、风向标石、路况公示架、安全退路阶可供观察与询问。"
+      "desc": "凭栏能看见远处的道路，旁边还贴着路况告示。"
     },
     {
       "id": "ghost-pass-local-5",
@@ -4830,7 +4891,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "镇鬼关的行商避雨院；接待柜台、廊前茶桌、寄物拴马处、客房外廊可供观察与询问。"
+      "desc": "客房外有条长廊，廊下摆着茶桌。"
     },
     {
       "id": "ghost-pass-local-6",
@@ -4848,7 +4909,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "镇鬼关的界河旧桥；桥头石刻、水岸观测石、桥侧候行亭、远岸观景坪可供观察与询问。"
+      "desc": "桥头有块石刻，过桥前能从岸边看清水势。"
     },
     {
       "id": "blackhill-fort-local-1",
@@ -4866,7 +4927,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "黑山要塞的黑山前垒；通行告示、候访石阶、问路案台、来客遮棚可供观察与询问。"
+      "desc": "告示立在石阶旁，来客在棚下等候通行。"
     },
     {
       "id": "blackhill-fort-local-2",
@@ -4884,7 +4945,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "黑山要塞的军需外市；货品陈列摊、行旅杂货柜、公平秤台、商事公讯柱可供观察与询问。"
+      "desc": "摊前摆着各色货品，旁边有一杆公平秤。"
     },
     {
       "id": "blackhill-fort-local-3",
@@ -4902,7 +4963,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "黑山要塞的修械火棚；冷却工案、工具陈列架、工单告示板、冷水外槽可供观察与询问。"
+      "desc": "淬火槽旁架着工具，告示板上挂着工单。"
     },
     {
       "id": "blackhill-fort-local-4",
@@ -4920,7 +4981,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "黑山要塞的山脊烽火台；观景栏台、风向标石、路况公示架、安全退路阶可供观察与询问。"
+      "desc": "凭栏能看见远处的道路，旁边还贴着路况告示。"
     },
     {
       "id": "blackhill-fort-local-5",
@@ -4938,7 +4999,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "黑山要塞的驿兵候命坪；委托公榜、公开候客椅、行旅路线案、记录公用桌可供观察与询问。"
+      "desc": "委托贴在榜上，一旁的桌椅可供来客抄录。"
     },
     {
       "id": "blackhill-fort-local-6",
@@ -4956,7 +5017,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "黑山要塞的北风歇脚所；接待柜台、廊前茶桌、寄物拴马处、客房外廊可供观察与询问。"
+      "desc": "客房外有条长廊，廊下摆着茶桌。"
     },
     {
       "id": "xuanhuang-fort-local-1",
@@ -4974,7 +5035,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "玄黄要塞的玄黄外关；通行告示、候访石阶、问路案台、来客遮棚可供观察与询问。"
+      "desc": "告示立在石阶旁，来客在棚下等候通行。"
     },
     {
       "id": "xuanhuang-fort-local-2",
@@ -4992,7 +5053,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "玄黄要塞的行军备物场；货品陈列摊、行旅杂货柜、公平秤台、商事公讯柱可供观察与询问。"
+      "desc": "摊前摆着各色货品，旁边有一杆公平秤。"
     },
     {
       "id": "xuanhuang-fort-local-3",
@@ -5010,7 +5071,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "玄黄要塞的古垒观望台；观景栏台、风向标石、路况公示架、安全退路阶可供观察与询问。"
+      "desc": "凭栏能看见远处的道路，旁边还贴着路况告示。"
     },
     {
       "id": "xuanhuang-fort-local-4",
@@ -5028,7 +5089,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "玄黄要塞的战讯告示亭；委托公榜、公开候客椅、行旅路线案、记录公用桌可供观察与询问。"
+      "desc": "委托贴在榜上，一旁的桌椅可供来客抄录。"
     },
     {
       "id": "xuanhuang-fort-local-5",
@@ -5046,7 +5107,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "玄黄要塞的石墙避风院；接待柜台、廊前茶桌、寄物拴马处、客房外廊可供观察与询问。"
+      "desc": "客房外有条长廊，廊下摆着茶桌。"
     },
     {
       "id": "xuanhuang-fort-local-6",
@@ -5064,7 +5125,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "玄黄要塞的平原接引桥；桥头石刻、水岸观测石、桥侧候行亭、远岸观景坪可供观察与询问。"
+      "desc": "桥头有块石刻，过桥前能从岸边看清水势。"
     },
     {
       "id": "redplain-local-1",
@@ -5082,7 +5143,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "赤壁平原的赤土来路口；通行告示、候访石阶、问路案台、来客遮棚可供观察与询问。"
+      "desc": "告示立在石阶旁，来客在棚下等候通行。"
     },
     {
       "id": "redplain-local-2",
@@ -5100,7 +5161,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "赤壁平原的断壁古营；风化石片、残缺石门、旧字碑面、外围望台可供观察与询问。"
+      "desc": "残缺的石门外，风化的碑面上还留着几行字迹。"
     },
     {
       "id": "redplain-local-3",
@@ -5118,7 +5179,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "赤壁平原的河湾饮水点；临水护栏、石槽边台、上游观测石、泉旁歇脚亭可供观察与询问。"
+      "desc": "泉水流过石槽，旁边有座歇脚的小亭。"
     },
     {
       "id": "redplain-local-4",
@@ -5136,7 +5197,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "赤壁平原的草坡观风台；观景栏台、风向标石、路况公示架、安全退路阶可供观察与询问。"
+      "desc": "凭栏能看见远处的道路，旁边还贴着路况告示。"
     },
     {
       "id": "redplain-local-5",
@@ -5154,7 +5215,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "赤壁平原的远行人营棚；行路图箱、公共歇脚垫、系绳桩架、物资遮雨棚可供观察与询问。"
+      "desc": "行旅在棚下堆放行囊，旁边留着歇脚的地方。"
     },
     {
       "id": "redplain-local-6",
@@ -5172,7 +5233,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "赤壁平原的西崖石径；路旁堆石、浅溪踏石、荫下休息石、岔路旧牌可供观察与询问。"
+      "desc": "浅溪穿过小路，岔路口立着一块旧牌。"
     },
     {
       "id": "blackcorner-local-1",
@@ -5190,7 +5251,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "黑角域的黑枫渡口；渡口栈板、旅客候船棚、货运计量台、水上示向桩可供观察与询问。"
+      "desc": "栈桥伸向水面，岸边有候船棚和称货的秤台。"
     },
     {
       "id": "blackcorner-local-2",
@@ -5208,7 +5269,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "黑角域的暗盘坊街；货品陈列摊、行旅杂货柜、公平秤台、商事公讯柱可供观察与询问。"
+      "desc": "摊前摆着各色货品，旁边有一杆公平秤。"
     },
     {
       "id": "blackcorner-local-3",
@@ -5226,7 +5287,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "黑角域的荒坡集营；行路图箱、公共歇脚垫、系绳桩架、物资遮雨棚可供观察与询问。"
+      "desc": "行旅在棚下堆放行囊，旁边留着歇脚的地方。"
     },
     {
       "id": "blackcorner-local-4",
@@ -5244,7 +5305,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "黑角域的巡卫石楼；观景栏台、风向标石、路况公示架、安全退路阶可供观察与询问。"
+      "desc": "凭栏能看见远处的道路，旁边还贴着路况告示。"
     },
     {
       "id": "blackcorner-local-5",
@@ -5262,7 +5323,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "黑角域的火谷驿亭；接待柜台、廊前茶桌、寄物拴马处、客房外廊可供观察与询问。"
+      "desc": "客房外有条长廊，廊下摆着茶桌。"
     },
     {
       "id": "blackcorner-local-6",
@@ -5280,7 +5341,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "黑角域的旧市讯榜；委托公榜、公开候客椅、行旅路线案、记录公用桌可供观察与询问。"
+      "desc": "委托贴在榜上，一旁的桌椅可供来客抄录。"
     },
     {
       "id": "blackseal-local-1",
@@ -5298,7 +5359,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "黑印城的黑印城门；通行告示、候访石阶、问路案台、来客遮棚可供观察与询问。"
+      "desc": "告示立在石阶旁，来客在棚下等候通行。"
     },
     {
       "id": "blackseal-local-2",
@@ -5316,7 +5377,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "黑印城的拍场候客坪；公共接待案、外坪公讯牌、候访长廊、区域指引屏可供观察与询问。"
+      "desc": "长廊外贴着告示，来客在案前通报姓名。"
     },
     {
       "id": "blackseal-local-3",
@@ -5334,7 +5395,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "黑印城的古物交易巷；货品陈列摊、行旅杂货柜、公平秤台、商事公讯柱可供观察与询问。"
+      "desc": "摊前摆着各色货品，旁边有一杆公平秤。"
     },
     {
       "id": "blackseal-local-4",
@@ -5352,7 +5413,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "黑印城的暗瓦客馆；接待柜台、廊前茶桌、寄物拴马处、客房外廊可供观察与询问。"
+      "desc": "客房外有条长廊，廊下摆着茶桌。"
     },
     {
       "id": "blackseal-local-5",
@@ -5370,7 +5431,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "黑印城的鉴物外廊；公开阅览牌、册籍问询案、公共读书桌、封存柜外沿可供观察与询问。"
+      "desc": "阅览桌旁立着书柜，部分柜门上贴有封条。"
     },
     {
       "id": "blackseal-local-6",
@@ -5388,7 +5449,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "黑印城的南市通行桥；桥头石刻、水岸观测石、桥侧候行亭、远岸观景坪可供观察与询问。"
+      "desc": "桥头有块石刻，过桥前能从岸边看清水势。"
     },
     {
       "id": "peace-local-1",
@@ -5406,7 +5467,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "和平镇的镇口示警牌；通行告示、候访石阶、问路案台、来客遮棚可供观察与询问。"
+      "desc": "告示立在石阶旁，来客在棚下等候通行。"
     },
     {
       "id": "peace-local-2",
@@ -5424,7 +5485,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "和平镇的执法告示庭；委托公榜、公开候客椅、行旅路线案、记录公用桌可供观察与询问。"
+      "desc": "委托贴在榜上，一旁的桌椅可供来客抄录。"
     },
     {
       "id": "peace-local-3",
@@ -5442,7 +5503,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "和平镇的柳塘过桥处；桥头石刻、水岸观测石、桥侧候行亭、远岸观景坪可供观察与询问。"
+      "desc": "桥头有块石刻，过桥前能从岸边看清水势。"
     },
     {
       "id": "peace-local-4",
@@ -5460,7 +5521,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "和平镇的来客问路堂；公共接待案、外坪公讯牌、候访长廊、区域指引屏可供观察与询问。"
+      "desc": "长廊外贴着告示，来客在案前通报姓名。"
     },
     {
       "id": "peace-local-5",
@@ -5478,7 +5539,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "和平镇的青檐借宿巷；接待柜台、廊前茶桌、寄物拴马处、客房外廊可供观察与询问。"
+      "desc": "客房外有条长廊，廊下摆着茶桌。"
     },
     {
       "id": "peace-local-6",
@@ -5496,7 +5557,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "和平镇的学院商用坊；货品陈列摊、行旅杂货柜、公平秤台、商事公讯柱可供观察与询问。"
+      "desc": "摊前摆着各色货品，旁边有一杆公平秤。"
     },
     {
       "id": "outer-local-1",
@@ -5514,7 +5575,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "迦南学院外院的外院接引门；通行告示、候访石阶、问路案台、来客遮棚可供观察与询问。"
+      "desc": "告示立在石阶旁，来客在棚下等候通行。"
     },
     {
       "id": "outer-local-2",
@@ -5532,7 +5593,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "迦南学院外院的演武场外沿；观景栏台、风向标石、路况公示架、安全退路阶可供观察与询问。"
+      "desc": "凭栏能看见远处的道路，旁边还贴着路况告示。"
     },
     {
       "id": "outer-local-3",
@@ -5550,7 +5611,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "迦南学院外院的公开课候听廊；公共接待案、外坪公讯牌、候访长廊、区域指引屏可供观察与询问。"
+      "desc": "长廊外贴着告示，来客在案前通报姓名。"
     },
     {
       "id": "outer-local-4",
@@ -5568,7 +5629,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "迦南学院外院的学员委托墙；委托公榜、公开候客椅、行旅路线案、记录公用桌可供观察与询问。"
+      "desc": "委托贴在榜上，一旁的桌椅可供来客抄录。"
     },
     {
       "id": "outer-local-5",
@@ -5586,7 +5647,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "迦南学院外院的书册借阅亭；公开阅览牌、册籍问询案、公共读书桌、封存柜外沿可供观察与询问。"
+      "desc": "阅览桌旁立着书柜，部分柜门上贴有封条。"
     },
     {
       "id": "outer-local-6",
@@ -5604,7 +5665,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "迦南学院外院的竹影休憩庭；接待柜台、廊前茶桌、寄物拴马处、客房外廊可供观察与询问。"
+      "desc": "客房外有条长廊，廊下摆着茶桌。"
     },
     {
       "id": "tianya-local-1",
@@ -5622,7 +5683,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "天涯城的天涯山门；通行告示、候访石阶、问路案台、来客遮棚可供观察与询问。"
+      "desc": "告示立在石阶旁，来客在棚下等候通行。"
     },
     {
       "id": "tianya-local-2",
@@ -5640,7 +5701,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "天涯城的虫洞候行台；候行外台、承运行务案、整备外廊、空间观测栏可供观察与询问。"
+      "desc": "行人在外台等候，长廊一侧有人查验乘行凭证。"
     },
     {
       "id": "tianya-local-3",
@@ -5658,7 +5719,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "天涯城的行船整备坊；冷却工案、工具陈列架、工单告示板、冷水外槽可供观察与询问。"
+      "desc": "淬火槽旁架着工具，告示板上挂着工单。"
     },
     {
       "id": "tianya-local-4",
@@ -5676,7 +5737,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "天涯城的远途补给街；货品陈列摊、行旅杂货柜、公平秤台、商事公讯柱可供观察与询问。"
+      "desc": "摊前摆着各色货品，旁边有一杆公平秤。"
     },
     {
       "id": "tianya-local-5",
@@ -5694,7 +5755,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "天涯城的山城客楼；接待柜台、廊前茶桌、寄物拴马处、客房外廊可供观察与询问。"
+      "desc": "客房外有条长廊，廊下摆着茶桌。"
     },
     {
       "id": "tianya-local-6",
@@ -5712,7 +5773,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "天涯城的天桥观景坪；观景栏台、风向标石、路况公示架、安全退路阶可供观察与询问。"
+      "desc": "凭栏能看见远处的道路，旁边还贴着路况告示。"
     },
     {
       "id": "tianqing-local-1",
@@ -5730,7 +5791,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "天擎山脉的山脉入口坪；通行告示、候访石阶、问路案台、来客遮棚可供观察与询问。"
+      "desc": "告示立在石阶旁，来客在棚下等候通行。"
     },
     {
       "id": "tianqing-local-2",
@@ -5748,7 +5809,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "天擎山脉的流云悬桥；桥头石刻、水岸观测石、桥侧候行亭、远岸观景坪可供观察与询问。"
+      "desc": "桥头有块石刻，过桥前能从岸边看清水势。"
     },
     {
       "id": "tianqing-local-3",
@@ -5766,7 +5827,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "天擎山脉的石脊望路台；观景栏台、风向标石、路况公示架、安全退路阶可供观察与询问。"
+      "desc": "凭栏能看见远处的道路，旁边还贴着路况告示。"
     },
     {
       "id": "tianqing-local-4",
@@ -5784,7 +5845,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "天擎山脉的杉林行旅营；行路图箱、公共歇脚垫、系绳桩架、物资遮雨棚可供观察与询问。"
+      "desc": "行旅在棚下堆放行囊，旁边留着歇脚的地方。"
     },
     {
       "id": "tianqing-local-5",
@@ -5802,7 +5863,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "天擎山脉的山溪补水处；临水护栏、石槽边台、上游观测石、泉旁歇脚亭可供观察与询问。"
+      "desc": "泉水流过石槽，旁边有座歇脚的小亭。"
     },
     {
       "id": "tianqing-local-6",
@@ -5820,7 +5881,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "天擎山脉的天涯古道；路旁堆石、浅溪踏石、荫下休息石、岔路旧牌可供观察与询问。"
+      "desc": "浅溪穿过小路，岔路口立着一块旧牌。"
     },
     {
       "id": "zhongzhou-local-1",
@@ -5838,7 +5899,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "中州的北域来客驿；候行外台、承运行务案、整备外廊、空间观测栏可供观察与询问。"
+      "desc": "行人在外台等候，长廊一侧有人查验乘行凭证。"
     },
     {
       "id": "zhongzhou-local-2",
@@ -5856,7 +5917,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "中州的中域行商苑；货品陈列摊、行旅杂货柜、公平秤台、商事公讯柱可供观察与询问。"
+      "desc": "摊前摆着各色货品，旁边有一杆公平秤。"
     },
     {
       "id": "zhongzhou-local-3",
@@ -5874,7 +5935,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "中州的南域渡云港；渡口栈板、旅客候船棚、货运计量台、水上示向桩可供观察与询问。"
+      "desc": "栈桥伸向水面，岸边有候船棚和称货的秤台。"
     },
     {
       "id": "zhongzhou-local-4",
@@ -5892,7 +5953,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "中州的东域问道亭；公共接待案、外坪公讯牌、候访长廊、区域指引屏可供观察与询问。"
+      "desc": "长廊外贴着告示，来客在案前通报姓名。"
     },
     {
       "id": "zhongzhou-local-5",
@@ -5910,7 +5971,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "中州的诸城讯息榜；委托公榜、公开候客椅、行旅路线案、记录公用桌可供观察与询问。"
+      "desc": "委托贴在榜上，一旁的桌椅可供来客抄录。"
     },
     {
       "id": "zhongzhou-local-6",
@@ -5928,7 +5989,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "中州的山河歇脚庄；接待柜台、廊前茶桌、寄物拴马处、客房外廊可供观察与询问。"
+      "desc": "客房外有条长廊，廊下摆着茶桌。"
     },
     {
       "id": "tianbei-local-1",
@@ -5946,7 +6007,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "天北城的天北关门；通行告示、候访石阶、问路案台、来客遮棚可供观察与询问。"
+      "desc": "告示立在石阶旁，来客在棚下等候通行。"
     },
     {
       "id": "tianbei-local-2",
@@ -5964,7 +6025,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "天北城的双街交汇坪；货品陈列摊、行旅杂货柜、公平秤台、商事公讯柱可供观察与询问。"
+      "desc": "摊前摆着各色货品，旁边有一杆公平秤。"
     },
     {
       "id": "tianbei-local-3",
@@ -5982,7 +6043,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "天北城的韩家外巷；公共接待案、外坪公讯牌、候访长廊、区域指引屏可供观察与询问。"
+      "desc": "长廊外贴着告示，来客在案前通报姓名。"
     },
     {
       "id": "tianbei-local-4",
@@ -6000,7 +6061,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "天北城的洪街候客亭；接待柜台、廊前茶桌、寄物拴马处、客房外廊可供观察与询问。"
+      "desc": "客房外有条长廊，廊下摆着茶桌。"
     },
     {
       "id": "tianbei-local-5",
@@ -6018,7 +6079,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "天北城的北渠石渡；桥头石刻、水岸观测石、桥侧候行亭、远岸观景坪可供观察与询问。"
+      "desc": "桥头有块石刻，过桥前能从岸边看清水势。"
     },
     {
       "id": "tianbei-local-6",
@@ -6036,7 +6097,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "天北城的城中公议榜；委托公榜、公开候客椅、行旅路线案、记录公用桌可供观察与询问。"
+      "desc": "委托贴在榜上，一旁的桌椅可供来客抄录。"
     },
     {
       "id": "wanshe-local-1",
@@ -6054,7 +6115,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "万蛇峡的峡口警示坡；通行告示、候访石阶、问路案台、来客遮棚可供观察与询问。"
+      "desc": "告示立在石阶旁，来客在棚下等候通行。"
     },
     {
       "id": "wanshe-local-2",
@@ -6072,7 +6133,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "万蛇峡的藤索过涧桥；桥头石刻、水岸观测石、桥侧候行亭、远岸观景坪可供观察与询问。"
+      "desc": "桥头有块石刻，过桥前能从岸边看清水势。"
     },
     {
       "id": "wanshe-local-3",
@@ -6090,7 +6151,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "万蛇峡的商旅避蛇营；行路图箱、公共歇脚垫、系绳桩架、物资遮雨棚可供观察与询问。"
+      "desc": "行旅在棚下堆放行囊，旁边留着歇脚的地方。"
     },
     {
       "id": "wanshe-local-4",
@@ -6108,7 +6169,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "万蛇峡的清溪取水湾；临水护栏、石槽边台、上游观测石、泉旁歇脚亭可供观察与询问。"
+      "desc": "泉水流过石槽，旁边有座歇脚的小亭。"
     },
     {
       "id": "wanshe-local-5",
@@ -6126,7 +6187,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "万蛇峡的断岩望峡台；观景栏台、风向标石、路况公示架、安全退路阶可供观察与询问。"
+      "desc": "凭栏能看见远处的道路，旁边还贴着路况告示。"
     },
     {
       "id": "wanshe-local-6",
@@ -6144,7 +6205,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "万蛇峡的蛇纹古径；路旁堆石、浅溪踏石、荫下休息石、岔路旧牌可供观察与询问。"
+      "desc": "浅溪穿过小路，岔路口立着一块旧牌。"
     },
     {
       "id": "qifeng-local-1",
@@ -6162,7 +6223,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "栖凤山的栖凤山道口；通行告示、候访石阶、问路案台、来客遮棚可供观察与询问。"
+      "desc": "告示立在石阶旁，来客在棚下等候通行。"
     },
     {
       "id": "qifeng-local-2",
@@ -6180,7 +6241,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "栖凤山的风廊石阶；路旁堆石、浅溪踏石、荫下休息石、岔路旧牌可供观察与询问。"
+      "desc": "浅溪穿过小路，岔路口立着一块旧牌。"
     },
     {
       "id": "qifeng-local-3",
@@ -6198,7 +6259,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "栖凤山的北阁候访台；公共接待案、外坪公讯牌、候访长廊、区域指引屏可供观察与询问。"
+      "desc": "长廊外贴着告示，来客在案前通报姓名。"
     },
     {
       "id": "qifeng-local-4",
@@ -6216,7 +6277,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "栖凤山的松林听风亭；接待柜台、廊前茶桌、寄物拴马处、客房外廊可供观察与询问。"
+      "desc": "客房外有条长廊，廊下摆着茶桌。"
     },
     {
       "id": "qifeng-local-5",
@@ -6234,7 +6295,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "栖凤山的雷纹观测石；观景栏台、风向标石、路况公示架、安全退路阶可供观察与询问。"
+      "desc": "凭栏能看见远处的道路，旁边还贴着路况告示。"
     },
     {
       "id": "qifeng-local-6",
@@ -6252,7 +6313,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "栖凤山的露泉石槽；临水护栏、石槽边台、上游观测石、泉旁歇脚亭可供观察与询问。"
+      "desc": "泉水流过石槽，旁边有座歇脚的小亭。"
     },
     {
       "id": "tianmu-local-1",
@@ -6270,7 +6331,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "天目山脉的天目山麓；通行告示、候访石阶、问路案台、来客遮棚可供观察与询问。"
+      "desc": "告示立在石阶旁，来客在棚下等候通行。"
     },
     {
       "id": "tianmu-local-2",
@@ -6288,7 +6349,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "天目山脉的金纹石坡；路旁堆石、浅溪踏石、荫下休息石、岔路旧牌可供观察与询问。"
+      "desc": "浅溪穿过小路，岔路口立着一块旧牌。"
     },
     {
       "id": "tianmu-local-3",
@@ -6306,7 +6367,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "天目山脉的登山候行坪；行路图箱、公共歇脚垫、系绳桩架、物资遮雨棚可供观察与询问。"
+      "desc": "行旅在棚下堆放行囊，旁边留着歇脚的地方。"
     },
     {
       "id": "tianmu-local-4",
@@ -6324,7 +6385,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "天目山脉的鼠族外访亭；公共接待案、外坪公讯牌、候访长廊、区域指引屏可供观察与询问。"
+      "desc": "长廊外贴着告示，来客在案前通报姓名。"
     },
     {
       "id": "tianmu-local-5",
@@ -6342,7 +6403,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "天目山脉的云海望潭台；观景栏台、风向标石、路况公示架、安全退路阶可供观察与询问。"
+      "desc": "凭栏能看见远处的道路，旁边还贴着路况告示。"
     },
     {
       "id": "tianmu-local-6",
@@ -6360,7 +6421,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "天目山脉的山泉石屋；临水护栏、石槽边台、上游观测石、泉旁歇脚亭可供观察与询问。"
+      "desc": "泉水流过石槽，旁边有座歇脚的小亭。"
     },
     {
       "id": "bloodpool-local-1",
@@ -6378,7 +6439,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "天山血潭的血潭外缘；通行告示、候访石阶、问路案台、来客遮棚可供观察与询问。"
+      "desc": "告示立在石阶旁，来客在棚下等候通行。"
     },
     {
       "id": "bloodpool-local-2",
@@ -6396,7 +6457,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "天山血潭的红岩候息坪；行路图箱、公共歇脚垫、系绳桩架、物资遮雨棚可供观察与询问。"
+      "desc": "行旅在棚下堆放行囊，旁边留着歇脚的地方。"
     },
     {
       "id": "bloodpool-local-3",
@@ -6414,7 +6475,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "天山血潭的雾泉观测台；观景栏台、风向标石、路况公示架、安全退路阶可供观察与询问。"
+      "desc": "凭栏能看见远处的道路，旁边还贴着路况告示。"
     },
     {
       "id": "bloodpool-local-4",
@@ -6432,7 +6493,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "天山血潭的石脊绕潭路；路旁堆石、浅溪踏石、荫下休息石、岔路旧牌可供观察与询问。"
+      "desc": "浅溪穿过小路，岔路口立着一块旧牌。"
     },
     {
       "id": "bloodpool-local-5",
@@ -6450,7 +6511,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "天山血潭的清水冲洗台；临水护栏、石槽边台、上游观测石、泉旁歇脚亭可供观察与询问。"
+      "desc": "泉水流过石槽，旁边有座歇脚的小亭。"
     },
     {
       "id": "bloodpool-local-6",
@@ -6468,7 +6529,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "天山血潭的守潭问讯亭；公共接待案、外坪公讯牌、候访长廊、区域指引屏可供观察与询问。"
+      "desc": "长廊外贴着告示，来客在案前通报姓名。"
     },
     {
       "id": "leishan-local-1",
@@ -6486,7 +6547,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "雷山／风雷山脉大会区域的雷山迎客坪；通行告示、候访石阶、问路案台、来客遮棚可供观察与询问。"
+      "desc": "告示立在石阶旁，来客在棚下等候通行。"
     },
     {
       "id": "leishan-local-2",
@@ -6504,7 +6565,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "雷山／风雷山脉大会区域的四阁候场苑；委托公榜、公开候客椅、行旅路线案、记录公用桌可供观察与询问。"
+      "desc": "委托贴在榜上，一旁的桌椅可供来客抄录。"
     },
     {
       "id": "leishan-local-3",
@@ -6522,7 +6583,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "雷山／风雷山脉大会区域的铜钟外廊；外侧礼碑、门前石坪、鼓钟外台、檐下候访案可供观察与询问。"
+      "desc": "门前立着礼碑，来访的人在檐下等候。"
     },
     {
       "id": "leishan-local-4",
@@ -6540,7 +6601,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "雷山／风雷山脉大会区域的松崖观雷台；观景栏台、风向标石、路况公示架、安全退路阶可供观察与询问。"
+      "desc": "凭栏能看见远处的道路，旁边还贴着路况告示。"
     },
     {
       "id": "leishan-local-5",
@@ -6558,7 +6619,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "雷山／风雷山脉大会区域的山间补给棚；货品陈列摊、行旅杂货柜、公平秤台、商事公讯柱可供观察与询问。"
+      "desc": "摊前摆着各色货品，旁边有一杆公平秤。"
     },
     {
       "id": "leishan-local-6",
@@ -6576,7 +6637,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "雷山／风雷山脉大会区域的云阶歇脚亭；接待柜台、廊前茶桌、寄物拴马处、客房外廊可供观察与询问。"
+      "desc": "客房外有条长廊，廊下摆着茶桌。"
     },
     {
       "id": "tianhuang-local-1",
@@ -6594,7 +6655,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "天黄城的天黄外城门；通行告示、候访石阶、问路案台、来客遮棚可供观察与询问。"
+      "desc": "告示立在石阶旁，来客在棚下等候通行。"
     },
     {
       "id": "tianhuang-local-2",
@@ -6612,7 +6673,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "天黄城的虫洞换乘苑；候行外台、承运行务案、整备外廊、空间观测栏可供观察与询问。"
+      "desc": "行人在外台等候，长廊一侧有人查验乘行凭证。"
     },
     {
       "id": "tianhuang-local-3",
@@ -6630,7 +6691,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "天黄城的黄石商街；货品陈列摊、行旅杂货柜、公平秤台、商事公讯柱可供观察与询问。"
+      "desc": "摊前摆着各色货品，旁边有一杆公平秤。"
     },
     {
       "id": "tianhuang-local-4",
@@ -6648,7 +6709,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "天黄城的客商公讯堂；委托公榜、公开候客椅、行旅路线案、记录公用桌可供观察与询问。"
+      "desc": "委托贴在榜上，一旁的桌椅可供来客抄录。"
     },
     {
       "id": "tianhuang-local-5",
@@ -6666,7 +6727,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "天黄城的长风客舍；接待柜台、廊前茶桌、寄物拴马处、客房外廊可供观察与询问。"
+      "desc": "客房外有条长廊，廊下摆着茶桌。"
     },
     {
       "id": "tianhuang-local-6",
@@ -6684,7 +6745,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "天黄城的临城古桥；桥头石刻、水岸观测石、桥侧候行亭、远岸观景坪可供观察与询问。"
+      "desc": "桥头有块石刻，过桥前能从岸边看清水势。"
     },
     {
       "id": "burning-valley-local-1",
@@ -6702,7 +6763,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "焚炎谷的炙火谷口；通行告示、候访石阶、问路案台、来客遮棚可供观察与询问。"
+      "desc": "告示立在石阶旁，来客在棚下等候通行。"
     },
     {
       "id": "burning-valley-local-2",
@@ -6720,7 +6781,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "焚炎谷的冷石候访台；公共接待案、外坪公讯牌、候访长廊、区域指引屏可供观察与询问。"
+      "desc": "长廊外贴着告示，来客在案前通报姓名。"
     },
     {
       "id": "burning-valley-local-3",
@@ -6738,7 +6799,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "焚炎谷的外炉观火廊；冷却工案、工具陈列架、工单告示板、冷水外槽可供观察与询问。"
+      "desc": "淬火槽旁架着工具，告示板上挂着工单。"
     },
     {
       "id": "burning-valley-local-4",
@@ -6756,7 +6817,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "焚炎谷的丹材接洽坪；货品陈列摊、行旅杂货柜、公平秤台、商事公讯柱可供观察与询问。"
+      "desc": "摊前摆着各色货品，旁边有一杆公平秤。"
     },
     {
       "id": "burning-valley-local-5",
@@ -6774,7 +6835,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "焚炎谷的火岩望谷台；观景栏台、风向标石、路况公示架、安全退路阶可供观察与询问。"
+      "desc": "凭栏能看见远处的道路，旁边还贴着路况告示。"
     },
     {
       "id": "burning-valley-local-6",
@@ -6792,7 +6853,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "焚炎谷的温泉息行苑；临水护栏、石槽边台、上游观测石、泉旁歇脚亭可供观察与询问。"
+      "desc": "泉水流过石槽，旁边有座歇脚的小亭。"
     },
     {
       "id": "ye-city-local-1",
@@ -6810,7 +6871,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "叶城的叶城北门；通行告示、候访石阶、问路案台、来客遮棚可供观察与询问。"
+      "desc": "告示立在石阶旁，来客在棚下等候通行。"
     },
     {
       "id": "ye-city-local-2",
@@ -6828,7 +6889,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "叶城的叶家外药街；货品陈列摊、行旅杂货柜、公平秤台、商事公讯柱可供观察与询问。"
+      "desc": "摊前摆着各色货品，旁边有一杆公平秤。"
     },
     {
       "id": "ye-city-local-3",
@@ -6846,7 +6907,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "叶城的北广场候行台；候行外台、承运行务案、整备外廊、空间观测栏可供观察与询问。"
+      "desc": "行人在外台等候，长廊一侧有人查验乘行凭证。"
     },
     {
       "id": "ye-city-local-4",
@@ -6864,7 +6925,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "叶城的青藤阅讯轩；公开阅览牌、册籍问询案、公共读书桌、封存柜外沿可供观察与询问。"
+      "desc": "阅览桌旁立着书柜，部分柜门上贴有封条。"
     },
     {
       "id": "ye-city-local-5",
@@ -6882,7 +6943,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "叶城的药圃外廊；辨药石案、晒草竹架、植株护栏、采药公记板可供观察与询问。"
+      "desc": "药草摊在竹架上晾晒，旁边有张辨药的石案。"
     },
     {
       "id": "ye-city-local-6",
@@ -6900,7 +6961,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "叶城的古巷客庭；接待柜台、廊前茶桌、寄物拴马处、客房外廊可供观察与询问。"
+      "desc": "客房外有条长廊，廊下摆着茶桌。"
     },
     {
       "id": "holy-pill-local-1",
@@ -6918,7 +6979,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "圣丹城的圣丹外关；通行告示、候访石阶、问路案台、来客遮棚可供观察与询问。"
+      "desc": "告示立在石阶旁，来客在棚下等候通行。"
     },
     {
       "id": "holy-pill-local-2",
@@ -6936,7 +6997,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "圣丹城的丹塔迎客广场；公共接待案、外坪公讯牌、候访长廊、区域指引屏可供观察与询问。"
+      "desc": "长廊外贴着告示，来客在案前通报姓名。"
     },
     {
       "id": "holy-pill-local-3",
@@ -6954,7 +7015,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "圣丹城的丹会公讯苑；委托公榜、公开候客椅、行旅路线案、记录公用桌可供观察与询问。"
+      "desc": "委托贴在榜上，一旁的桌椅可供来客抄录。"
     },
     {
       "id": "holy-pill-local-4",
@@ -6972,7 +7033,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "圣丹城的百草交易环街；货品陈列摊、行旅杂货柜、公平秤台、商事公讯柱可供观察与询问。"
+      "desc": "摊前摆着各色货品，旁边有一杆公平秤。"
     },
     {
       "id": "holy-pill-local-5",
@@ -6990,7 +7051,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "圣丹城的鉴药阅册廊；公开阅览牌、册籍问询案、公共读书桌、封存柜外沿可供观察与询问。"
+      "desc": "阅览桌旁立着书柜，部分柜门上贴有封条。"
     },
     {
       "id": "holy-pill-local-6",
@@ -7008,7 +7069,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "圣丹城的青穹客楼；接待柜台、廊前茶桌、寄物拴马处、客房外廊可供观察与询问。"
+      "desc": "客房外有条长廊，廊下摆着茶桌。"
     },
     {
       "id": "dead-soul-local-1",
@@ -7026,7 +7087,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "亡魂山脉的山外警戒口；通行告示、候访石阶、问路案台、来客遮棚可供观察与询问。"
+      "desc": "告示立在石阶旁，来客在棚下等候通行。"
     },
     {
       "id": "dead-soul-local-2",
@@ -7044,7 +7105,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "亡魂山脉的枯木隐息坡；行路图箱、公共歇脚垫、系绳桩架、物资遮雨棚可供观察与询问。"
+      "desc": "行旅在棚下堆放行囊，旁边留着歇脚的地方。"
     },
     {
       "id": "dead-soul-local-3",
@@ -7062,7 +7123,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "亡魂山脉的断魂石桥；桥头石刻、水岸观测石、桥侧候行亭、远岸观景坪可供观察与询问。"
+      "desc": "桥头有块石刻，过桥前能从岸边看清水势。"
     },
     {
       "id": "dead-soul-local-4",
@@ -7080,7 +7141,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "亡魂山脉的旧殿远望岩；观景栏台、风向标石、路况公示架、安全退路阶可供观察与询问。"
+      "desc": "凭栏能看见远处的道路，旁边还贴着路况告示。"
     },
     {
       "id": "dead-soul-local-5",
@@ -7098,7 +7159,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "亡魂山脉的灰苔古碑；风化石片、残缺石门、旧字碑面、外围望台可供观察与询问。"
+      "desc": "残缺的石门外，风化的碑面上还留着几行字迹。"
     },
     {
       "id": "dead-soul-local-6",
@@ -7116,7 +7177,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "亡魂山脉的冷泉支谷；临水护栏、石槽边台、上游观测石、泉旁歇脚亭可供观察与询问。"
+      "desc": "泉水流过石槽，旁边有座歇脚的小亭。"
     },
     {
       "id": "tianxing-local-1",
@@ -7134,7 +7195,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "天星山脉的天星林口；通行告示、候访石阶、问路案台、来客遮棚可供观察与询问。"
+      "desc": "告示立在石阶旁，来客在棚下等候通行。"
     },
     {
       "id": "tianxing-local-2",
@@ -7152,7 +7213,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "天星山脉的南岭行旅坪；行路图箱、公共歇脚垫、系绳桩架、物资遮雨棚可供观察与询问。"
+      "desc": "行旅在棚下堆放行囊，旁边留着歇脚的地方。"
     },
     {
       "id": "tianxing-local-3",
@@ -7170,7 +7231,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "天星山脉的松涧石渡；桥头石刻、水岸观测石、桥侧候行亭、远岸观景坪可供观察与询问。"
+      "desc": "桥头有块石刻，过桥前能从岸边看清水势。"
     },
     {
       "id": "tianxing-local-4",
@@ -7188,7 +7249,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "天星山脉的望星坡；观景栏台、风向标石、路况公示架、安全退路阶可供观察与询问。"
+      "desc": "凭栏能看见远处的道路，旁边还贴着路况告示。"
     },
     {
       "id": "tianxing-local-5",
@@ -7206,7 +7267,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "天星山脉的雾林问路亭；公共接待案、外坪公讯牌、候访长廊、区域指引屏可供观察与询问。"
+      "desc": "长廊外贴着告示，来客在案前通报姓名。"
     },
     {
       "id": "tianxing-local-6",
@@ -7224,7 +7285,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "天星山脉的芳草泉谷；辨药石案、晒草竹架、植株护栏、采药公记板可供观察与询问。"
+      "desc": "药草摊在竹架上晾晒，旁边有张辨药的石案。"
     },
     {
       "id": "beast-region-local-1",
@@ -7242,7 +7303,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "兽域的兽域外缘；通行告示、候访石阶、问路案台、来客遮棚可供观察与询问。"
+      "desc": "告示立在石阶旁，来客在棚下等候通行。"
     },
     {
       "id": "beast-region-local-2",
@@ -7260,7 +7321,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "兽域的古木集散地；货品陈列摊、行旅杂货柜、公平秤台、商事公讯柱可供观察与询问。"
+      "desc": "摊前摆着各色货品，旁边有一杆公平秤。"
     },
     {
       "id": "beast-region-local-3",
@@ -7278,7 +7339,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "兽域的石脊望兽台；观景栏台、风向标石、路况公示架、安全退路阶可供观察与询问。"
+      "desc": "凭栏能看见远处的道路，旁边还贴着路况告示。"
     },
     {
       "id": "beast-region-local-4",
@@ -7296,7 +7357,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "兽域的山民候访棚；公共接待案、外坪公讯牌、候访长廊、区域指引屏可供观察与询问。"
+      "desc": "长廊外贴着告示，来客在案前通报姓名。"
     },
     {
       "id": "beast-region-local-5",
@@ -7314,7 +7375,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "兽域的溪湾行旅营；行路图箱、公共歇脚垫、系绳桩架、物资遮雨棚可供观察与询问。"
+      "desc": "行旅在棚下堆放行囊，旁边留着歇脚的地方。"
     },
     {
       "id": "beast-region-local-6",
@@ -7332,7 +7393,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "兽域的深林回声径；路旁堆石、浅溪踏石、荫下休息石、岔路旧牌可供观察与询问。"
+      "desc": "浅溪穿过小路，岔路口立着一块旧牌。"
     },
     {
       "id": "bone-mountains-local-1",
@@ -7350,7 +7411,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "骸骨山脉的骸骨山口；通行告示、候访石阶、问路案台、来客遮棚可供观察与询问。"
+      "desc": "告示立在石阶旁，来客在棚下等候通行。"
     },
     {
       "id": "bone-mountains-local-2",
@@ -7368,7 +7429,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "骸骨山脉的白骨岩坡；风化石片、残缺石门、旧字碑面、外围望台可供观察与询问。"
+      "desc": "残缺的石门外，风化的碑面上还留着几行字迹。"
     },
     {
       "id": "bone-mountains-local-3",
@@ -7386,7 +7447,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "骸骨山脉的遗迹外望台；观景栏台、风向标石、路况公示架、安全退路阶可供观察与询问。"
+      "desc": "凭栏能看见远处的道路，旁边还贴着路况告示。"
     },
     {
       "id": "bone-mountains-local-4",
@@ -7404,7 +7465,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "骸骨山脉的避风骨脊营；行路图箱、公共歇脚垫、系绳桩架、物资遮雨棚可供观察与询问。"
+      "desc": "行旅在棚下堆放行囊，旁边留着歇脚的地方。"
     },
     {
       "id": "bone-mountains-local-5",
@@ -7422,7 +7483,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "骸骨山脉的石沟净水湾；临水护栏、石槽边台、上游观测石、泉旁歇脚亭可供观察与询问。"
+      "desc": "泉水流过石槽，旁边有座歇脚的小亭。"
     },
     {
       "id": "bone-mountains-local-6",
@@ -7440,7 +7501,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "骸骨山脉的古兽纹道；路旁堆石、浅溪踏石、荫下休息石、岔路旧牌可供观察与询问。"
+      "desc": "浅溪穿过小路，岔路口立着一块旧牌。"
     },
     {
       "id": "ancient-city-local-1",
@@ -7458,7 +7519,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "古圣城的古圣外城门；通行告示、候访石阶、问路案台、来客遮棚可供观察与询问。"
+      "desc": "告示立在石阶旁，来客在棚下等候通行。"
     },
     {
       "id": "ancient-city-local-2",
@@ -7476,7 +7537,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "古圣城的古族候访苑；公共接待案、外坪公讯牌、候访长廊、区域指引屏可供观察与询问。"
+      "desc": "长廊外贴着告示，来客在案前通报姓名。"
     },
     {
       "id": "ancient-city-local-3",
@@ -7494,7 +7555,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "古圣城的礼制告示亭；委托公榜、公开候客椅、行旅路线案、记录公用桌可供观察与询问。"
+      "desc": "委托贴在榜上，一旁的桌椅可供来客抄录。"
     },
     {
       "id": "ancient-city-local-4",
@@ -7512,7 +7573,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "古圣城的护城玉桥；桥头石刻、水岸观测石、桥侧候行亭、远岸观景坪可供观察与询问。"
+      "desc": "桥头有块石刻，过桥前能从岸边看清水势。"
     },
     {
       "id": "ancient-city-local-5",
@@ -7530,7 +7591,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "古圣城的东域来客楼；接待柜台、廊前茶桌、寄物拴马处、客房外廊可供观察与询问。"
+      "desc": "客房外有条长廊，廊下摆着茶桌。"
     },
     {
       "id": "ancient-city-local-6",
@@ -7548,7 +7609,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "古圣城的白石商用坊；货品陈列摊、行旅杂货柜、公平秤台、商事公讯柱可供观察与询问。"
+      "desc": "摊前摆着各色货品，旁边有一杆公平秤。"
     },
     {
       "id": "wild-town-local-1",
@@ -7566,7 +7627,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "莽荒镇的莽荒镇口；通行告示、候访石阶、问路案台、来客遮棚可供观察与询问。"
+      "desc": "告示立在石阶旁，来客在棚下等候通行。"
     },
     {
       "id": "wild-town-local-2",
@@ -7584,7 +7645,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "莽荒镇的猎队公榜棚；委托公榜、公开候客椅、行旅路线案、记录公用桌可供观察与询问。"
+      "desc": "委托贴在榜上，一旁的桌椅可供来客抄录。"
     },
     {
       "id": "wild-town-local-3",
@@ -7602,7 +7663,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "莽荒镇的荒材交易场；货品陈列摊、行旅杂货柜、公平秤台、商事公讯柱可供观察与询问。"
+      "desc": "摊前摆着各色货品，旁边有一杆公平秤。"
     },
     {
       "id": "wild-town-local-4",
@@ -7620,7 +7681,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "莽荒镇的竹篱客舍；接待柜台、廊前茶桌、寄物拴马处、客房外廊可供观察与询问。"
+      "desc": "客房外有条长廊，廊下摆着茶桌。"
     },
     {
       "id": "wild-town-local-5",
@@ -7638,7 +7699,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "莽荒镇的林缘备行营；行路图箱、公共歇脚垫、系绳桩架、物资遮雨棚可供观察与询问。"
+      "desc": "行旅在棚下堆放行囊，旁边留着歇脚的地方。"
     },
     {
       "id": "wild-town-local-6",
@@ -7656,7 +7717,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "莽荒镇的雨河木渡；渡口栈板、旅客候船棚、货运计量台、水上示向桩可供观察与询问。"
+      "desc": "栈桥伸向水面，岸边有候船棚和称货的秤台。"
     },
     {
       "id": "wild-region-local-1",
@@ -7674,7 +7735,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "莽荒古域的古域林障口；通行告示、候访石阶、问路案台、来客遮棚可供观察与询问。"
+      "desc": "告示立在石阶旁，来客在棚下等候通行。"
     },
     {
       "id": "wild-region-local-2",
@@ -7692,7 +7753,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "莽荒古域的巨根歇脚坪；行路图箱、公共歇脚垫、系绳桩架、物资遮雨棚可供观察与询问。"
+      "desc": "行旅在棚下堆放行囊，旁边留着歇脚的地方。"
     },
     {
       "id": "wild-region-local-3",
@@ -7710,7 +7771,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "莽荒古域的洪荒石刻；风化石片、残缺石门、旧字碑面、外围望台可供观察与询问。"
+      "desc": "残缺的石门外，风化的碑面上还留着几行字迹。"
     },
     {
       "id": "wild-region-local-4",
@@ -7728,7 +7789,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "莽荒古域的兽潮观望脊；观景栏台、风向标石、路况公示架、安全退路阶可供观察与询问。"
+      "desc": "凭栏能看见远处的道路，旁边还贴着路况告示。"
     },
     {
       "id": "wild-region-local-5",
@@ -7746,7 +7807,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "莽荒古域的菩提远望林；路旁堆石、浅溪踏石、荫下休息石、岔路旧牌可供观察与询问。"
+      "desc": "浅溪穿过小路，岔路口立着一块旧牌。"
     },
     {
       "id": "wild-region-local-6",
@@ -7764,7 +7825,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "莽荒古域的湿地清水湾；临水护栏、石槽边台、上游观测石、泉旁歇脚亭可供观察与询问。"
+      "desc": "泉水流过石槽，旁边有座歇脚的小亭。"
     },
     {
       "id": "demon-plain-local-1",
@@ -7782,7 +7843,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "妖火平原的平原外缘；通行告示、候访石阶、问路案台、来客遮棚可供观察与询问。"
+      "desc": "告示立在石阶旁，来客在棚下等候通行。"
     },
     {
       "id": "demon-plain-local-2",
@@ -7800,7 +7861,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "妖火平原的炽痕风蚀碑；风化石片、残缺石门、旧字碑面、外围望台可供观察与询问。"
+      "desc": "残缺的石门外，风化的碑面上还留着几行字迹。"
     },
     {
       "id": "demon-plain-local-3",
@@ -7818,7 +7879,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "妖火平原的白土观测坪；观景栏台、风向标石、路况公示架、安全退路阶可供观察与询问。"
+      "desc": "凭栏能看见远处的道路，旁边还贴着路况告示。"
     },
     {
       "id": "demon-plain-local-4",
@@ -7836,7 +7897,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "妖火平原的热浪避行营；行路图箱、公共歇脚垫、系绳桩架、物资遮雨棚可供观察与询问。"
+      "desc": "行旅在棚下堆放行囊，旁边留着歇脚的地方。"
     },
     {
       "id": "demon-plain-local-5",
@@ -7854,7 +7915,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "妖火平原的冷石绕行道；路旁堆石、浅溪踏石、荫下休息石、岔路旧牌可供观察与询问。"
+      "desc": "浅溪穿过小路，岔路口立着一块旧牌。"
     },
     {
       "id": "demon-plain-local-6",
@@ -7872,7 +7933,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "妖火平原的行旅问讯棚；公共接待案、外坪公讯牌、候访长廊、区域指引屏可供观察与询问。"
+      "desc": "长廊外贴着告示，来客在案前通报姓名。"
     },
     {
       "id": "fallen-mountains-local-1",
@@ -7890,7 +7951,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "陨落山脉的陨落山麓；通行告示、候访石阶、问路案台、来客遮棚可供观察与询问。"
+      "desc": "告示立在石阶旁，来客在棚下等候通行。"
     },
     {
       "id": "fallen-mountains-local-2",
@@ -7908,7 +7969,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "陨落山脉的断锋古道；路旁堆石、浅溪踏石、荫下休息石、岔路旧牌可供观察与询问。"
+      "desc": "浅溪穿过小路，岔路口立着一块旧牌。"
     },
     {
       "id": "fallen-mountains-local-3",
@@ -7926,7 +7987,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "陨落山脉的战痕残碑；风化石片、残缺石门、旧字碑面、外围望台可供观察与询问。"
+      "desc": "残缺的石门外，风化的碑面上还留着几行字迹。"
     },
     {
       "id": "fallen-mountains-local-4",
@@ -7944,7 +8005,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "陨落山脉的观巅石台；观景栏台、风向标石、路况公示架、安全退路阶可供观察与询问。"
+      "desc": "凭栏能看见远处的道路，旁边还贴着路况告示。"
     },
     {
       "id": "fallen-mountains-local-5",
@@ -7962,7 +8023,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "陨落山脉的松坡行旅营；行路图箱、公共歇脚垫、系绳桩架、物资遮雨棚可供观察与询问。"
+      "desc": "行旅在棚下堆放行囊，旁边留着歇脚的地方。"
     },
     {
       "id": "fallen-mountains-local-6",
@@ -7980,7 +8041,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "陨落山脉的谷底石泉；临水护栏、石槽边台、上游观测石、泉旁歇脚亭可供观察与询问。"
+      "desc": "泉水流过石槽，旁边有座歇脚的小亭。"
     },
     {
       "id": "shennong-local-1",
@@ -7998,7 +8059,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "神农山脉的神农林口；通行告示、候访石阶、问路案台、来客遮棚可供观察与询问。"
+      "desc": "告示立在石阶旁，来客在棚下等候通行。"
     },
     {
       "id": "shennong-local-2",
@@ -8016,7 +8077,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "神农山脉的百草辨药坡；辨药石案、晒草竹架、植株护栏、采药公记板可供观察与询问。"
+      "desc": "药草摊在竹架上晾晒，旁边有张辨药的石案。"
     },
     {
       "id": "shennong-local-3",
@@ -8034,7 +8095,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "神农山脉的避瘴候行亭；公共接待案、外坪公讯牌、候访长廊、区域指引屏可供观察与询问。"
+      "desc": "长廊外贴着告示，来客在案前通报姓名。"
     },
     {
       "id": "shennong-local-4",
@@ -8052,7 +8113,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "神农山脉的净水石溪；临水护栏、石槽边台、上游观测石、泉旁歇脚亭可供观察与询问。"
+      "desc": "泉水流过石槽，旁边有座歇脚的小亭。"
     },
     {
       "id": "shennong-local-5",
@@ -8070,7 +8131,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "神农山脉的山药交易棚；货品陈列摊、行旅杂货柜、公平秤台、商事公讯柱可供观察与询问。"
+      "desc": "摊前摆着各色货品，旁边有一杆公平秤。"
     },
     {
       "id": "shennong-local-6",
@@ -8088,7 +8149,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "神农山脉的绿雾观望台；观景栏台、风向标石、路况公示架、安全退路阶可供观察与询问。"
+      "desc": "凭栏能看见远处的道路，旁边还贴着路况告示。"
     },
     {
       "id": "buried-heaven-local-1",
@@ -8106,7 +8167,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "葬天山脉的葬天山外口；通行告示、候访石阶、问路案台、来客遮棚可供观察与询问。"
+      "desc": "告示立在石阶旁，来客在棚下等候通行。"
     },
     {
       "id": "buried-heaven-local-2",
@@ -8124,7 +8185,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "葬天山脉的古战残垒；风化石片、残缺石门、旧字碑面、外围望台可供观察与询问。"
+      "desc": "残缺的石门外，风化的碑面上还留着几行字迹。"
     },
     {
       "id": "buried-heaven-local-3",
@@ -8142,7 +8203,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "葬天山脉的沉谷望哨；观景栏台、风向标石、路况公示架、安全退路阶可供观察与询问。"
+      "desc": "凭栏能看见远处的道路，旁边还贴着路况告示。"
     },
     {
       "id": "buried-heaven-local-4",
@@ -8160,7 +8221,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "葬天山脉的黑石回行径；路旁堆石、浅溪踏石、荫下休息石、岔路旧牌可供观察与询问。"
+      "desc": "浅溪穿过小路，岔路口立着一块旧牌。"
     },
     {
       "id": "buried-heaven-local-5",
@@ -8178,7 +8239,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "葬天山脉的避风问路营；行路图箱、公共歇脚垫、系绳桩架、物资遮雨棚可供观察与询问。"
+      "desc": "行旅在棚下堆放行囊，旁边留着歇脚的地方。"
     },
     {
       "id": "buried-heaven-local-6",
@@ -8196,7 +8257,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "葬天山脉的寒溪旧渡；桥头石刻、水岸观测石、桥侧候行亭、远岸观景坪可供观察与询问。"
+      "desc": "桥头有块石刻，过桥前能从岸边看清水势。"
     },
     {
       "id": "wutan-overview",
@@ -8214,7 +8275,7 @@
       "secret": false,
       "lateOnly": false,
       "introduced": 3,
-      "desc": "乌坦城内的城区地点，可沿城门一带的道路走近，查看整座乌坦城的专属地图。",
+      "desc": "城门内的街道通往坊市和客栈。",
       "artOf": "wutan"
     }
   ],

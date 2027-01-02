@@ -36,7 +36,7 @@ var api = (() => {
       chat.messages = messages;
       chat.variables = clone(before.variables);
       chat.battle = clone(before.battle || null);
-      chat.memoryTable = clone(before.memoryTable || {});
+      chat.memoryTable = deps.restoreMemory?.(before.memoryTable || {}, messages.slice(0, -1)) ?? clone(before.memoryTable || {});
       chat.loreEffects = clone(before.loreEffects || []);
       chat.pendingBattleSkills = clone(before.pendingBattleSkills || []);
       chat.turnWorldOverride = clone(before.openWorldState || {});
@@ -104,7 +104,7 @@ var api = (() => {
             variables: working.variables || {},
             player: current.player,
             battle: working.battle || null,
-            memoryTable: working.memoryTable || {},
+            memoryTable: deps.snapshotMemory?.(working.memoryTable || {}) ?? working.memoryTable ?? {},
             pendingBattleSkills: working.pendingBattleSkills || [],
             openWorldState: current.openWorldState || {}
           });

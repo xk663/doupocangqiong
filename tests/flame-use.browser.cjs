@@ -48,7 +48,7 @@ async function run(browser,phone) {
       Object.assign(GameState.player,{name:'林岚',race:'human',realm:'斗之气三段',condition:'经脉平稳，灵魂无恙',
         inventory:[{name:'青莲座',qty:1},{name:'药鼎',qty:1},{name:'回气丹丹方',qty:1},{name:'灵草',qty:2}],
         relationships:[{name:'白老',relation:'师友'}],skills:[{name:'焚诀',type:'功',grade:'黄'}],
-        baseStats:{speed:35,endurance:20,douqi:45},cultivation:{mode:'free',xp:9},
+        baseStats:{speed:35,endurance:20,douqi:45},cultivation:{mode:'rules',xp:9,progress:50},
         douqiAttributes:['fire'],woodAffinity:true,soulPerception:true,alchemyLevel:'一品'});
       showView('view-game');await initGameWorld();await createNewTavernChat();await FeatureRuntime.ensureConversation();
       GameState.player.exploration=WorldCore.initial(DoupoWorldData);
@@ -91,18 +91,18 @@ async function run(browser,phone) {
     const result='林岚用青莲地心火炼制回气丹，炼制失败。';
     await send('',result+'<residence_updates>'+JSON.stringify([{action:'record',kind:'alchemy',title:'炼药失手',evidence:result}])+'</residence_updates>');
     await go('summary');await page.evaluate(()=>switchSummaryTab('basic'));
-    await $('#use-training').selectOption('19-control');
-    await $('#use-draft').click();
-    assert.match(await $('#tavern-input').inputValue(),/青莲地心火.*控火练习/);
-    await $('#tavern-input').fill('');
-    await go('summary');
-    await $('.cultivation-modes button').filter({hasText:'规则修炼'}).click();
+    assert.equal(await $('.cultivation-panel,.cultivation-modes,.cultivation-actions').count(),0);
+    const read=()=>page.evaluate(()=>[Economy.gold,GameState.player.cultivation,GameState.player.realm,GameTime]);
+    const original=await read();
     await $('#use-training').selectOption('19-control');
     await shot('training','#use-training');
-    const read=()=>page.evaluate(()=>[Economy.gold,GameState.player.cultivation.xp,GameState.player.cultivation.progress,GameState.player.realm]);
-    const [gold,xp,progress,realm]=await read();
-    await $('.cultivation-actions button').first().click();
-    assert.deepEqual(await read(),[gold-2,xp-3,progress+25,realm]);
+    await $('#use-draft').click();
+    assert.match(await $('#tavern-input').inputValue(),/青莲地心火.*控火练习/);
+    assert.deepEqual(await read(),original);
+    const practice='林岚用青莲地心火完成了一次控火练习。';
+    await send('',practice+'<residence_updates>'+JSON.stringify([{action:'record',kind:'meditation',title:'控火练习',evidence:practice}])+'</residence_updates>');
+    assert.deepEqual(await read(),original);
+    await go('summary');
     assert.equal(await $('#use-training').inputValue(),'');
     await go('tavern');
     const encounter='斗者一星的刀客向林岚发起挑战。';
@@ -137,7 +137,7 @@ async function run(browser,phone) {
     const snapshot=()=>page.evaluate(()=>JSON.stringify([GameState.player.exploration,GameState.player.inventory,Economy,GameTime]));
     const prior=await snapshot();
     await go('summary');await page.evaluate(()=>switchSummaryTab('basic'));
-    await $('#summary-body .use-card').filter({hasText:'此生火迹'}).locator('summary').click();
+    await $('#summary-body .use-card summary').filter({hasText:/^查看经历$/}).click();
     assert.match(await $('#summary-body').innerText(),/炼制失败/);
     assert.match(await $('#summary-body').innerText(),/实战结算/);
     assert.match(await $('#summary-body').innerText(),/控火练习/);

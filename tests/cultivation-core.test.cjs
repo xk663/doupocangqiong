@@ -36,6 +36,17 @@ test('old saves remain free narrative and mode selection preserves realm, resour
   assert.throws(() => C.setMode(old.player, 'automatic'), /选择/);
 });
 
+test('new commissions only write the reward ledger and preserve legacy progress after a story change', () => {
+  const reward = {id:'reward',amount:6};
+  const fresh = C.awardXP(fixture().player,reward);
+  assert.deepEqual(Object.keys(fresh.cultivation).sort(),['awards','revision','version','xp']);
+  const legacy = {mode:'rules',progress:95,progressRealm:'douqi-3',receipts:['old-action']};
+  const next = C.awardXP({...fresh,realm:'斗师',cultivation:legacy},reward);
+  for (const [key,value] of Object.entries(legacy)) assert.deepEqual(next.cultivation[key],value);
+  assert.equal(next.realm,'斗师');
+  assert.equal(next.cultivation.xp,6);
+});
+
 test('a commission reward is credited exactly once in either mode and survives serialization', () => {
   for (const mode of ['free', 'rules']) {
     let player = C.setMode(fixture().player, mode);
@@ -139,7 +150,7 @@ test('switching modes does not refill XP or progress and progress cannot follow 
   assert.equal(context.player.realm, '斗之气·五段');
 });
 
-test('rule mode refuses model and manual realm changes while retaining evidenced health and soul changes', () => {
+test('a legacy mode flag cannot block an evidenced realm, injury, soul change or manual correction', () => {
   const player = prepared().player;
   const updates = [
     { field: 'realm', value: '斗圣', evidence: '你的斗气境界为斗圣，突破已经完成。' },
@@ -148,12 +159,16 @@ test('rule mode refuses model and manual realm changes while retaining evidenced
   ];
   const body = updates.map(row => row.evidence).join('\n');
   const result = S.apply(player, updates, { body });
-  assert.equal(result.player.realm, player.realm);
+  assert.equal(result.player.realm, '斗圣');
   assert.equal(result.player.condition, '右臂轻伤');
   assert.equal(result.player.soulRealm, '灵境');
-  assert.deepEqual(result.changes, ['condition', 'soulRealm']);
-  assert.match(result.errors.join(''), /本地突破/);
-  assert.throws(() => S.edit(player, { type: 'correct', field: 'realm', value: '斗帝', reason: '改写正文' }), /规则修炼/);
+  assert.deepEqual(result.changes, ['realm', 'condition', 'soulRealm']);
+  assert.deepEqual(result.errors, []);
+  assert.deepEqual(result.player.cultivation, player.cultivation);
+  assert.throws(() => S.edit(player, {type:'correct',field:'realm',value:'斗帝',reason:''}), /依据/);
+  const corrected = S.edit(player, {type:'correct',field:'realm',value:'斗帝',reason:'正文已核对'});
+  assert.equal(corrected.realm, '斗帝');
+  assert.deepEqual(corrected.cultivation, player.cultivation);
   assert.equal(S.edit(player, { type: 'correct', field: 'condition', value: '右臂轻伤', reason: '已核对伤势' }).condition, '右臂轻伤');
   const free = C.setMode(player, 'free');
   assert.equal(S.apply(free, updates, { body }).player.realm, '斗圣');
@@ -174,52 +189,99 @@ test('final player protection blocks mode, reward and realm injection without dr
   assert.deepEqual(result.skills, injected.skills);
   const old = fixture().player;
   const free = C.protectPlayer(old, injected);
-  assert.equal(free.realm, '斗帝');
+  assert.equal(free.realm, old.realm);
+  assert.equal(C.protectPlayer(before, injected, '斗师').realm, '斗师');
   assert.equal(free.cultivation, undefined);
   assert.equal(free.wutanJourney, undefined);
-  assert.match(C.context(before), /权威状态/);
-  assert.match(C.context(old), /自由叙事/);
+  assert.equal(C.context(before), '【委托历练】12 点。');
+  assert.equal(C.context(old), '');
+  assert.doesNotMatch(C.context(before) + C.protocol, /自由叙事|规则修炼|进展|突破按钮/);
 });
 
-test('cultivation UI does not dispatch while busy or repeat an in-flight commit', async () => {
-  let current = prepared(), commits = 0, busy = true, release;
-  const context = { CultivationCore: C, crypto: { randomUUID: () => 'ui-action' } };
-  vm.createContext(context);
-  vm.runInContext(fs.readFileSync(require.resolve('../assets/js/cultivation-ui.js'), 'utf8'), context);
-  context.CultivationUI.configure({ read: () => current, isBusy: () => busy,
-    commit: result => { commits++; return new Promise(resolve => { release = () => { current = result; resolve(true); }; }); } });
-  assert.equal(await context.CultivationUI.train(), false);
-  assert.equal(commits, 0);
-  busy = false;
-  const first = context.CultivationUI.train();
-  assert.equal(await context.CultivationUI.train(), false);
-  assert.equal(commits, 1);
-  release();
-  assert.equal(await first, true);
-  assert.equal(current.economy.gold, 38);
-  assert.equal(context.CultivationUI.isBusy(), false);
-  assert.match(context.CultivationUI.markup({ ...current.player, realm: '<img src=x onerror=1>' }, current.economy), /&lt;img/);
+test('the overview has no training controls even for old saves with enough progress', () => {
+  const sandbox = {
+    GameState:{player:{...prepared().player,realm:'<img src=x onerror=1>'}}, SummaryCore:S,
+    WorldState:{},Economy:{gold:40},TavernCore:require('../assets/js/tavern-core.js'),
+    document:{getElementById:()=>null}
+  };
+  sandbox.GameState.player.cultivation.progress = 100;
+  const body = {}, original = JSON.stringify(sandbox.GameState);
+  vm.runInNewContext(fs.readFileSync(require.resolve('../assets/js/summary-ui.js'),'utf8'),sandbox);
+  sandbox.SummaryUI.render(body);
+  assert.match(body.innerHTML,/&lt;img/);
+  assert.doesNotMatch(body.innerHTML,/cultivation-|修炼两小时|自由叙事|规则修炼|手动突破|<img/);
+  assert.match(body.innerHTML,/sum-correct-field/);
+  assert.equal(JSON.stringify(sandbox.GameState),original);
 });
 
-test('buttons retain their rendered revision and cannot charge again after an earlier click has finished', async () => {
-  let current = prepared(), commits = 0, nextId = 0;
-  const notices = [], context = { CultivationCore: C, crypto: { randomUUID: () => 'render-action-' + ++nextId } };
-  vm.createContext(context);
-  vm.runInContext(fs.readFileSync(require.resolve('../assets/js/cultivation-ui.js'), 'utf8'), context);
-  context.CultivationUI.configure({ read: () => current, notify: message => notices.push(message),
-    commit: result => { commits++; current = result; return true; } });
-  const markup = context.CultivationUI.markup(current.player, current.economy);
-  const oldRevision = Number(markup.match(/CultivationUI\.train\((\d+)\)/)[1]);
-  assert.equal(await context.CultivationUI.train(oldRevision), true);
-  assert.equal(await context.CultivationUI.train(oldRevision), false);
-  assert.equal(commits, 1);
-  assert.equal(current.economy.gold, 38);
-  assert.equal(current.player.cultivation.progress, 25);
-  assert.equal(await context.CultivationUI.mode('free', oldRevision), false);
-  assert.equal(current.player.cultivation.mode, 'rules');
-  assert.match(notices.at(-1), /记录已变化/);
-  const refreshedRevision = Number(context.CultivationUI.markup(current.player, current.economy).match(/CultivationUI\.train\((\d+)\)/)[1]);
-  assert.equal(await context.CultivationUI.train(refreshedRevision), true);
-  assert.equal(commits, 2);
-  assert.equal(current.economy.gold, 36);
+test('repeated or stale story updates cannot spend resources or duplicate a confirmed change', () => {
+  const player = prepared().player, original = structuredClone(player);
+  const evidence = '你的斗气境界已经提升至斗师。';
+  const row = {field:'realm',value:'斗师',evidence};
+  const stale = S.apply(player,[row],{body:'你坐下来凝神静气。'});
+  assert.deepEqual(stale.player,original);
+  assert.equal(stale.errors.length,1);
+  const once = S.apply(player,[row],{body:evidence});
+  const repeated = S.apply(once.player,[row],{body:evidence});
+  assert.deepEqual(once.changes,['realm']);
+  assert.deepEqual(repeated.changes,[]);
+  assert.deepEqual(repeated.player,once.player);
+  assert.deepEqual(repeated.player.cultivation,original.cultivation);
+  assert.equal(repeated.player.summaryLedger.facts.length,1);
+  assert.deepEqual(player,original);
+});
+
+test('a cropped quote cannot turn a hypothetical, illusion or incomplete rank into a breakthrough', () => {
+  const cases = [
+    ['若你突破至斗圣，便能开辟空间。','你突破至斗圣，便能开辟空间。','斗圣'],
+    ['倘若有朝一日，你突破至斗圣，便能开辟空间。','你突破至斗圣','斗圣'],
+    ['你突破至斗尊，随即发现这只是幻觉。','你突破至斗尊，随即发现这只是幻觉。','斗尊'],
+    ['梦中，你突破至斗尊。','你突破至斗尊。','斗尊'],
+    ['你突破至斗尊了吗？','你突破至斗尊','斗尊'],
+    ['你突破至斗尊九星。','你突破至斗尊','斗尊'],
+    ['你突破至斗尊，气息只维持了一瞬。','你突破至斗尊','斗尊'],
+    ['林云舟突破至斗尊。','云舟突破至斗尊。','斗尊']
+  ];
+  for(const mode of ['free','rules']) {
+    const player = {...prepared().player,name:'云舟'};
+    player.cultivation.mode = mode;
+    for(const [body,evidence,value] of cases) {
+      const next = S.apply(player,[{field:'realm',value,evidence}],{body});
+      assert.deepEqual(next.player,player,body);
+      assert.equal(next.errors.length,1,body);
+    }
+  }
+});
+
+test('completed narrative breakthroughs are recorded independently of the old training balance', () => {
+  for (const cultivation of [undefined,{mode:'rules',xp:0,progress:0}]) {
+    const player = {name:'云舟',realm:'斗宗九星',...(cultivation && {cultivation})};
+    for (const evidence of ['你一举突破到了斗尊。','云舟终于一举晋入斗尊！','你已从斗宗九星突破至斗尊。']) {
+      const next = S.apply(player,[{field:'realm',value:'斗尊',evidence}],{body:'雷声渐息，'+evidence});
+      assert.equal(next.player.realm,'斗尊',evidence);
+      assert.deepEqual(next.player.cultivation,cultivation);
+      assert.deepEqual(next.changes,['realm']);
+    }
+  }
+});
+
+test('a real breakthrough can follow a simile or hypothetical in a separate sentence', () => {
+  const player={name:'云舟',realm:'斗者'};
+  const evidence='你一举突破至斗师。';
+  const body='若要再进一星，还得闭关。斗气宛若潮水般奔涌，你一举突破至斗师。';
+  const next=S.apply(player,[{field:'realm',value:'斗师',evidence}],{body});
+  assert.equal(next.player.realm,'斗师');
+});
+
+test('a Douqi rank must not replace the independent soul realm when a reply mixes both fields', () => {
+  const player={name:'云舟',realm:'斗者',soulRealm:'灵境'};
+  const updates=[
+    {field:'realm',value:'斗师',evidence:'你的斗气境界已稳固在斗师。'},
+    {field:'soulRealm',value:'斗皇',evidence:'你的灵魂境界已稳固在斗皇。'}
+  ];
+  const next=S.apply(player,updates,{body:updates.map(row=>row.evidence).join('')});
+  assert.equal(next.player.realm,'斗师');
+  assert.equal(next.player.soulRealm,'灵境');
+  assert.deepEqual(next.changes,['realm']);
+  assert.equal(next.errors.length,1);
 });

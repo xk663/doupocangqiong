@@ -9,9 +9,9 @@
 | 大世界 | 地图、人物交谈、探索与旅行 | 地点发现、人物距离和路线条件仍由地图规则判断。 |
 | 修炼驻地 | 场景互动、住所记录和静修课 | 可以在当前地点拟定行动。进入页面不会自动获得住所或设施。 |
 | 排行榜 | 异火榜、美人榜、调查手记与人物档案 | 异火记录依赖正文证据。独立人物档案接口仍需玩家自行配置和启用。 |
-| 任务、概要 → 总览 | 乌坦行旅委托、修炼与突破 | 乌坦委托需在乌坦城街区办理。修炼仍检查金币、历练、境界和修炼模式。 |
+| 任务 | 乌坦行旅委托 | 乌坦委托在乌坦城街区办理。委托历练独立于剧情中的境界变化。 |
 
-四项玩法无需单独启用。战斗、场景联动和人物档案自动更新保留各自设置。原有的自由叙事或规则修炼模式、委托账本、人物记录、地图进度和回溯点随人生保存。
+四项玩法无需单独启用。战斗、场景联动和人物档案自动更新保留各自设置。委托账本、人物记录、地图进度和回溯点随人生保存。
 
 [GameStorage.currentSettings](../../assets/js/game-storage.js) 在读取本地进度、旧版设置、IndexedDB 主记录和恢复备份时，仅从设置副本中去掉旧字段 `featureModules` 与 `featureModulesUpdatedAt`。旧开关值及时间戳不参与进度选择。新建备份和后续正常保存使用当前设置，无需扫描或改写旧手动档。角色恢复仍按[进度提交规则](game-services.md)比较时间戳。
 
@@ -42,9 +42,9 @@
 | `world` | 地图数据、飞行帧、导航、规则、桥接 | 聊天只需要左列资源。进入地图后再加载地区和地点目录、地图样式、界面与渲染器。 |
 | `residence` | `practice-core.js` | 聊天可独立处理静修与场景时间。进入驻地时加载画景、页面、手记、地点目录和样式。 |
 | `atlas` | `beauty-art.js`、`journey-notes.js`、`flame-ui.js` 和名录样式 | 进入名录时加载，人物立绘脚本与人员页面共享。 |
-| `progression` | `cultivation-ui.js`、`wutan-journey-ui.js`、`progression-runtime.js`、对应样式 | 首次进入概要或任务页时加载，两页共用 |
+| `progression` | `wutan-journey-ui.js`、`progression-runtime.js`、委托样式 | 首次进入任务页时加载。概要单独加载 `summary-ui.js` 与 `summary-dashboard.css`。 |
 
-`world-regions.js`、`place-scenes.js`、`place-interactions.js` 由地图和驻地共享，顺序不能颠倒。地图导航依赖 `world-flight-frames.js`，地图规则依赖导航。修炼 UI 必须在成长运行适配器配置之前可用。
+`world-regions.js`、`place-scenes.js`、`place-interactions.js` 由地图和驻地共享，顺序不能颠倒。地图导航依赖 `world-flight-frames.js`，地图规则依赖导航。
 
 切换页面时以最新导航为准。卸载地图会停止移动和渲染订阅，迟到的移动结果不能结算。地图预览、聊天中的地图事实和行动建议只读取已有探索进度。真正执行行动时，地图桥接层会重新核对状态并提交。
 
@@ -73,4 +73,4 @@ node tests/game-tabs.browser.cjs $browser --builtins --root $releaseDir
 node tests/game-tabs.browser.cjs $browser --builtins --upgrade-from $oldReleaseDir --root $releaseDir
 ```
 
-[升级用例](../../tests/builtin-gameplay.browser.cjs) 在同一浏览器来源中保留旧记录，再加载目标版本。核对继续人生、完整备份恢复、四项玩法入口、委托结算、规则修炼、重载和原手动档内容。另见[按需加载验收](feature-loading.md)和[历史拆分记录](../verification/feature-modules-2026-11-28.md)。
+[升级用例](../../tests/builtin-gameplay.browser.cjs) 在同一浏览器来源中保留旧记录，再加载目标版本。核对继续人生、完整备份恢复、四项玩法入口、委托结算、旧档境界与历练保留、重载和原手动档内容。另见[按需加载验收](feature-loading.md)和[历史拆分记录](../verification/feature-modules-2026-11-28.md)。

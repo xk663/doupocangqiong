@@ -256,6 +256,8 @@ var GameStore = (function () {
     const point = TavernCore.clone({
       id:crypto.randomUUID(), chatId:tavernState.activeChatId, time:new Date().toLocaleString(),
       messages:messages || [], variables:variables || {},
+      ...(chat?.variableLocks?.length ? {variableLocks:chat.variableLocks} : {}),
+      ...(chat?.variableHistory?.length ? {variableHistory:chat.variableHistory} : {}),
       battle:arguments.length > 2 ? battleOverride : chat?.battle || null,
       player:state.player, gameTime:state.gameTime, worldState:state.worldState,
       memoryTable:chat?.memoryTable || {}, loreEffects:chat?.loreEffects || [],

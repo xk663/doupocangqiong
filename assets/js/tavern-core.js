@@ -5,6 +5,7 @@
   else root.TavernCore = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function(PresetCore,ModelRouteCore,ModelResponseProfile,LorebookCore) {
   'use strict';
+  const variableRules = typeof module==='object' && module.exports ? require('./story-macros.js') : globalThis.StoryMacros;
   var blocked = new Set(['__proto__', 'prototype', 'constructor']);
   var secrets = /^(api_?key|key|authorization|access_?token|refresh_?token|token|password|secret|discordWebhook|discordAuthCode)$/i;
   function credentialParam(name) {
@@ -28,6 +29,11 @@
       if (!blocked.has(k) && !(redact && secrets.test(k))) out[k] = redact && /^(?:url|endpoint|baseurl|base_url)$/i.test(k) && typeof value[k] === 'string' ? cleanAddress(value[k]) : clone(value[k], redact);
     });
     return out;
+  }
+  // Some starting spots include their region. Keep the stored address intact.
+  function placeLabel(location,spot) {
+    return [location,spot].filter(Boolean).join(' · ').split(' · ')
+      .filter((part,index,parts)=>part && part!==parts[index-1]).join(' · ');
   }
   function escapeHtml(value) {
     return String(value == null ? '' : value).replace(/[&<>"']/g, function(c) {
@@ -145,6 +151,7 @@
   }
 
   function promptPlan(options) {
+    const literal=options.protectText || (text=>text);
     var preset = options.preset || {}, card = options.characterCard || {};
     var groups = Object.fromEntries(['before','after','examples-before','examples-after','an-top','an-bottom'].map(k=>[k,[]]));
     var outlets = new Map(), depthInjections = [];
@@ -155,7 +162,8 @@
     var lore = (options.lorebookMatches || []).slice().sort((a,b)=>LorebookCore.priority(a.entry)-LorebookCore.priority(b.entry));
     lore.forEach(function(m) {
       var p = m.placement || LorebookCore.placement({...m.entry,position:m.position ?? m.entry.position});
-      var content = (p.legacy?'[' + m.bookName + '] ':'') + (m.content ?? m.entry.content);
+      const loreText=m.content ?? m.entry.content;
+      var content = (p.legacy?'[' + literal(m.bookName) + '] ':'') + (m.literal ? literal(loreText) : loreText);
       var id = m.bookId==null||m.entry.id==null?null:LorebookCore.identity(m.bookId,m.entry.id);
       if (p.slot === 'depth') {
         depthInjections.push({role:p.role,content,depth:p.depth,order:LorebookCore.priority(m.entry),loreIds:id?[id]:[],worldDepth:!p.legacy});
@@ -166,7 +174,7 @@
     });
     var an = options.authorNote;
     if (an?.active) {
-      var note = [...groups['an-top'],{content:an.content||''},...groups['an-bottom']];
+      var note = [...groups['an-top'],{content:literal(an.content||'')},...groups['an-bottom']];
       var noteContent = body(note.filter(r=>r.content.trim()));
       if (noteContent) depthInjections.push({role:an.role,content:noteContent,depth:an.depth,order:100,loreIds:loreIds(note),worldDepth:true});
     }
@@ -175,8 +183,8 @@
     var dynamic = {
       main:preset.prompt_main || '', nsfw:preset.prompt_nsfw || '', jailbreak:preset.jailbreak || '',
       worldInfoBefore:body(groups.before), worldInfoAfter:body(groups.after), worldInfo:body(groups.before.concat(groups.after)),
-      charDescription:card.description || '', charPersonality:card.personality || '', scenario:card.scenario || '',
-      personaDescription:options.persona || '', dialogueExamples:[body(groups['examples-before']),card.mes_example || card.exampleDialogue || '',body(groups['examples-after'])].filter(Boolean).join('\n\n'), chatHistory:null, userInput:null
+      charDescription:literal(card.description || ''), charPersonality:literal(card.personality || ''), scenario:literal(card.scenario || ''),
+      personaDescription:literal(options.persona || ''), dialogueExamples:[body(groups['examples-before']),literal(card.mes_example || card.exampleDialogue || ''),body(groups['examples-after'])].filter(Boolean).join('\n\n'), chatHistory:null, userInput:null
     };
     var loreFormat = String(ps.wi_format||'').trim() ? ps.wi_format : '{0}';
     dynamic.worldInfoBefore=format(loreFormat,dynamic.worldInfoBefore,'{0}');
@@ -219,16 +227,19 @@
       if (identifier === 'chatHistory' || identifier === 'userInput') { blocks.push({marker:identifier}); return; }
       var content = Object.prototype.hasOwnProperty.call(dynamic, identifier) ? dynamic[identifier] : p.content;
       if ((identifier === 'main' || identifier === 'nsfw' || identifier === 'jailbreak') && p.content) content = p.content;
-      if(!p.forbid_overrides&&identifier==='main'&&card.system_prompt)content=card.system_prompt;
-      if(!p.forbid_overrides&&identifier==='jailbreak'&&card.post_history_instructions)content=card.post_history_instructions;
+      const override = !p.forbid_overrides && (identifier==='main' ? card.system_prompt :
+        identifier==='jailbreak' ? card.post_history_instructions : '');
+      if(override)content=override;
       if (!content) return;
       if(identifier==='dialogueExamples'&&ps.new_example_chat_prompt)content=ps.new_example_chat_prompt+'\n'+content;
       var replacements = {user:options.userName || '玩家', char:card.name || '角色', scenario:card.scenario || '', personality:card.personality || '', description:card.description || '', location:options.location || ''};
-      content = String(content).replace(/\{\{(user|char|scenario|personality|description|location)\}\}/g, function(_, key) { return replacements[key]; });
+      content = String(content).replace(/\{\{(user|char|scenario|personality|description|location)\}\}/g, function(_, key) { return literal(replacements[key]); });
       var included = (idsByBlock[identifier] || []).slice();
       if (!Object.hasOwn(idsByBlock,identifier)) content = resolveOutlets(content,included);
       if (!content.trim()) return;
       var block = {role:['system','user','assistant'].includes(p.role) ? p.role : 'system',content,loreIds:included};
+      if(override)block.readOnly=true;
+      if(included.length && !Object.hasOwn(idsByBlock,identifier))block.mixedLore=true;
       if ([1,6].includes(Number(p.injection_position))) { block.depth = Number(p.injection_position) === 6 ? 4 : Math.max(0, Number(p.injection_depth) || 0); block.order = p.injection_order ?? 100; depth.push(block); }
       else blocks.push(block);
     }
@@ -251,21 +262,27 @@
     if (!blocks.some(function(b) { return b.marker === 'chatHistory'; })) blocks.push({marker:'chatHistory'});
     if (!blocks.some(function(b) { return b.marker === 'userInput'; })) blocks.push({marker:'userInput'});
     // Depth-injected lore uses the same macros as ordinary preset blocks.
-    depth.forEach(function(d){d.content=String(d.content||'').replace(/\{\{(user|char|location)\}\}/g,function(_,key){return key==='user'?(options.userName||'玩家'):key==='char'?(card.name||'角色'):(options.location||'');});});
-    if(ps.new_chat_prompt)blocks.splice(Math.max(0,blocks.findIndex(function(b){return b.marker==='chatHistory';})),0,{role:'system',content:String(ps.new_chat_prompt).replace(/\{\{(user|char)\}\}/g,function(_,k){return k==='user'?(options.userName||'玩家'):(card.name||'角色');})});
+    depth.forEach(function(d){d.content=String(d.content||'').replace(/\{\{(user|char|location)\}\}/g,function(_,key){return literal(key==='user'?(options.userName||'玩家'):key==='char'?(card.name||'角色'):(options.location||''));});});
+    if(ps.new_chat_prompt)blocks.splice(Math.max(0,blocks.findIndex(function(b){return b.marker==='chatHistory';})),0,{role:'system',content:String(ps.new_chat_prompt).replace(/\{\{(user|char)\}\}/g,function(_,k){return literal(k==='user'?(options.userName||'玩家'):(card.name||'角色'));})});
     return {blocks:blocks, depth:depth, settings:ps,generationType:generationType,strictDepth:!!(preset.st_fields||preset.explicitOrder)};
   }
   function composePrompt(options) {
     var plan = options.plan, history = (options.history || []).map(function(m) { return {role:m.role, content:String(m.content || '')}; });
     var maxContext = Number(options.maxContext) || 32768, reserve = Number(options.maxOutput) || 1024;
-    var limit = maxContext - reserve;
+    const toolCost=options.toolCost||0;
+    var limit = maxContext - reserve - toolCost;
     if (limit <= 0) throw new Error('最大回复长度必须小于上下文容量');
-    var includedLore = new Set();
+    var includedLore = new Set(), macroDraft;
+    const templates = new Set([...plan.blocks,...plan.depth]);
     function build() {
       includedLore.clear();
+      const macros = options.createMacros?.();
       function emit(out,m) {
         (m.loreIds || []).forEach(id=>includedLore.add(id));
-        out.push({role:m.role,content:m.content});
+        const content = macros && templates.has(m) ? macros.expand(m.content,{
+          readOnly:m.readOnly, source:m.mixedLore?'预设与世界书':m.loreIds?.length?'世界书':'预设'
+        }) : m.content;
+        if (!macros || content.trim()) out.push({role:m.role,content});
       }
       var inserted = history.map(function() { return []; }); inserted.push([]);var tail=[];
       plan.depth.slice().sort(function(a,b) { return a.order - b.order; }).forEach(function(d) {
@@ -280,19 +297,35 @@
         else if (b.marker === 'userInput') { if (options.userInput) result.push({role:plan.generationType==='continue'&&plan.settings.continue_prefill?'assistant':'user', content:options.userInput});tail.forEach(m=>emit(result,m)); }
         else emit(result,b);
       });
+      macroDraft = macros?.result();
+      if (macroDraft && options.variableText) {
+        const state = options.variableText(macroDraft.local);
+        if (state) result.unshift({role:'system',content:state});
+      }
       if(plan.settings && (plan.settings.squash_system_messages || plan.settings.custom_prompt_post_processing==='merge'))result=result.reduce(function(out,m){var last=out[out.length-1];if(last&&last.role==='system'&&m.role==='system')last.content+='\n\n'+m.content;else out.push(Object.assign({},m));return out;},[]);
       return result;
     }
     var messages = build(), removed = 0;
     function cost() { return messages.reduce(function(n,m) { return n + estimateTokens(m.content); },0); }
-    while (cost() > limit && history.length) {
+    const recallTarget=options.recall && cost()>limit ? Math.min(1800,Math.floor(limit*.15)) : 0;
+    while (history.length && (cost()>limit || (history.length>6 && cost()>limit-recallTarget))) {
       history.shift(); removed++;
       // Do not leave an assistant response without the user turn it belongs to.
       while (history.length && history[0].role === 'assistant') { history.shift(); removed++; }
       messages = build();
     }
     if (cost() > limit) throw new Error('角色、世界书和固定规则超出上下文预算，请减少启用内容或提高上下文容量');
-    return {messages:messages, estimatedTokens:cost(), removedMessages:removed, estimateOnly:true, includedLore:[...includedLore]};
+    const memoryTrace=[];
+    let memoryCost=0;
+    if (options.recall && removed) {
+      const recall = options.recall(removed,limit-cost(),memoryTrace);
+      if (recall && estimateTokens(recall)<=limit-cost()) {
+        memoryCost=estimateTokens(recall);
+        messages.unshift({role:'system',content:recall});
+      }
+    }
+    const budget={maxContext,reserve,toolCost,memoryCost,available:limit-cost(),memoryTrace};
+    return {messages:messages, estimatedTokens:cost()+toolCost, removedMessages:removed, estimateOnly:true, includedLore:[...includedLore],macroDraft,budget};
   }
 
   // Content protocol parser: retain the entire accumulated response; chunks are not sections.
@@ -388,6 +421,67 @@
     if(start>=0)wrapped.push(prose.slice(start));
     result.maintext=(wrapped.length?wrapped.map(function(body){return body.replace(/<\/?(?:content|game|maintext)\b[^>]*>/gi,'');}).join('\n\n'):prose).trim();
     return result;
+  }
+
+  // Keep scene markers in the story only. They never authorize map travel or clock changes.
+  function storyParts(raw, parsed) {
+    const source = String(raw || '').replace(/<!--[\s\S]*?(?:-->|$)|<(thinking|think|sum|vars|option|branches|upstore|[a-z_]+_updates)\b[^>]*>[\s\S]*?(?:<\/\1>|$)/gi,'');
+    const body = parsed ?? parseOutput(source).maintext;
+    const opening = source.trimStart().match(/^<ui_sys>([^<>]+)<\/ui_sys>/i) || body.match(/^<ui_sys>([^<>]+)<\/ui_sys>/i);
+    const parts = [];
+    function scene(time,location,weather) {
+      const date = /^(\d{1,6})年(\d{1,2})月(\d{1,2})日 ([01]?\d|2[0-3]):[0-5]\d$/.exec(time);
+      if (!date || +date[2]<1 || +date[2]>12 || +date[3]<1 || +date[3]>30 ||
+          !location || !weather || location.length>120 || weather.length>60 || /[\r\n<>{}]/.test(location+weather)) return null;
+      return {time,location,weather};
+    }
+    function line(value) {
+      const fields = value.trim().split(/[｜|]/).map(x=>x.trim());
+      return fields.length===3 ? scene(...fields) : null;
+    }
+    function checkpoint(attributes) {
+      const values = {};
+      for (const [,key,,value] of attributes.matchAll(/\sdata-(time|location|weather)\s*=\s*(["'])([^"'<>]+)\2/gi)) {
+        values[key.toLowerCase()]=value.trim();
+      }
+      return scene(values.time,values.location,values.weather || parts.findLast(p=>p.time)?.weather);
+    }
+    function addText(text) {
+      const clean = proseText(text);
+      if (clean) parts.push({text:clean});
+    }
+    let prose = body;
+    const first = opening && line(opening[1]);
+    if (first) {
+      parts.push(first);
+      prose = prose.replace(/^<ui_sys>[^<>]*<\/ui_sys>/i,'');
+    }
+    const markers = /<scene_checkpoint\b([^>]*)>([^<>]*)<\/scene_checkpoint>|^\d{1,6}年[^\r\n<>｜|]{1,25}[｜|][^\r\n<>｜|]{1,120}[｜|][^\r\n<>｜|]{1,60}$/gim;
+    let start = 0;
+    for (const marker of prose.matchAll(markers)) {
+      const next = marker[1] === undefined ? line(marker[0]) : checkpoint(marker[1]);
+      if (!next) continue;
+      addText(prose.slice(start,marker.index));
+      parts.push(next);
+      const label = marker[2]?.trim();
+      if (label && label !== '转场' && !next.location.endsWith(label)) parts.push({text:proseText(label)+'\n'});
+      start = marker.index + marker[0].length;
+    }
+    addText(prose.slice(start));
+    return parts;
+  }
+
+  function lastStoryScene(history, world) {
+    for (let i=history.length-1; i>=0; i--) {
+      const msg=history[i];
+      if (msg.role!=='assistant' || msg.error || msg.incomplete) continue;
+      const place=msg.turnBefore?.scene?.world;
+      if (place && (place.location!==world.location || place.specificSpot!==world.specificSpot)) break;
+      if (!/<ui_sys>|<scene_checkpoint\b|^\d{1,6}年.*[｜|]/im.test(msg.content)) continue;
+      const scene=storyParts(msg.content).findLast(part=>part.time);
+      if (scene) return scene;
+    }
+    return null;
   }
 
   // Some imported presets emit literal Unicode escapes inside ordinary prose.
@@ -496,7 +590,7 @@
     if (typeof text !== 'string' || !text.trim()) throw Error('模型回复缺少正文，本轮未提交');
     return text;
   }
-  async function readStream(response, backend, onChunk, signal, onMetadata, onResponseText, allowUnmarkedEOF = false, activity) {
+  async function readStream(response, backend, onChunk, signal, onMetadata, onResponseText, allowUnmarkedEOF = false, activity, collectTools) {
     var reader = response.body.getReader(), decoder = new TextDecoder(), pending = '', eventData = [], eventType = '', full = '', done = false, geminiFinish=null;
     let confirmed = false;
     const structured = backend === 'responses' || backend === 'anthropic';
@@ -507,6 +601,11 @@
       try { data = JSON.parse(payload); } catch (_) { throw new Error('模型返回了无法解析的流式数据'); }
       if (structured && (data.error || data.type === 'error' || eventType === 'error')) throw Error('模型返回错误，请检查接口配置');
       if (data.error) throw new Error(backend==='gemini'?'Gemini 返回错误，请检查模型和接口配置':typeof data.error === 'string' ? data.error : data.error.message || '模型返回错误');
+      if(backend==='openai' && collectTools?.(data)){
+        if(data.choices?.[0]?.finish_reason==='tool_calls')confirmed=true;
+        onMetadata?.(data,eventType);
+        return;
+      }
       checkToolCalls(data, backend);
       if(onMetadata)onMetadata(data,eventType);
       if (structured) {
@@ -598,6 +697,7 @@
     if(backend==='ollama')return {model:options.model||api.model,messages:messages,stream:!!stream,options:Object.assign(options.parameter_enabled?{}:{temperature:options.temperature??.7,num_predict:options.max_tokens??1024,top_p:options.top_p??1},sampling)};
     if(backend==='kobold')return Object.assign({prompt:messages.map(function(m){return m.role+': '+m.content;}).join('\n\n')+'\nassistant:'},options.parameter_enabled?{}:{temperature:options.temperature??.7,max_length:options.max_tokens??1024,top_p:options.top_p??1},sampling);
     body={model:options.model||api.model,messages:messages,stream:!!stream};
+    if(backend==='openai'&&options.tools?.length)body.tools=options.tools;
     ['temperature','max_tokens','top_p','frequency_penalty','presence_penalty'].forEach(function(k){if(options[k]!==undefined)body[k]=options[k];});
     return Object.assign(body,sampling);
   }
@@ -653,6 +753,10 @@
       }else data=await response.json();
       checkAbort(options.signal);
       if (data.error) throw new Error('模型返回错误，请检查模型和接口配置');
+      if(backend==='openai'&&options.collectTools?.(data)){
+        observe(data);
+        return finish('');
+      }
       checkToolCalls(data, backend);
       observe(data);
       if (backend === 'anthropic' || backend === 'responses') {
@@ -671,10 +775,11 @@
       if (onChunk) onChunk(content, content);
       return finish(content);
     }
-    return finish(await readStream(response, backend, onChunk, options.signal,observe,options.onResponseText,api.allowUnmarkedEOF === true,options.activity));
+    return finish(await readStream(response, backend, onChunk, options.signal,observe,options.onResponseText,api.allowUnmarkedEOF === true,options.activity,options.collectTools));
   }
 
-  function applyOperations(current, operations) {
+  function applyOperations(current, operations, options) {
+    if(variableRules)return variableRules.applyOperations(clone(current||{}),operations,options);
     var next = clone(current || {});
     (operations || []).forEach(function(op) {
       if (!op.key || blocked.has(op.key)) return;
@@ -735,5 +840,5 @@
     ['personality','scenario','firstMessage'].forEach(function(k) { if (card[k] != null && typeof card[k] !== 'string') throw new Error('角色卡字段类型错误：' + k); });
     return card;
   }
-  return {protocolReply, apiFor, modelFor, connection, replaySource, cleanAddress:cleanAddress,presetOptions:function(p){return PresetCore.options(p);}, presetReport:function(p,b){return PresetCore.report(p,b);}, requestBody:requestBody, clone:clone, redact:function(v) { return clone(v,true); }, escapeHtml:escapeHtml, handlerArg:handlerArg, estimateTokens:estimateTokens, endpoint:endpoint, authHeaders, httpHint, checkToolCalls, transportURL:transportURL, abortError:abortError, checkAbort:checkAbort, matchLorebooks:matchLorebooks, evaluateLorebooks:evaluateLorebooks, promptPlan:promptPlan, composePrompt:composePrompt, parseOutput:parseOutput, proseText:proseText, streamParser:streamParser, visibleBranches:visibleBranches, visibleUpstore:visibleUpstore, request:request, readStream:readStream, applyOperations:applyOperations, regeneration:regeneration, parseJSON:parseJSON, importCard:importCard, importPngMetadata:importPngMetadata};
+  return {variableRules, placeLabel, storyParts, lastStoryScene, protocolReply, apiFor, modelFor, connection, replaySource, cleanAddress:cleanAddress,presetOptions:function(p){return PresetCore.options(p);}, presetReport:function(p,b){return PresetCore.report(p,b);}, requestBody:requestBody, clone:clone, redact:function(v) { return clone(v,true); }, escapeHtml:escapeHtml, handlerArg:handlerArg, estimateTokens:estimateTokens, endpoint:endpoint, authHeaders, httpHint, checkToolCalls, transportURL:transportURL, abortError:abortError, checkAbort:checkAbort, matchLorebooks:matchLorebooks, evaluateLorebooks:evaluateLorebooks, promptPlan:promptPlan, composePrompt:composePrompt, parseOutput:parseOutput, proseText:proseText, streamParser:streamParser, visibleBranches:visibleBranches, visibleUpstore:visibleUpstore, request:request, readStream:readStream, applyOperations:applyOperations, regeneration:regeneration, parseJSON:parseJSON, importCard:importCard, importPngMetadata:importPngMetadata};
 });

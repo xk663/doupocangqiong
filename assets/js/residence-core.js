@@ -5,7 +5,30 @@
  const actions={rest:'休息调养',meditation:'静修调息',alchemy:'准备炼药',martial:'研习斗技',expand:'筹备居所',invite:'邀请来访'};
  const text=(v,n=300)=>typeof v==='string'?v.trim().slice(0,n):'';
  const hash=s=>{let h=2166136261;for(const c of s){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}return (h>>>0).toString(36);};
- const key=world=>'home-'+hash(text(world?.location,120)+'|'+text(world?.specificSpot,120));
+ // Residence events retain the key made from the original atlas labels.
+ const oldAtlas=new Map([
+  ['石漠城附近|地底岩浆洞穴','石漠城附近|青莲相关地底岩浆洞穴'],
+  ['迦南学院|迦南学院内院','迦南学院区域|迦南学院内院'],
+  ['圣丹城|丹塔星域','圣丹城入口网络|丹塔星域'],
+  ['独立空间|星界','天星山脉入口|星陨阁总部／星界'],
+  ['独立空间|古界','古圣城等入口|古界'],
+  ['独立空间|天墓','古界开放入口|天墓'],
+  ['独立空间|妖火空间','妖火降世入口|妖火空间'],
+  ['独立空间|药界','神农山脉入口|药界'],
+  ['独立空间|魂界','葬天山脉等入口关系|魂界'],
+  ['地下|陀舍古帝洞府','迦南地下岩浆深处|陀舍古帝洞府'],
+  ['独立空间|异火广场','陀舍古帝洞府内部|异火广场'],
+  ['中州|双帝山','结尾中州|双帝山']
+ ]);
+ function key(world){
+  const region=text(world?.location,120),spot=text(world?.specificSpot,120);
+  const address=region+'|'+spot;
+  if(region==='雷山'){
+   const original='雷山／风雷山脉大会区域';
+   return 'home-'+hash(original+'|'+(spot==='雷山'?original:spot));
+  }
+  return 'home-'+hash(oldAtlas.get(address)||address);
+ }
  function profile(p){if(!p||typeof p!=='object')return null;const location=text(p.location,120),spot=text(p.spot,120);if(!location||!spot)return null;return {id:key({location,specificSpot:spot}),location,spot,name:text(p.name,60)||spot,kind:Object.hasOwn(kinds,p.kind)?p.kind:'temporary',facilities:[...new Set((Array.isArray(p.facilities)?p.facilities:[]).filter(v=>Object.hasOwn(facilities,v)))],note:text(p.note,500),evidence:text(p.evidence,400),source:p.source==='story'?'story':'player',updatedAt:text(p.updatedAt,100)};}
  // Keep the ordinary journal window and the quoted fire outcomes that predate it.
  function retained(events){
@@ -69,7 +92,7 @@
   } else if(kind==='meditation'||kind==='martial') {
    check('已学法门',(player?.skills||[]).filter(s=>s?.learned!==false).map(s=>text(s.name,100)).filter(Boolean).join('、'));
   }
-  check('身体与安全',(player?.condition||'身体未明')+' · 核实通风、隔火与外扰',false);
+  if(player?.condition)check('身体',player.condition,false);
   return rows;
  }
  function alchemy({player={},home=null,fire=0,recipe='',chat}={}) {
@@ -99,7 +122,17 @@
     '\n待核实 · '+gaps.join('、')+'。缺项先筹备，齐备后才尝试提炼与成丹，允许失败。仅记录正文实际使用的火源、消耗和结果。';
   return {rows,model,recipes,gaps,source,risk,advice};
  }
- function plan({kind,minutes=60,target='',intent='',fire=0,recipe='',chat,player={},world={},home=null,person=''}={}){if(!Object.hasOwn(actions,kind))throw Error('请选择驻地行动');if(![15,60,180,720].includes(Number(minutes)))throw Error('请选择有效的预留时长');if(!text(world.location)||!text(world.specificSpot))throw Error('当前位置尚未明确');const skills=(player.skills||[]).map(s=>text(s.name,100));if(target&&!skills.includes(target))throw Error('该法门不在当前已学档案中');if(kind==='invite'&&!(player.relationships||[]).some(r=>r.name===person))throw Error('只能邀请当前关系档案中的人物');
+ function plan({kind,draft=false,minutes=60,target='',intent='',fire=0,recipe='',chat,player={},world={},home=null,person=''}={}){if(!Object.hasOwn(actions,kind))throw Error('请选择驻地行动');if(![15,60,180,720].includes(Number(minutes)))throw Error('请选择有效的预留时长');if(!text(world.location)||!text(world.specificSpot))throw Error('当前位置尚未明确');const skills=(player.skills||[]).map(s=>text(s.name,100));if(target&&!skills.includes(target))throw Error('该法门不在当前已学档案中');if(kind==='invite'&&!(player.relationships||[]).some(r=>r.name===person))throw Error('只能邀请当前关系档案中的人物');
+  if(draft){
+   const wish={rest:'坐下歇一歇，看看身体恢复得如何',meditation:'静坐调息'+(target?'，运转《'+target+'》':''),
+    martial:'温习'+(target?'《'+target+'》':'学过的斗技'),expand:'打听附近有没有适合长住的院子，问清租金和条件',
+    invite:'请'+text(person,40)+'来坐坐，问问对方何时方便'};
+   if(kind==='alchemy'){
+    const prep=alchemy({player,home,fire,recipe,chat});
+    wish.alchemy='核对'+(recipe||'手头的丹方')+'和药材，试试'+prep.source.split(' · ')[0]+'的火候';
+   }
+   return (kind==='alchemy'?'【驻地行动 · 准备炼药】\n':'')+'我打算花'+minutes+'分钟，'+wish[kind]+'。'+(text(intent,500)?'\n'+text(intent,500):'');
+  }
   const goals={rest:'先核对伤势、疲惫与环境，安排休息或疗养；不要自动治愈未知伤病。',meditation:'依据已学功法、身体与积累安排调息；不能因时长自动突破。',alchemy:'先核对火属性夹带木气、灵魂感知、丹方、药鼎、药材和安全性；不足时只筹备，不凭空开炉、消耗或成丹。',martial:'仅研习已实际获得的功法斗技；核对境界、传承、熟练程度和环境。',expand:'先核对产权、租赁或借宿权限、当地势力、盘缠与设施来源；先给方案，不自动购买或获得房产。',invite:'向'+text(person,40)+'提出到访邀请；核对距离、关系、意愿与居所权限，对方可以拒绝或改期。'};
   return '【驻地行动 · '+actions[kind]+'】\n所在地：'+text(world.location,120)+' · '+text(world.specificSpot,120)+'\n居所：'+(home?home.name+'（'+kinds[home.kind]+'）':'尚未确认居住权限')+'\n预留时长：'+minutes+'分钟，仅为计划，不代表已经过去。\n'+(target?'研习法门：'+target+'\n':'')+goals[kind]+(kind==='alchemy'?'\n'+alchemy({player,home,fire,recipe,chat}).advice:'')+(text(intent,500)?'\n我的打算：'+text(intent,500):'')+'\n先说明条件、时间与代价；只在正文实际发生后记录经过。资源和实力仅按实际结算，不因点击菜单而变化。';}
  function context(value,world,time){const next=state(value),home=current(next,world);return '【驻地已记录事实】未知设施和权限不得补齐；外观场景是交互示意。玩家的预留时长不等于实际经过。住所变更只能提出待确认记录，不直接授予产权、设施、资源或同伴。\n'+JSON.stringify({time:text(time,100),location:text(world?.location,120),spot:text(world?.specificSpot,120),home,recent:next.events.filter(e=>e.placeId===key(world)).slice(-5)});}

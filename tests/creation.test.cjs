@@ -74,6 +74,17 @@ test('new custom characters can use all choices without selecting a story mode',
  assert.equal(p.identity,'formationMaster');assert.deepEqual(Array.from(p.douqiAttributes),['space']);
  assert.equal(s.CreationUI.mode,undefined);assert.equal(rules.allowedRace({worldMode:'canon'},'longhuang'),false);
 });
+test('the aptitude on the talent card and in the opening dossier describes breathing without a numeric training bonus',()=>{
+  const {s,p,el,catalog}=harness(),ui=s.CreationUI;
+  fillPersonal(s);ui.preset('balanced');ui.go('talent');ui.talentFilter('epic');ui.talent('e2');
+  const description='天生亲和天地斗气，吐纳时更容易引气入体。';
+  assert.equal(catalog.talents.epic.find(t=>t.id==='e2').desc,description);
+  assert.ok(el('creation-content').innerHTML.includes(description));
+  p.inventory=rules.initialState(p).inventory;
+  const intro=s.buildCharacterIntro();
+  assert.ok(intro.includes('先天道体：'+description));
+  assert.doesNotMatch(intro,/规则修炼|自由叙事|修炼速度\s*\+30%/);
+});
 test('alchemy checks a fire attribute with a wood trace, not two full attributes',()=>{
  const {s,p,catalog}=harness();p.name='丹青';s.CreationUI.pick('identity','alchemist');s.CreationUI.attribute('wood');
  assert.ok(rules.validate(p,catalog,4).some(e=>e.message.includes('炼药')));
@@ -397,6 +408,24 @@ test('first map location, independent appearance, remote contacts and old explor
     assert.equal(world.normalize(data,map,p,initial.world).locationId,place.id);
   }
 });
+test('birthplace labels and openings give geography without plot outcomes or author notes',()=>{
+  const {p}=harness(),data=rules.worldData();
+  const hidden=/青莲相关|后期炎盟|结尾中州|拓扑未定|大会区域|说明性显示名|此版|原著固定|专属地图|不默认|正文|凭空刷新|入口网络|天火尊者|净莲妖圣|灭族|双帝战|星陨阁总部|救援区域|保留上下文|地表区域|事件影响/;
+  const leaks=[];
+  for(const place of rules.places){
+    const node=data.nodes.find(n=>n.id===place.id);
+    p.startLocation=place.id;
+    const state=rules.initialState(p).world,scene=rules.openingFor(p);
+    if(hidden.test([place.name,place.region,place.desc,place.tag,node.desc,state.location,state.specificSpot,
+      state.environment,scene.opening,...scene.options].join(' ')))leaks.push(place.id);
+  }
+  assert.deepEqual(leaks,[]);
+  assert.equal(rules.places.find(x=>x.id==='lotus-cave').name,'地底岩浆洞穴');
+  assert.ok(data.nodes.find(n=>n.id==='lotus-cave').secret);
+  assert.match(rules.places.find(x=>x.id==='lotus-cave').region,/石漠城/);
+  assert.match(rules.places.find(x=>x.id==='wutan-herbs').desc,/药材/);
+  assert.equal(rules.places.find(x=>x.id==='two-emperors').region,'中州');
+});
 test('budget refund, debt navigation, conflicts and invalidated bodies use one calculation',()=>{
   const {p,s,catalog}=harness(),ui=s.CreationUI;fillPersonal(s);ui.preset('balanced');
   assert.equal(p.pointsSpent,30);
@@ -429,7 +458,8 @@ test('battle preview and cultivation apply origin modifiers once',()=>{
     const ctx={player,economy:{gold:30},gameTime:{year:1,month:1,day:1,hour:0,minute:0,totalHours:0}};
     const result=cultivation.transition(ctx,{type:'train',id:'train',expectedRevision:cultivation.read(player).revision});
     assert.equal(cultivation.read(result.player).progress,expected);
-    assert.ok(cultivation.context(player).includes('进展增加'+expected));
+    assert.equal(cultivation.context(player),'【委托历练】12 点。');
+    assert.doesNotMatch(cultivation.context(player),/进展增加|规则修炼|自由叙事/);
   }
 });
 
@@ -450,6 +480,8 @@ test('new body and trait numbers reach the panel, battle fighter and training se
   assert.match(el('creation-content').innerHTML,/斗气上限 100 → 130/);
   ui.pick('bodyId','damaged_meridians');
   assert.equal(p.performanceStats.dp,90);assert.equal(combat().maxQi,180);
+  assert.match(el('creation-content').innerHTML,/入定时杂念丛生/);
+  assert.doesNotMatch(el('creation-content').innerHTML,/规则修炼|自由叙事|每次进展|基础进展/);
   const player=training.setMode(training.awardXP({...p,realm:'斗之气·三段'},{id:'test',amount:12}),'rules');
   const result=training.transition({player,economy:{gold:30},gameTime:{year:1,month:1,day:1,hour:0,minute:0,totalHours:0}},
     {type:'train',id:'train',expectedRevision:training.read(player).revision});

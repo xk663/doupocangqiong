@@ -4,6 +4,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
+  // Legacy numeric transitions remain available for replaying old records outside the story UI.
   const TRAINING = Object.freeze({ gold: 2, xp: 3, hours: 2, progress: 25, threshold: 100 });
   const numerals = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
   const clone = value => JSON.parse(JSON.stringify(value));
@@ -61,7 +62,12 @@
     state.xp += amount;
     state.revision++;
     state.awards.push({ id, amount, source: text(reward.source) || '行旅委托' });
-    next.cultivation = state;
+    // Keep the original save's optional fields intact, even after a story breakthrough.
+    const previous = next.cultivation;
+    next.cultivation = {
+      ...(previous && typeof previous === 'object' && !Array.isArray(previous) ? previous : {}),
+      version: state.version, xp: state.xp, revision: state.revision, awards: state.awards
+    };
     return next;
   }
 
@@ -156,28 +162,23 @@
     return result;
   }
 
-  function protectPlayer(before, candidate) {
+  function protectPlayer(before, candidate, confirmedRealm) {
     const next = clone(candidate);
-    for (const key of ['cultivation', 'wutanJourney']) {
+    // Ignore the old mode flag. Only summary updates checked against the story can set a realm.
+    for (const key of ['cultivation', 'wutanJourney', 'realm']) {
       if (Object.hasOwn(before, key)) next[key] = clone(before[key]);
       else delete next[key];
     }
-    if (isRules(before)) {
-      if (Object.hasOwn(before, 'realm')) next.realm = before.realm;
-      else delete next.realm;
-    }
+    if (confirmedRealm !== undefined) next.realm = confirmedRealm;
     return next;
   }
 
   function context(player) {
-    const state = read(player), realm = realmInfo(player.realm);
-    if (state.mode === 'free') return '【修炼模式：自由叙事】境界可按明确正文证据记录。历练 ' + state.xp + ' 点由本地委托结算，正文不能发放历练或切换修炼模式。';
-    return '【修炼模式：规则修炼】以下为程序已结算的权威状态：' + JSON.stringify({ realm: player.realm || '未记录', xp: state.xp, progress: state.progress, threshold: TRAINING.threshold, next: realm.next || null }) +
-      '。境界、历练、修炼进展只由本地委托、修炼与突破按钮结算；不能在正文、summary_updates、vars 或 upstore 中宣称升级或发放进展。可以叙述修炼感受、人物反应、伤势、灵魂与炼药方面已有明确证据的变化。' +
-      (realm.supported ? '当前每次修炼消耗2金币、3历练、2小时，进展增加' + trainingProgress(player) + '；100进展后按钮一次突破一段。' : realm.reason);
+    const xp = integer(player.cultivation?.xp);
+    return xp ? '【委托历练】' + xp + ' 点。' : '';
   }
 
-  const protocol = '【修炼状态权限】遵守当前修炼模式。自由叙事沿用正文事实记录；规则修炼时 realm、cultivation、wutanJourney 都由本地规则管理，任何模型变量或元数据均不得覆盖。描述行动意图不代表已经扣费、修炼完成或突破；以注入的已结算状态为准。';
+  const protocol = '境界按正文已发生的事实记录。委托账本和历练由本地结算，不可通过剧情重复发放。';
 
   return { TRAINING, trainingProgress, realmInfo, read, isRules, setMode, awardXP, status, transition, protectPlayer, context, protocol };
 });

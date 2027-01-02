@@ -31,7 +31,7 @@ var MemoryUI=(function(){
   }catch(e){showToast('未保存：'+e.message,'error');return false;}
   finally{saving=false;tavernState.isEditingMemory=false;}
  }
- async function rebuild(){if(await update(chat=>({chat:{...chat,memoryTable:MemoryCore.build(chat.messages,chat.memoryTable)}})))showToast('正文摘录与来源索引已保存','success');}
- async function add(kind){const value=prompt(kind==='fact'?'请输入要长期保留的确认事实：':'请输入未完事项：');if(!value)return;const fn=kind==='fact'?MemoryCore.addFact:MemoryCore.addThread;if(await update(chat=>({chat:{...chat,memoryTable:fn(chat.memoryTable,value)}})))showToast('记忆已保存','success');}
+ async function rebuild(){if(await update(chat=>({chat:{...chat,memoryTable:MemoryCore.build(chat.messages,chat.memoryTable)}})))showToast('已整理对话','success');}
+ async function add(kind){const value=prompt(kind==='fact'?'记事内容':'待办事项');if(!value)return;const fn=kind==='fact'?MemoryCore.addFact:MemoryCore.addThread;if(await update(chat=>({chat:{...chat,memoryTable:fn(chat.memoryTable,value)}})))showToast('记忆已保存','success');}
  return{update,rebuild,add,isBusy:()=>saving};
 })();

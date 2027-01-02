@@ -67,10 +67,14 @@ var ConfigBackup = (function () {
     if (source.battle) result.battle = BattleCore.settings(source.battle);
     requireValid(source.protocols == null || object(source.protocols), '正文规则');
     result.protocols = {};
-    for (const key of Object.keys(PROTOCOL_DEFAULTS)) {
+    // Keep retired user templates portable, without registering them as active rules.
+    for (const key of [...Object.keys(PROTOCOL_DEFAULTS),'settlement','battleTrigger','autoBattle']) {
       if (!source.protocols?.[key]) continue;
       const rule = fields(source.protocols[key], {enabled:'boolean', custom:'boolean', content:'string', customContent:'string'});
-      if (!rule.custom) rule.content = PROTOCOL_DEFAULTS[key].content;
+      if (!PROTOCOL_DEFAULTS[key]) {
+        if (!rule.custom && typeof rule.customContent !== 'string') continue;
+        if (!rule.custom) rule.content = '';
+      } else if (!rule.custom) rule.content = PROTOCOL_DEFAULTS[key].content;
       requireValid(typeof rule.content === 'string', '正文规则');
       result.protocols[key] = rule;
     }

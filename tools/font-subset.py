@@ -11,7 +11,7 @@ render are shipped. Slices are listed from the most to the least specific:
     core       title screen, read-only dialog, every non-CJK character in use
     creation   character creation view
     world      map, residence and scene strings
-    panels     rankings, portraits, summary, personnel, journal, cultivation
+    panels     rankings, portraits, summary, personnel, journal, commissions
     settings   presets, API, background, lore, regex, saves, chat wiring
     app        every remaining static string
     text       GB2312 level-1 characters for model and player prose (serif only)
@@ -49,7 +49,7 @@ GROUPS = {
     'world': ['assets/js/world-*.js', 'assets/js/place-*.js', 'assets/js/residence-*.js',
               'assets/js/scene-dialogue.js', 'assets/js/journey-notes.js'],
     'panels': ['assets/js/flame-ui.js', 'assets/js/beauty-*.js', 'assets/js/summary-*.js', 'assets/js/personnel-ui.js',
-               'assets/js/journal-panels.js', 'assets/js/cultivation-ui.js', 'assets/js/wutan-journey-ui.js',
+               'assets/js/journal-panels.js', 'assets/js/wutan-journey-ui.js',
                'assets/js/progression-runtime.js', 'assets/js/memory-ui.js', 'assets/js/model-*-ui.js'],
     'settings': ['assets/js/preset-*.js', 'assets/js/api-settings.js', 'assets/js/background-settings.js',
                  'assets/js/lore-*.js', 'assets/js/lorebook-core.js', 'assets/js/regex-ui.js',

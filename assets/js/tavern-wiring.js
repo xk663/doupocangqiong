@@ -198,7 +198,11 @@
   function finish(evaluation,trace) {
     const payload=evaluation.matches.map(m=>({text:m.content,layer:1,source:5,depth:m.placement.slot==='depth'?m.placement.depth:undefined,params:macros}));
     function result(values){
-     const matches=evaluation.matches.map((m,i)=>({...m,content:values[i]})).filter(m=>m.content.trim());
+     const matches=evaluation.matches.map((entry,index)=>{
+      const content=values[index];
+      const substituted=Object.values(macros).some(value=>String(value).includes('{{')&&content.includes(value));
+      return {...entry,content,...(content!==entry.content||substituted?{literal:true}:{})};
+     }).filter(entry=>entry.content.trim());
      return {userName,preset,input,history,matches,trace,effects:evaluation.effects,used:evaluation.used,note,
       options:{...cfg,budget},books:books.map(b=>({id:b.id,name:b.name})),inactiveBooks:library.filter(b=>!b.scenarioOwner&&paused.has(b.id)&&ids.has(b.id)).map(b=>({id:b.id,name:b.name})),
       missingIds:[...ids].filter(id=>!library.some(b=>b.id===id)),scripts,regexParams:macros};

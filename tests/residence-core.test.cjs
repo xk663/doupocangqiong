@@ -1,6 +1,16 @@
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const R=require('../assets/js/residence-core.js');
 const world={location:'石漠城',specificSpot:'向导营地'},time='1年3月1日 08:00';
+test('returning to a renamed map location still finds its saved residence and event key',()=>{
+ const before={location:'雷山／风雷山脉大会区域',specificSpot:'雷山迎客坪'};
+ const after={location:'雷山',specificSpot:'雷山迎客坪'};
+ const saved=R.register(null,{kind:'guest',name:'借住的小院',facilities:['rest']},before,time);
+ assert.equal(R.current(saved,after)?.name,'借住的小院');
+ assert.equal(R.key(after),R.key(before));
+ assert.notEqual(R.key({...after,specificSpot:'松崖观雷台'}),R.key(before));
+ assert.equal(R.key({location:'石漠城附近',specificSpot:'地底岩浆洞穴'}),R.key({location:'石漠城附近',specificSpot:'青莲相关地底岩浆洞穴'}));
+ assert.notEqual(R.key({location:'我的小院',specificSpot:'地底岩浆洞穴'}),R.key({location:'我的小院',specificSpot:'青莲相关地底岩浆洞穴'}));
+});
 test('an unregistered location grants neither ownership nor facilities',()=>{
  const s=R.state();assert.equal(R.current(s,world),null);assert.equal(s.places.length,0);
  const p={inventory:[],skills:[]};assert.ok(R.conditions(p,null,'alchemy').every(c=>!c.ready));

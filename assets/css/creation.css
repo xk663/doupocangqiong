@@ -344,7 +344,7 @@ body.keyboard-active #creation-content {scroll-padding-block:8px}
 .keepsake.selected .keepsake-sign {color:var(--gold-1); background:radial-gradient(circle at 40% 30%,#3e6961,#153636); outline-color:var(--gold-2)}
 .keepsake-body {align-content:start; gap:3px}
 .keepsake-trail {grid-column:1/-1; border-top:1px dashed var(--line-strong); padding-top:10px; font-size:12px; color:var(--ink-muted)}
-.keepsake-trail b {display:inline-block; margin-right:12px; color:var(--jade-ink); font-weight:600}
+.keepsake[data-choice="none"] {grid-template-rows:auto; align-content:start}
 .keepsake:focus-visible {outline:2px solid var(--focus-paper); outline-offset:2px}
 @media(max-width:600px){
   .keepsake-body strong {font-size:15px}

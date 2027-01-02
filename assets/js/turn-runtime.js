@@ -65,7 +65,7 @@ var TurnRuntime = (function () {
     if (settings) settings.hidden = missingScenario;
     bar.hidden = !issue;
     label.textContent = !issue ? '' : missingScenario ? issue : attempted ? issue + ' 行动尚未发送。' :
-      '可先浏览开场。继续推演需要连接模型。';
+      '模型未连接';
   }
 
   function refreshConnection() {
@@ -76,7 +76,7 @@ var TurnRuntime = (function () {
     const issue=missing || connectionIssue(chat, target);
     showConnection(issue, false, !!missing);
     for (const label of document.querySelectorAll?.('.msg-option-caption')||[]) {
-      label.textContent=issue?'选择行动 · 填入行动草稿':'选择行动 · 点击立即推演';
+      label.textContent=issue?'填入草稿':'点击立即推演';
     }
   }
 
@@ -167,6 +167,15 @@ var TurnRuntime = (function () {
       onRequestTarget:target => onResponse('target', target),
       onModelAudit:audit => onResponse('audit', audit)
     };
+    if(options.tools?.length){
+      const target=TavernCore.connection(GameState.settings,options);
+      const api=TavernCore.clone(target.api);
+      if((api.backend||'openai')!=='openai')throw Error('当前渠道不支持游戏工具');
+      options.model=target.model;
+      if(typeof ModelProbeCore!=='undefined')options.onRequestTarget(ModelProbeCore.target(api,options.model));
+      return StoryTools.generate(TavernCore,api,prepared,options,prepared.toolData,
+        options.stream===false?null:chunk=>onResponse('chunk',chunk));
+    }
     if (prepared.selection.preset.settings?.stream_openai === false) {
       const data = await callLLM(prepared.result.messages, options);
       return data.choices[0].message.content;
@@ -222,6 +231,7 @@ var TurnRuntime = (function () {
     const block=typeof SkillLibrary==='undefined'?null:SkillLibrary.extract(input.full);
     const proposal=await applyTurnEffects(block?.present?{...input,full:block.cleaned}:input, {
       ...gameplay(), core:TavernCore, id, now, message, parseUpstore, extractVariables, mergeVariables,
+      recordMemory:typeof MemoryCore==='undefined' ? undefined : MemoryCore.record,
       nodes:typeof DoupoWorldData === 'undefined' ? [] : DoupoWorldData.nodes,
       battleEnabled:typeof BattleCore !== 'undefined' && BattleCore.settings(GameState.settings.battle).enabled,
       recordPractice:typeof PracticeCore === 'undefined' ? null : (player, user, text) => {
@@ -333,6 +343,7 @@ var TurnRuntime = (function () {
     setTavernSendingUI(false);
     const list = element('tavern-messages');
     const here = request.chatId === tavernState.activeChatId && request.lifeId === GameState.player.lifeId;
+    if(here&&request.committed&&typeof StoryAssist!=='undefined')StoryAssist.afterTurn(getActiveChat());
     if(here&&request.committed&&request.forge&&typeof SkillForge!=='undefined')SkillForge.afterCommit(request.forge);
     const reading = here && request.failed && list && !nearEnd(list);
     renderTavernMessages();
@@ -411,6 +422,8 @@ var TurnRuntime = (function () {
     const guarded = typeof ReplayGuard !== 'undefined';
     return createTurnEngine({
       clone, id, now, message, capture, captureScene, storeInput, prepare, generate, applyEffects, emit,
+      snapshotMemory:typeof MemoryCore==='undefined' ? undefined : MemoryCore.snapshot,
+      restoreMemory:typeof MemoryCore==='undefined' ? undefined : MemoryCore.restore,
       onDisplayError(error, request) {
         showToast(request.committed ? '本轮已保存，界面更新失败，请刷新查看' : '界面更新失败，请刷新查看','info');
       },

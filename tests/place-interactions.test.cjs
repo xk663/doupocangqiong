@@ -11,6 +11,30 @@ test('all scene plans preserve game data and bind to the actual location rather 
  assert.throws(()=>I.plan({placeId:'wutan-market',id:'rest',world:{location:'乌坦城',specificSpot:'坊市长街'}}),/交互点/);
  assert.throws(()=>I.plan({placeId:'wutan-market',id:'market-herb-stall',world:{location:'乌坦城',specificSpot:'坊市长街'},minutes:-1}),/时长/);
 });
+test('regional drafts still resolve the original saved mountain and the city overview',()=>{
+ const old='雷山／风雷山脉大会区域';
+ for(const name of ['雷山',old]){
+  assert.equal(P.resolve({location:name,specificSpot:name}).id,'leishan');
+  assert.equal(P.resolve({location:name,specificSpot:'雷山迎客坪'}).id,'leishan-local-1');
+ }
+ const wutan=I.get('wutan-overview');
+ assert.deepEqual(wutan.points.map(p=>[p.x,p.y]),[[48,50],[50,73],[75,75],[32,65]]);
+ assert.match(wutan.points[0].prompt,/坊市长街/);
+});
+test('every public action and editable draft describes an intention without narrator instructions',()=>{
+ const leaks=new Set();
+ for(const [placeId,scene] of Object.entries(I.profiles)){
+  const world={location:P.get(placeId).regionName||'乌坦城',specificSpot:scene.name};
+  const state={locationId:placeId,discovered:[placeId]};
+  for(const p of scene.points){
+   const draft=I.plan({placeId,id:p.id,world,state,minutes:p.minutes,draft:true,intent:'等同伴到了再说。'});
+   assert.ok(draft.includes(p.prompt)&&draft.includes(p.minutes+'分钟')&&draft.endsWith('等同伴到了再说。'));
+   const match=[p.title,p.label,p.description,draft].join(' ').match(/不自动|不预设|正文|区域指引屏|公共歇脚垫|不凭空|不编造|实际在场|不作必然|当前真实|真实存在|实际公开|实际接待者|可访问|访问条件|大会区域|地图位置|以当前|使用权限|交由正文|触发|结算/);
+   if(match)leaks.add(match[0]);
+  }
+ }
+ assert.deepEqual([...leaks],[]);
+});
 function harness(){
  const host={innerHTML:'',querySelectorAll:()=>[]},fields={'game-view-studio':host,'res-action-panel':{innerHTML:''},'res-duration':{value:'15'},'res-intent':{value:'先问清条件'},'tavern-input':{value:'',focus(){}}};let writes=0;
  const s={PlaceScenes:P,PlaceInteractions:I,ResidenceCore:require('../assets/js/residence-core.js'),ResidenceArt:{render:()=>''},TavernCore:require('../assets/js/tavern-core.js'),GameState:{phase:'game',player:{name:'测试玩家',skills:[],inventory:[{name:'干粮',qty:3}]}},WorldState:{location:'乌坦城',specificSpot:'坊市长街'},GameTime:{hour:22,minute:0,year:1,month:1,day:1},tavernState:{activeChatId:'scene-test'},db:{tavernSettings:{put(){writes++;throw Error('unexpected write');}}},document:{getElementById:id=>fields[id]||null,querySelector:()=>null},showToast:t=>s.notice=t,switchGameView:id=>s.view=id};vm.createContext(s);vm.runInContext(fs.readFileSync('assets/js/residence-ui.js','utf8'),s);return {s,fields,host,get writes(){return writes;}};

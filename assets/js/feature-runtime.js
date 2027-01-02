@@ -21,8 +21,8 @@ var FeatureRuntime = (function () {
       styles:['residence','world-regions','place-scenes']},
     {id:'atlas', name:'异火与美人名录',
       scripts:['beauty-art','flame-motion','journey-notes','flame-archive','flame-trail','flame-refinement','flame-fusion','flame-ui'], styles:['flame-atlas','flame-fusion','beauty-art']},
-    {id:'progression', name:'委托与规则修炼',
-      scripts:['cultivation-ui','wutan-journey-ui','progression-runtime'], styles:['cultivation','wutan-journey']}
+    {id:'progression', name:'乌坦行旅委托',
+      scripts:['wutan-journey-ui','progression-runtime'], styles:['wutan-journey']}
   ];
   const catalog = definitions.map(item => ({id:item.id, defaultEnabled:true,
     contextScripts:item.contextScripts?.map(scriptPath),
@@ -30,7 +30,7 @@ var FeatureRuntime = (function () {
   const conversation = catalog.filter(item => item.contextScripts?.length).map(item => item.id);
   const viewModules = {
     worldmap:'world', studio:'residence', flames:'atlas', beauties:'atlas',
-    summary:'progression', quests:'progression'
+    quests:'progression'
   };
   FeatureModules.configure(catalog, shared);
 

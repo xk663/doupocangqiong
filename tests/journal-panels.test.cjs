@@ -1,6 +1,23 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const core=require('../assets/js/tavern-core.js');
-function setup(){const nodes={},state={HEAVENLY_FLAMES:[],console,escapeHtml:core.escapeHtml,document:{addEventListener(){},getElementById(id){return nodes[id]??=( {innerHTML:'',value:'',focus(){}});}},GameState:{player:{name:'独立玩家',realm:'斗皇 · 二星',soulRealm:'灵境',age:24,gender:'male',race:'human',identity:'wanderer',inventory:[],skills:[{name:'自有功法'}],relationships:[]}},WorldState:{location:'加玛帝国',specificSpot:'石漠城',weather:'晴'},Economy:{gold:17},StudioState:{logs:[]},QuestSystem:{quests:[],completed:[],failed:[]},RACES:[{id:'human',name:'人族'}],IDENTITIES:[{id:'wanderer',name:'散修'}],WorldMapBridge:{isBusy:()=>false},showToast(){},switchGameView(){},showModal(s){state.modal=s;}};vm.createContext(state);vm.runInContext(fs.readFileSync('assets/js/journal-panels.js','utf8'),state);return{state,nodes,p:state.DoupoPanels};}
+function setup(){const nodes={},state={HEAVENLY_FLAMES:[],console,escapeHtml:core.escapeHtml,document:{addEventListener(){},getElementById(id){return nodes[id]??=( {innerHTML:'',value:'',focus(){}});}},GameState:{player:{name:'独立玩家',realm:'斗皇 · 二星',soulRealm:'灵境',age:24,gender:'male',race:'human',identity:'wanderer',inventory:[],skills:[{name:'自有功法'}],relationships:[]}},WorldState:{location:'加玛帝国',specificSpot:'石漠城',weather:'晴'},Economy:{gold:17},StudioState:{logs:[]},QuestSystem:{quests:[],completed:[],failed:[]},RACES:[{id:'human',name:'人族'}],IDENTITIES:[{id:'wanderer',name:'散修'}],WorldMapBridge:{isBusy:()=>false},showToast(){},switchGameView(){},showModal(s){state.modal=s;}};vm.createContext(state);
+ // Gallery layout and search exercise a life with ten known contacts.
+ state.TavernCore=core;
+ vm.runInContext(fs.readFileSync('assets/js/beauty-roster.js','utf8'),state);
+ state.GameState.player.relationships=state.BeautyRoster.builtin.map(name=>({name,status:'已相识',role:name==='小医仙'?'医者 · 厄难毒体':''}));
+ vm.runInContext(fs.readFileSync('assets/js/journal-panels.js','utf8'),state);return{state,nodes,p:state.DoupoPanels};}
+test('unavailable panels never substitute a complete catalogue or unconfirmed personal facts',()=>{
+ const {state,nodes,p}=setup();
+ state.HEAVENLY_FLAMES=[{rank:19,name:'青莲地心火',summary:'莲台'}];
+ p.flameView();
+ assert.doesNotMatch(nodes['game-view-flames'].innerHTML,/青莲地心火|莲台|二十三种/);
+ state.GameState.player.relationships=[{name:'云韵',status:'单方听闻',location:'青山镇',realm:'斗皇',affinity:87}];
+ p.person(0);
+ assert.match(state.modal,/单方听闻.*青山镇/);
+ assert.doesNotMatch(state.modal,/斗皇|87|尚未记录/);
+ p.rankings('beauties');
+ assert.equal((nodes['game-view-flames'].innerHTML.match(/portrait-card/g)||[]).length,0);
+});
 test('summary uses actual realm and independent soul state, and escapes saved names',()=>{const{state,p}=setup(),body={};state.GameState.player.name='<img onerror=evil()>';p.summaryBasic(body);assert.ok(body.innerHTML.includes('斗皇 · 二星'));assert.ok(body.innerHTML.includes('灵境'));assert.ok(body.innerHTML.includes('&lt;img'));assert.ok(!body.innerHTML.includes('<img'));assert.ok(!body.innerHTML.includes('斗者 · 三星'));});
 test('personnel contains only actual relations; canon index does not create companions',()=>{const{state,nodes,p}=setup();state.GameState.player.relationships=[{name:'<svg onload=evil()>',affinity:-20}];const before=JSON.stringify(state.GameState);p.personnel();p.person(0);assert.equal(JSON.stringify(state.GameState),before);assert.ok(nodes['game-view-personnel'].innerHTML.includes('&lt;svg'));assert.ok(state.modal.includes('-20'));assert.ok(!state.modal.includes('<svg'));assert.ok(!state.modal.includes('忠诚'));});
 test('studio plans preserve resources and skill state, and only write a chat draft',()=>{const{state,nodes,p}=setup();const before=JSON.stringify([state.GameState,state.Economy,state.StudioState]);p.studio();assert.ok(nodes['game-view-studio'].innerHTML.includes('石漠城'));for(const key of ['meditation','alchemy','martial','expand'])p.draft(key);assert.ok(nodes['tavern-input'].value.includes('产权'));assert.equal(JSON.stringify([state.GameState,state.Economy,state.StudioState]),before);state.WorldMapBridge.isBusy=()=>true;nodes['tavern-input'].value='保留';p.draft('alchemy');assert.equal(nodes['tavern-input'].value,'保留');});

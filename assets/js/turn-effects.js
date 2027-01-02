@@ -211,10 +211,15 @@ var api = (() => {
           },
           settle(turn, output, d) {
             if (!output) return;
-            const result = d.summary.apply(turn.player, output.updates, { body: turn.text, time: clock(turn, d) ?? "" });
+            const result = d.summary.apply(turn.player, output.updates, {
+              body: turn.text,
+              time: clock(turn, d) ?? "",
+              infer: !output.errors.length
+            });
             if (result.changes.length) turn.player = result.player;
+            if (result.changes.includes("realm")) turn.confirmedRealm = result.player.realm;
             if (output.errors.length || result.errors.length) {
-              turn.notices.push(d.cultivation?.isRules(turn.player) ? "规则修炼中，境界由修炼面板结算；不符合规则或缺少依据的状态未写入，正文已保留" : "部分概要状态缺少明确依据，正文已保留");
+              turn.notices.push("部分概要状态缺少明确依据，正文已保留");
             }
           }
         };
@@ -225,6 +230,7 @@ var api = (() => {
           context({ player }, d, out) {
             const protocol = d.battle?.context(player, d.battleSettings);
             if (protocol) out.afterFormat.push(protocol);
+            else if (d.battle) out.parts.push("【交手】按双方境界、斗气余量、功法斗技、异火、灵魂力量、伤势与地形写出攻防和后果。越阶取胜须有已知底牌、克制或战机，写清代价。切磋可点到为止，遇强敌也可周旋或撤退。关键取舍留给玩家，不虚构绝招，不列数值、算式或战报卡。");
             if (protocol && d.battleSettings?.skillMode === "inline" && d.library) {
               if (out.afterFormat.some((part) => part.startsWith("纯文本模式的后台元数据例外"))) out.afterFormat.push("纯文本模式还允许下述技能谱后台元数据例外。");
               out.afterFormat.push(d.library.protocol);
@@ -249,11 +255,15 @@ var api = (() => {
           feature: "progression",
           contextOrder: 20,
           context({ player }, { cultivation, journey }, out) {
-            if (cultivation) out.parts.push(cultivation.context(player), cultivation.protocol);
+            if (cultivation) {
+              const record = cultivation.context(player);
+              if (record) out.parts.push(record);
+              out.parts.push(cultivation.protocol);
+            }
             if (journey) out.parts.push(journey.context(player));
           },
           protect(turn, { cultivation }) {
-            if (cultivation) turn.player = cultivation.protectPlayer(turn.before.player, turn.player);
+            if (cultivation) turn.player = cultivation.protectPlayer(turn.before.player, turn.player, turn.confirmedRealm);
           }
         };
         const practice = {
@@ -262,6 +272,24 @@ var api = (() => {
             d.recordPractice?.(player, user, text);
           }
         };
+        function protectMapVariables(variables, previous, clone, prefix = "") {
+          const object = (value) => value && typeof value === "object" && !Array.isArray(value);
+          for (const key of /* @__PURE__ */ new Set([...Object.keys(variables), ...Object.keys(previous)])) {
+            const path = prefix + key.trim().replace(/\[(?:"([^"]+)"|'([^']+)')\]/g, (_, double, single) => "." + (double ?? single));
+            if (/^(?:(?:GameState\.)?player\.)?(?:scenario|exploration|location|locationId|history|worldState|gameTime)(?:$|\.|\[)/i.test(path)) {
+              if (Object.hasOwn(previous, key)) variables[key] = clone(previous[key]);
+              else delete variables[key];
+            } else if (/^(?:GameState|(?:GameState\.)?player)$/i.test(path)) {
+              const next = variables[key], old = previous[key];
+              if (!object(next) && !object(old)) continue;
+              const child = object(next) ? { ...next } : {};
+              protectMapVariables(child, object(old) ? old : {}, clone, path + ".");
+              if (Object.keys(child).length) variables[key] = child;
+              else if (object(next) && !Object.hasOwn(previous, key)) delete variables[key];
+              else if (object(next)) variables[key] = object(old) ? child : clone(old);
+            }
+          }
+        }
         const exploration = {
           id: "exploration",
           settle({ regenerate, current, player }, _, deps) {
@@ -280,11 +308,7 @@ var api = (() => {
               if (Object.hasOwn(saved, key)) player[key] = core.clone(saved[key]);
               else delete player[key];
             }
-            for (const key of Object.keys(variables)) {
-              if (!/^(?:(?:GameState\.)?player\.)?(?:scenario|exploration|location|locationId|history|worldState|gameTime)(?:$|\.|\[)/i.test(key.trim())) continue;
-              if (Object.hasOwn(before.variables, key)) variables[key] = core.clone(before.variables[key]);
-              else delete variables[key];
-            }
+            protectMapVariables(variables, before.variables, core.clone);
           }
         };
         function applyMeters(player, variables) {
@@ -425,7 +449,19 @@ var api = (() => {
     const source = chat.id + "|" + (user?.id || user?.content);
     const upstore = deps.parseUpstore(full);
     const legacy = deps.extractVariables(upstore.cleaned);
-    const variables = deps.mergeVariables(core.applyOperations(before.variables, upstore.operations), legacy.updates);
+    const draft = selection.macroDraft;
+    const changes = [...draft?.changes ?? [], ...draft?.blocked ?? []];
+    const locks = Array.isArray(chat.variableLocks) ? chat.variableLocks.filter((name) => typeof name === "string") : [];
+    const options = { locks, changes };
+    const variables = deps.mergeVariables(
+      core.applyOperations(draft?.local ?? before.variables, upstore.operations, options),
+      legacy.updates,
+      options
+    );
+    const proposed = changes.some((row) => row.scope === "local" && !row.blocked) ? clone(variables) : void 0;
+    if (Array.isArray(chat.variableLocks)) for (const name of chat.variableLocks) {
+      if (typeof name === "string" && Object.hasOwn(before.variables, name)) variables[name] = before.variables[name];
+    }
     const turn = {
       player: clone(before.player),
       variables,
@@ -443,6 +479,7 @@ var api = (() => {
       check,
       messageId: deps.id()
     };
+    if (draft?.shared) turn.player.storyGlobals = clone(draft.shared);
     if (!turn.player.lifeId && current.player.lifeId) turn.player.lifeId = current.player.lifeId;
     await modules.settle(turn, deps);
     check();
@@ -452,15 +489,22 @@ var api = (() => {
       text = await deps.storeReply(text, selection.scripts, selection.regexParams);
       check();
     }
+    if (!text.trim() || core.storyParts && !core.storyParts(text).some((part) => part.text?.trim())) {
+      throw Error("回复缺少正文，本轮未结算，请重试");
+    }
     const assistant = deps.message("assistant", text);
     assistant.id = turn.messageId;
     modules.protect(turn, deps);
+    core.variableRules?.validate(variables);
+    if (draft?.shared) core.variableRules?.validate(draft.shared);
+    core.variableRules?.record(chat, changes, user?.id, proposed && { before: before.variables, proposed, after: variables });
     const { player } = turn;
     if (modelAudit) assistant.modelAudit = clone(modelAudit);
     if (modelProbeTarget) assistant.modelProbeTarget = clone(modelProbeTarget);
     deps.completeReport?.(chat, assistant);
     assistant.turnBefore = before;
     chat.messages.push(assistant);
+    if (deps.recordMemory) chat.memoryTable = deps.recordMemory(chat.messages, chat.memoryTable);
     chat.loreEffects = selection.effects || [];
     chat.variables = variables;
     chat.playerState = clone(player);

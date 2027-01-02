@@ -47,7 +47,7 @@ var FlameLinks = (function(){
     const related=m.entries.filter(f=>f.available||f.owned||f.gift||f.ever||f.loan);
     if(!related.length && !m.method.learned)return '';
     const moves=BattleCore.fighter(p,chat()).skills;
-    return box('控火与法门','<p>焚诀 · '+esc(method(m.method))+'</p>'+related.map(f=>{
+    return box('控火与法门',(m.method.learned||m.method.inherited||m.method.manual?'<p>焚诀 · '+esc(method(m.method))+'</p>':'')+related.map(f=>{
       const gift=(p.skills||[]).find(s=>s?.name===f.name&&s.type==='火');
       const source=gift?(gift.source||(/异火榜第/.test(gift.desc)?'礼包技能':'火系技能 · 来源待核实'))+' · ':'';
       const names=moves.filter(sk=>sk.fireKeys?.some(key=>key.split('-').includes(f.key))).map(sk=>sk.name);
@@ -82,7 +82,6 @@ var FlameLinks = (function(){
     if(b.life!==who() || f.proof?.id!==b.proof || ResidenceCore.key(WorldState)!==b.place)
       throw Error('火种或所在地已变化，请重新拟定行动');
     if(b.use==='training'){
-      if(CultivationCore.isRules(GameState.player))throw Error('已切换到规则修炼，请在面板重新选择');
       FlameUse.train(m,b.rank,b.target);
     }else if(b.use==='alchemy'){
       const p=GameState.player;
@@ -99,11 +98,11 @@ var FlameLinks = (function(){
     editor.value=text;
     delete editor.flameDraft;
     editor.focus();
-    showToast('已拟入聊天草稿，尚未发送','info');
+    showToast('已写入草稿','info');
     return true;
   }
   const goals={control:'练习收放与撤火，留意魂力消耗',body:'尝试以微火淬体，防止经脉灼伤',aid:'引火辅助运气，防止内灼和反噬'};
-  function practice(p,view){
+  function practice(p){
     const m=inspect(p);
     if(!m.active||!m.entries.length&&!m.method.learned&&!m.method.inherited)return '';
     const options=[];
@@ -113,14 +112,12 @@ var FlameLinks = (function(){
         options.push('<option value="'+f.rank+'-'+goal+'">'+esc(label)+'</option>');
       }catch{ /* Restrictions are listed below the available choices. */ }
     }
-    const rules=view.mode==='rules';
-    return box('异火修行','<p>焚诀 · '+esc(method(m.method))+'　身体 · '+esc(p.condition||'待核实')+'</p>'+
-      (options.length?'<label>用火方式<select id="use-training" data-life="'+esc(p.lifeId||'')+'" onchange="FlameLinks.goal(this)">'+
-        '<option value="">依常法修炼</option>'+options.join('')+'</select></label><p id="use-goal" aria-live="polite"></p>'+
-        (rules?'<small>按上方费用和进展结算一次，满段后手动突破。</small>':
-          '<button type="button" class="use-link" id="use-draft" disabled onclick="FlameLinks.trainingDraft()">拟定异火修行 ↗</button>'):'')+
-      (m.burden?'<p>当前负担过重，先调养复查。</p>':'')+
-      '<details><summary>核对火种与限制 · '+m.entries.length+'</summary><small>淬体须稳定掌控本体。辅助修炼另需焚诀或可控的陨落心炎。</small>'+
+    if(!options.length)return '';
+    return box('异火修行',(p.condition?'<p>'+esc(p.condition)+'</p>':'')+
+      '<label>用火方式<select id="use-training" data-life="'+esc(p.lifeId||'')+'" onchange="FlameLinks.goal(this)">'+
+        '<option value="">选择修行内容</option>'+options.join('')+'</select></label><p id="use-goal" aria-live="polite"></p>'+
+        '<button type="button" class="use-link" id="use-draft" disabled onclick="FlameLinks.trainingDraft()">拟定异火修行 ↗</button>'+
+      '<details><summary>核对火种与限制 · '+m.entries.length+'</summary>'+
       m.entries.map(f=>line(f,reason(f))).join('')+'</details>');
   }
   function selection(host){
@@ -137,11 +134,9 @@ var FlameLinks = (function(){
   function trainingDraft(){
     try{
       const s=selection(document);
-      if(!s||s.life!==who()||CultivationCore.isRules(GameState.player))return warn('修炼记录已变化，请重新选择');
+      if(!s||s.life!==who())return warn('修炼记录已变化，请重新选择');
       const m=inspect(), action=FlameUse.train(m,s.rank,s.goal);
-      const lines=['【异火修行 · '+action+'】',goals[s.goal]+'。','焚诀 · '+method(m.method)+'，身体 · '+(GameState.player.condition||'待核实')+'。',
-        '先核对环境、魂力、经脉和代价，允许中断。不自动突破或进化。发生后按实际用火和结果记录修炼经过。'];
-      if(draft(lines.join('\n')))bind(s.rank,'training',s.goal);
+      if(draft('【异火修行 · '+action+'】\n我想'+goals[s.goal]+'。'))bind(s.rank,'training',s.goal);
     }catch(e){warn(e.message);}
   }
   const status=e=>[e.time,FlameCore.sources[e.source],e.expired?'已过期':e.refuted?'已推翻':''].filter(Boolean).join(' · ');
@@ -155,7 +150,9 @@ var FlameLinks = (function(){
     const p=GameState.player,m=inspect(p),f=m.fires[rank];
     if(!m.active||!f?.relevant)return '';
     const names=[...new Set(people(p,m).filter(r=>r.rank===rank).map(r=>r.name))];
-    return '<div class="use-note"><strong>当前调用</strong>　'+esc(reason(f))+
+    const showControl=f.stage!=='heard'||f.gift||f.loan||f.available||f.ever;
+    if(!showControl&&!names.length)return '';
+    return '<div class="use-note">'+(showControl?'<strong>控火</strong>　'+esc(reason(f)):'')+
       names.map(name=>'<button class="use-link" data-contact="'+esc(name)+'" onclick="FlameLinks.person(this.dataset.contact,'+rank+')">查看'+esc(name)+'的手札 ↗</button>').join('')+'</div>';
   }
   function ties(p) {
@@ -175,17 +172,19 @@ var FlameLinks = (function(){
     if(!row||data.life!==who())return warn('人物或线索已变化，请重新查证');
     const task=button.textContent.startsWith('借火')?'询问能否借火，先确认归属、用途、期限和代价':
       button.textContent.startsWith('求助')?'请教能否协助护法或引荐合适的人':'请教线索的出处与近况';
-    draft('【异火交游 · '+m.fires[rank].name+'】\n依据「'+row.event.evidence+'」\n我想先核实能否联系'+row.name+'，'+task+'。不预设对方持有异火、愿意帮忙或已经到场，允许拒绝。');
+    draft('【异火交游 · '+m.fires[rank].name+'】\n依据「'+row.event.evidence+'」\n我想先核实能否联系'+row.name+'，'+task+'。');
   }
   function summary(data,source){
     if(!data?.active||!data.entries.length&&!data.history.length)return '';
     const current=data.entries.filter(f=>f.available),past=data.entries.filter(f=>f.ever&&!f.owned);
-    return box('此生火迹 · '+data.history.length+' 则',
-      '<p>当前可用　'+(current.map(f=>badge(f,f.name+' · '+f.origin)).join('')||'尚无')+'</p>'+
-      '<p>曾经持有　'+(past.map(f=>badge(f)).join('')||'暂无已失去的火种')+'</p>'+
-      data.entries.filter(f=>!f.available).map(f=>line(f,reason(f))).join('')+
-      '<details><summary>查看经历与出处</summary>'+data.history.map(row=>'<article><small>'+esc(row.time)+' · '+esc(row.label)+'</small>'+
-        '<p>'+esc(row.text)+'</p>'+row.members.map(rank=>badge(data.fires[rank])).join('')+(row.local?'<small>本地结算</small>':source(row.source))+'</article>').join('')+'</details>');
+    const details=data.history.map(row=>'<article><small>'+esc(row.time)+' · '+esc(row.label)+'</small>'+
+      '<p>'+esc(row.text)+'</p>'+row.members.map(rank=>badge(data.fires[rank])).join('')+(row.local?'':source(row.source))+'</article>').join('');
+    const body=
+      (current.length?'<p>可用　'+current.map(f=>badge(f,f.name+' · '+f.origin)).join('')+'</p>':'')+
+      (past.length?'<p>曾经持有　'+past.map(f=>badge(f)).join('')+'</p>':'')+
+      data.entries.filter(f=>!f.available&&!past.includes(f)&&(f.owned||f.gift||f.loan)).map(f=>line(f,reason(f))).join('')+
+      (details?'<details><summary>查看经历</summary>'+details+'</details>':'');
+    return body?box('异火',body):'';
   }
   return {refresh,open,studio,inventory,skills,bind,validateDraft,practice,selection,goal,trainingDraft,location,trail,ties,person,ask,summary};
 })();

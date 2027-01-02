@@ -27,13 +27,27 @@ export interface TurnSettlementModules {
   protect(turn: TurnSettlementState, deps: TurnEffectsDependencies): void;
 }
 
+interface VariableEdit {
+  name: string;
+  scope: 'local' | 'shared';
+  source: string;
+  from: string;
+  to: string;
+  blocked?: boolean;
+}
+interface VariableOptions {
+  locks: string[];
+  changes: VariableEdit[];
+}
 export interface TurnEffectsInput {
   before: TurnSnapshot;
   working: TurnChat;
   current: TurnSettlementState['current'];
   full: string;
   regenerate: boolean | undefined;
-  selection: { scripts?: unknown[]; regexParams?: unknown; effects?: unknown[] };
+  selection: { scripts?: unknown[]; regexParams?: unknown; effects?: unknown[];
+    macroDraft?: {local?: Record<string,unknown>; shared?: Record<string,unknown>;
+      changes?: VariableEdit[]; blocked?: VariableEdit[] } };
   sceneIncluded?: boolean;
   signal: TurnAbortSignal;
   requestId: string;
@@ -45,17 +59,24 @@ export interface TurnEffectsInput {
 export interface TurnEffectsDependencies {
   core: {
     clone<T>(value: T): T;
-    applyOperations(variables: Record<string, unknown>, operations: unknown[]): Record<string, unknown>;
+    applyOperations(variables: Record<string, unknown>, operations: unknown[], options: VariableOptions): Record<string, unknown>;
+    storyParts?(text: string): {text?: string}[];
+    variableRules?: {
+      validate(values: Record<string, unknown>): void;
+      record(chat: TurnChat, changes: VariableEdit[], turnId?: string,
+        settlement?: {before: Record<string, unknown>; proposed: Record<string, unknown>; after: Record<string, unknown>}): void;
+    };
   };
   modules?: TurnSettlementModules;
   parseUpstore(text: string): { cleaned: string; operations: unknown[] };
   extractVariables(text: string): { cleanedText: string; updates: Record<string, unknown> };
-  mergeVariables(left: Record<string, unknown>, right: Record<string, unknown>): Record<string, unknown>;
+  mergeVariables(left: Record<string, unknown>, right: Record<string, unknown>, options: VariableOptions): Record<string, unknown>;
   id(): string;
   message(role: string, content: string): TurnMessage;
   now(): number;
   storeReply?(text: string, scripts: unknown[], regexParams: unknown): Promise<string>;
   completeReport?(chat: TurnChat, assistant: TurnMessage): void;
+  recordMemory?(messages: TurnMessage[], previous: TurnChat['memoryTable']): Record<string,unknown>;
 }
 
 function getStandardModules(): TurnSettlementModules {
@@ -76,11 +97,21 @@ async function applyTurnEffects(input: TurnEffectsInput, deps: TurnEffectsDepend
   const source = chat.id + '|' + (user?.id || user?.content);
   const upstore = deps.parseUpstore(full);
   const legacy = deps.extractVariables(upstore.cleaned);
-  const variables = deps.mergeVariables(core.applyOperations(before.variables, upstore.operations), legacy.updates);
+  const draft = selection.macroDraft;
+  const changes = [...(draft?.changes ?? []), ...(draft?.blocked ?? [])];
+  const locks = Array.isArray(chat.variableLocks) ? chat.variableLocks.filter(name=>typeof name==='string') : [];
+  const options = {locks, changes};
+  const variables = deps.mergeVariables(core.applyOperations(draft?.local ?? before.variables, upstore.operations, options),
+    legacy.updates, options);
+  const proposed = changes.some(row=>row.scope==='local' && !row.blocked) ? clone(variables) : undefined;
+  if (Array.isArray(chat.variableLocks)) for (const name of chat.variableLocks) {
+    if (typeof name === 'string' && Object.hasOwn(before.variables,name)) variables[name] = before.variables[name];
+  }
   const turn: TurnSettlementState = {
     player: clone(before.player), variables, chat, user, source, text: legacy.cleanedText, notices,
     before, current, regenerate, sceneIncluded, signal, requestId, check, messageId: deps.id()
   };
+  if (draft?.shared) turn.player.storyGlobals = clone(draft.shared);
   if (!turn.player.lifeId && current.player.lifeId) turn.player.lifeId = current.player.lifeId;
   await modules.settle(turn, deps);
   check();
@@ -90,15 +121,22 @@ async function applyTurnEffects(input: TurnEffectsInput, deps: TurnEffectsDepend
     text = await deps.storeReply(text, selection.scripts, selection.regexParams);
     check();
   }
+  if (!text.trim() || (core.storyParts && !core.storyParts(text).some(part=>part.text?.trim()))) {
+    throw Error('回复缺少正文，本轮未结算，请重试');
+  }
   const assistant = deps.message('assistant', text);
   assistant.id = turn.messageId;
   modules.protect(turn, deps);
+  core.variableRules?.validate(variables);
+  if (draft?.shared) core.variableRules?.validate(draft.shared);
+  core.variableRules?.record(chat, changes, user?.id, proposed && {before:before.variables, proposed, after:variables});
   const { player } = turn;
   if (modelAudit) assistant.modelAudit = clone(modelAudit);
   if (modelProbeTarget) assistant.modelProbeTarget = clone(modelProbeTarget);
   deps.completeReport?.(chat, assistant);
   assistant.turnBefore = before;
   chat.messages.push(assistant);
+  if (deps.recordMemory) chat.memoryTable = deps.recordMemory(chat.messages,chat.memoryTable);
   chat.loreEffects = selection.effects || [];
   chat.variables = variables;
   chat.playerState = clone(player);

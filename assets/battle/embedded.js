@@ -216,11 +216,11 @@ function result(automatic){
  $('resultTitle').textContent=({win:'获胜',lose:'落败',surrender:'已认输'})[state.result]+
   (decisive?' · '+decisive:'');
  $('resources').textContent='剩余气血 '+state.player.hp+'，斗气 '+state.player.qi+'。'+
-  (practice?'仅供试招，不影响正式角色。':'气血与斗气会按剩余比例继承到下一场。');
+  (practice?'':'气血与斗气会按剩余比例继承到下一场。');
  const retry=!!battle.reportUserId,done=battle.status==='reported';
  const hint=$('reportHint'),send=$('copy');
  const auto=automatic&&!practice&&settings.autoReport&&!retry&&!done;
- hint.textContent=practice?'演武结束，不发送战报。':done?'战报已续写。':retry?'重试将复用已保存的战报，调用模型继续正文。':
+ hint.textContent=practice?'':done?'战报已续写。':retry?'重试将复用已保存的战报，调用模型继续正文。':
   auto?'即将自动发送战报并调用模型，选择去向或展开预览可改为手动。':'发送战报将调用模型续写正文，可先选择战后去向。';
  $('preview').hidden=practice||done;
  $('aftermath').replaceChildren();
@@ -252,7 +252,7 @@ function render(automatic=false){
  $('playback').hidden=true;$('during').hidden=!!state.result;$('result').hidden=!state.result;
  const events=state.events?.filter(e=>e.type!=='meter')||[];
  $('recent').textContent=events.slice(-2).map(e=>e.damage||e.hit===false||e.applied?name(e)+' '+outcome(e):name(e)).join(' · ')||
-  (practice?'选招比较预估，确认后出招':'点击人物面板查看数值');
+  '';
  if(state.result)result(automatic);else decision();
 }
 

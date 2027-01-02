@@ -22,7 +22,6 @@ var SceneDialogue = (() => {
     else delete input.sceneDraft;
     showBinding();
     input.focus();
-    showToast(enabled()?'草稿已就绪。发送后通过'+(source === 'map'?'地图':'驻地')+'场景的聊天接口推演。':'草稿已就绪。发送后由主聊天推演。','info');
     return true;
   }
 

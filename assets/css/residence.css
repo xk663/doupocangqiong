@@ -1,6 +1,7 @@
 .residence-page{background:var(--paper-wash),var(--paper-0);padding-top:30px}
 .res-header{display:flex;justify-content:space-between;align-items:center;gap:20px;padding-bottom:22px;border-bottom:1px solid var(--line)}
-.res-header h1{font-family:var(--font-serif);font-size:34px;font-weight:500;letter-spacing:5px;color:var(--ink-strong);margin:0}
+.res-header>div{min-width:0;overflow-wrap:anywhere}
+.res-header h1{font-family:var(--font-serif);font-size:34px;font-weight:500;letter-spacing:5px;color:var(--ink-strong);margin:0;text-wrap:balance}
 .res-header p{margin:9px 0 0}.res-clock{display:flex;flex-direction:column;gap:9px;text-align:right;color:var(--ink-muted)}.res-clock span{font-size:10px;letter-spacing:3px;color:var(--ink-faint)}.res-clock strong{font:400 14px var(--font-serif)}
 .res-home{display:flex;justify-content:space-between;align-items:center;gap:20px;margin:20px 0;padding:0 0 0 15px;border-left:2px solid var(--line)}
 .res-status{font-size:10px;letter-spacing:2px;color:var(--gold-ink)}.res-home h2{font:400 24px var(--font-serif);color:var(--ink-strong);letter-spacing:2px;margin:9px 0 0}.res-home p{margin:6px 0 0;max-width:650px;font-size:12px}

@@ -47,15 +47,15 @@ var WorldMapBridge=(function(){
   if(isBusy()){notify('请先停步或等当前操作完成','info');return;}
   const ctx=getContext(false),npc=WorldCore.nearbyNpcs(data(),ctx).find(n=>n.id===npcId&&n.available);if(!npc){notify('请先到达人物附近','info');return;}
   const place=ctx.player.scenario?npc.locationId:ctx.state.locationId;
-  const text='我在'+WorldCore.node(data(),place).name+'向'+npc.name+'（'+npc.role+'）交谈，询问眼下的生活、委托或路况。请按现有关系与已知事实回应，不自动结算旅行或交易。';
+  const text='我在'+WorldCore.node(data(),place).name+'和'+npc.name+'交谈，问问最近的路况和委托。';
   const prior=WorldCore.revisit(ctx.state,npc);
-  let dialogue=prior?text+'\n'+'可根据此人的委托记录展开回访：“'+prior+'” 请按现场情况决定他如何回应；提议尚待答复。':text;
-  if(escort&&npc.id==='lin-guard')dialogue+='\n我想问问乌坦城这趟药车是否缺护卫。请车主先讲清谁押车、遇险先护人还是护货，以及我能否拒绝。若谈妥后路上真的遇敌，再按已发生的遭遇处理。护送失利仍可寻找车夫、追查货物或回城说明。';
+  let dialogue=prior?text+'我还想问问上次那件差事的近况。':text;
+  if(escort&&npc.id==='lin-guard')dialogue+='\n我问林护卫：“这趟药车还缺人吗？谁领队，遇险时先护人还是先护货？”';
   if(custom?.onTalk){custom.onTalk(dialogue,npc);return;}
   if(typeof SceneDialogue!=='undefined')return SceneDialogue.draft(dialogue,'map',npc);
   const btn=document.getElementById('sidebar-tavern');switchGameView('tavern',btn);
   const input=document.getElementById('tavern-input');if(input){input.value=dialogue;input.focus();}
-  notify('对话已写入输入框；发送后才调用你配置的模型','info');
+  notify('已写入草稿','info');
  }
  function promptContext(){
   try{return WorldCore.promptContext(data(),getContext(false));}catch{return '';}

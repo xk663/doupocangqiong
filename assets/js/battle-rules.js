@@ -7,11 +7,12 @@
  const number=value=>Number(value)||Math.max(0,numerals.indexOf(value));
  function realmInfo(value){
   const label=String(value||'斗之气');
+  const rankText=label.replace(/[·・\s]/g,'');
   let tier=0;
-  for(let i=REALMS.length-1;i>=0;i--)if(label.includes(REALMS[i])){tier=i;break;}
-  const unit=kind=>number(label.match(new RegExp('([一二三四五六七八九1-9])'+kind))?.[1]);
+  for(let i=REALMS.length-1;i>=0;i--)if(rankText.includes(REALMS[i])){tier=i;break;}
+  const unit=kind=>number(rankText.match(new RegExp('([一二三四五六七八九1-9])'+kind))?.[1]);
   const stage=tier===0?unit('段'):0,stars=tier===0?0:unit('星'),turn=tier===8?unit('转'):0;
-  const suffix=/巅峰|后期|中期|初期|[高中低初][阶级]/.exec(label)?.[0]||'';
+  const suffix=/巅峰|后期|中期|初期|[高中低初][阶级]/.exec(rankText)?.[0]||'';
   // Keep the original three-segment baseline. Extra ranks fit below the next major tier.
   let bonus=Math.max(0,stars-1)*.045;
   if(tier===0)bonus=((stage||3)-3)*.045;

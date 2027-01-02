@@ -32,7 +32,7 @@ function harness() {
     },
     saveToLocalStorage: () => {
       writes++;
-      observed.push({ runtimeBusy: context.ProgressionRuntime.isBusy(), uiBusy: context.CultivationUI.isBusy() });
+      observed.push({ runtimeBusy: context.ProgressionRuntime.isBusy(), blocked: context.ProgressionRuntime.blocked() });
       if (saveBehavior) return saveBehavior(context);
       context.GameState.settings.playerSavedAt = 20;
       context.tavernState.tavernSettings.playerStateAt = 20;
@@ -44,9 +44,7 @@ function harness() {
     context[name] = { isBusy: () => busy.has(name) };
   }
   require('./helpers/game-services.cjs')(context);
-  for (const file of ['cultivation-ui.js', 'progression-runtime.js']) {
-    vm.runInContext(fs.readFileSync(require.resolve('../assets/js/' + file), 'utf8'), context);
-  }
+  vm.runInContext(fs.readFileSync(require.resolve('../assets/js/progression-runtime.js'), 'utf8'), context);
   return { context, busy, notices, saved, observed,
     get writes() { return writes; }, get snapshotCalls() { return snapshotCalls; },
     setSave: value => { saveBehavior = value; } };
@@ -120,11 +118,12 @@ for (const blocked of ['reader', 'BattleBridge']) test(blocked + ' becoming acti
   assert.equal(c.ProgressionRuntime.isBusy(), false);
 });
 
-test('a successful UI training commits while its own saving flag is set and snapshots the previous state', async () => {
+test('an existing local proposal commits with its lock held and snapshots the previous state', () => {
   const h = harness(), c = h.context, original = capture(c);
-  assert.equal(await c.CultivationUI.train(CultivationCore.read(c.GameState.player).revision), true);
+  const {before,next} = request(c);
+  assert.equal(c.ProgressionRuntime.commit(next,before),true);
   assert.equal(h.writes, 1);
-  assert.deepEqual(h.observed, [{ runtimeBusy: true, uiBusy: true }]);
+  assert.deepEqual(h.observed, [{ runtimeBusy: true, blocked:'修行记录正在保存' }]);
   assert.equal(c.GameState.player.cultivation.xp, 3);
   assert.equal(c.GameState.player.cultivation.progress, 25);
   assert.equal(c.Economy.gold, 18);
@@ -136,9 +135,9 @@ test('a successful UI training commits while its own saving flag is set and snap
   assert.deepEqual(copy(c.TimeRewind.snapshots[1].economy), original.economy);
   assert.deepEqual(copy(c.TimeRewind.snapshots[1].gameTime), original.time);
   assert.equal(h.saved[0].player.cultivation.progress, 25);
-  assert.equal(h.notices.at(-1).type, 'success');
+  assert.equal(h.notices.length,0);
   assert.equal(c.ProgressionRuntime.isBusy(), false);
-  assert.equal(c.CultivationUI.isBusy(), false);
+  assert.equal(c.ProgressionRuntime.blocked(), '');
 });
 
 test('the same accepted proposal cannot be committed twice and the caller result remains unchanged', () => {

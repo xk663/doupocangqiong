@@ -33,9 +33,9 @@ var CreationUI=(function(){
   const identityName=()=>customName('origin',name(IDENTITIES,p().identity));
   const chapter=(id)=>chapterList.find(x=>x.id===id)||chapterList[0];
   function syncDraft(){CreationRules.syncDraft?.(p(),chapter( p().creationChapterId).id);}
-  function heading(kicker,title,desc){return '<header class="creation-page-heading"><span class="creation-eyebrow">'+kicker+'</span><h2 id="creation-page-title" tabindex="-1">'+title+'</h2><p>'+desc+'</p></header>';}
+  function heading(kicker,title,desc){return '<header class="creation-page-heading"><span class="creation-eyebrow">'+kicker+'</span><h2 id="creation-page-title" tabindex="-1">'+title+'</h2>'+(desc?'<p>'+desc+'</p>':'')+'</header>';}
   function card(id,title,desc,cost,selected,mark,action,badge='',disabled=false){
-    return '<button type="button" class="creation-choice'+(selected?' selected':'')+(disabled?' choice-disabled':'')+'" data-choice="'+id+'"'+(disabled?' disabled aria-disabled="true"':'')+(action?' onclick="'+action+'"':'')+' aria-pressed="'+selected+'"><span class="choice-top"><span class="choice-mark" aria-hidden="true">'+mark+'</span><span class="choice-cost">'+(cost===null?'':(cost<0?'返还 '+(-cost):cost)+' 点')+'</span></span><span class="choice-name">'+esc(title)+'<span class="choice-check" aria-hidden="true">✓</span></span><span class="choice-desc">'+esc(desc)+'</span>'+(badge?'<span class="choice-badge">'+esc(badge)+'</span>':'')+'</button>';
+    return '<button type="button" class="creation-choice'+(selected?' selected':'')+(disabled?' choice-disabled':'')+'" data-choice="'+id+'"'+(disabled?' disabled aria-disabled="true"':'')+(action?' onclick="'+action+'"':'')+' aria-pressed="'+selected+'"><span class="choice-top"><span class="choice-mark" aria-hidden="true">'+mark+'</span><span class="choice-cost">'+(cost===null?'':(cost<0?'返还 '+(-cost):cost)+' 点')+'</span></span><span class="choice-name">'+esc(title)+'<span class="choice-check" aria-hidden="true">✓</span></span>'+(desc?'<span class="choice-desc">'+esc(desc)+'</span>':'')+(badge?'<span class="choice-badge">'+esc(badge)+'</span>':'')+'</button>';
   }
   function panel(title,body,extra=''){return '<section class="creation-panel '+extra+'"><h3>'+title+'</h3>'+body+'</section>';}
   function save(){CreationRules.normalizeDraft?.(p());CreationRules.syncDraft?.(p(),p().creationChapterId);recalculatePoints();updatePerformanceStats();summary();}
@@ -118,7 +118,7 @@ var CreationUI=(function(){
     const method=p().creationMethod;
     return '<section class="creation-method-panel"><div id="creation-methods" class="creation-mode-options">'+
       CreationRules.creationMethods.map(x=>'<button type="button" class="creation-mode'+(method===x.id?' selected':'')+'" aria-pressed="'+(method===x.id)+'" onclick="CreationUI.method(\''+x.id+'\')"><strong>'+esc(x.name)+'</strong><span>'+esc(x.desc)+'</span></button>').join('')+
-      '</div><p class="creation-note">退出或刷新会放弃本次填写。确认进入聊天后才保存新人生。</p></section>';
+      '</div><p class="creation-note">退出或刷新会放弃本次填写。</p></section>';
   }
   function methodActions(){
     if(p().creationMethod==='quick'){
@@ -128,7 +128,7 @@ var CreationUI=(function(){
         return card(build.id,build.name,build.desc,plan.cost,p().quickBuildId===build.id&&!p().buildModified,
           build.mark,"CreationUI.quickBuild('"+build.id+"')",hint,!!plan.shortfall);
       });
-      return panel('选择入门方案','<p class="creation-note">请亲自填写姓名、年龄，选择性别与难度。方案保留上述信息和地图形象，替换其余构筑。</p>'+
+      return panel('选择入门方案','<p class="creation-note">应用方案会替换其他选择，保留姓名、年龄、性别、难度和地图形象。</p>'+
         '<div class="creation-grid three" id="creation-quick-builds">'+cards.join('')+'</div>');
     }
     if(p().creationMethod!=='random')return '';
@@ -137,7 +137,7 @@ var CreationUI=(function(){
       ['initialRealm','境界',p().initialRealm],['opportunityId','机缘',CreationRules.opportunityFor(p()).name],
       ['startLocation','地点',name(CreationRules.places,p().startLocation)],['starterKit','行囊',CreationRules.kitFor(p()).name]];
     return panel('随机人生','<p class="creation-note">'+(p().randomPreview?'本签种子 '+p().randomSeed+(p().buildModified?' · 已微调':''):'尚未生成，下列是当前选择。')+
-      ' 保留难度和已填年龄与性别。换签会替换未锁定的构筑与姓名。</p>'+
+      ' 保留难度和已填年龄与性别。换签会替换姓名和未锁定的选择。</p>'+
       '<div class="creation-random-controls"><label class="creation-label" for="creation-random-seed">种子</label><input id="creation-random-seed" class="creation-input" type="text" inputmode="numeric" value="'+esc(seedInput)+'" oninput="CreationUI.randomSeed(this.value)">'+
       '<button type="button" class="creation-nav-btn" onclick="CreationUI.randomize(true)">按种子复现</button><button type="button" class="creation-nav-btn primary" onclick="CreationUI.randomize()">换一签</button></div>'+
       '<div class="creation-random-list">'+rows.map(([key,label,value])=>'<div><span>'+label+'</span><strong id="creation-lock-'+key+'">'+esc(value)+'</strong><button type="button" class="text-btn" aria-pressed="'+p().randomLocks.includes(key)+'" onclick="CreationUI.toggleRandomLock(\''+key+'\')">'+(p().randomLocks.includes(key)?'已锁定':'锁定')+'</button></div>').join('')+'</div>');
@@ -244,27 +244,27 @@ var CreationUI=(function(){
     const genders=[['male','男'],['female','女'],['custom','自定义']];
     const selected=key=>p().creationMethod!=='quick'||p().creationExplicit[key];
     const age=typeof p().age==='number'&&Number.isFinite(p().age)?String(p().age):typeof p().age==='string'?p().age:'';
-    $('creation-content').innerHTML=heading('CHAPTER 01 / 初入此世','写下你的名字','从一个名字开始。山河辽阔，你的故事还未落笔。')+methodPanel()+
+    $('creation-content').innerHTML=heading('CHAPTER 01 / 初入此世','写下你的名字')+methodPanel()+
       panel('你的身份','<div class="creation-basic-layout"><div>'+
         '<label class="creation-label" for="input-name">姓名</label><div class="creation-name-row"><input id="input-name" class="creation-input" maxlength="20" placeholder="为这段人生取一个名字" value="'+esc(p().name)+'" oninput="CreationUI.field(\'name\',this.value)"><button type="button" class="creation-icon-button" onclick="randomName()" aria-label="随机起名">换个名字 ↻</button></div>'+
         '<span class="creation-label">性别</span><div class="creation-segments" id="gender-group">'+genders.map(([id,label])=>'<button type="button" class="'+(selected('gender')&&p().gender===id?'active':'')+'" aria-pressed="'+(selected('gender')&&p().gender===id)+'" onclick="CreationUI.pick(\'gender\',\''+id+'\')">'+label+'</button>').join('')+'</div>'+
         (p().gender==='custom'?'<label class="creation-label" for="input-gender">称谓或描述</label><input id="input-gender" class="creation-input" maxlength="40" value="'+esc(p().genderLabel)+'" oninput="CreationUI.field(\'genderLabel\',this.value)">':'')+
-        '</div><div><label class="creation-label" for="creation-avatar">地图形象</label><div class="avatar-pick"><i aria-hidden="true" style="background-image:url(assets/images/avatars/avatar-'+avatar.id+'-sheet.webp)"></i><select id="creation-avatar" class="creation-input" onchange="CreationUI.pick(\'mapAvatarId\',this.value)">'+CreationRules.avatars.map(a=>'<option value="'+a.id+'"'+(a.id===avatar.id?' selected':'')+'>'+esc(a.name)+'</option>').join('')+'</select></div><small class="creation-note">只改变地图外观，姓名由你填写。</small>'+
+        '</div><div><label class="creation-label" for="creation-avatar">地图形象</label><div class="avatar-pick"><i aria-hidden="true" style="background-image:url(assets/images/avatars/avatar-'+avatar.id+'-sheet.webp)"></i><select id="creation-avatar" class="creation-input" onchange="CreationUI.pick(\'mapAvatarId\',this.value)">'+CreationRules.avatars.map(a=>'<option value="'+a.id+'"'+(a.id===avatar.id?' selected':'')+'>'+esc(a.name)+'</option>').join('')+'</select></div>'+
         '<label class="creation-label" for="input-age">年龄</label><div class="creation-age-row"><input id="input-age" class="creation-input" type="text" inputmode="numeric" autocomplete="off" value="'+esc(age)+'" oninput="CreationUI.field(\'age\',this.value)"><span>岁</span></div></div></div>')+
-      '<section class="creation-difficulty"><div class="creation-section-heading"><h3>选择旅程难度</h3><span>仅决定开局预算，按点数从高到低排列</span></div><div class="creation-grid three">'+[...DIFFICULTY].sort((a,b)=>b.points-a.points).map(d=>card(d.id,d.name,'开局预算 '+d.points+' 点。',d.points,selected('difficulty')&&p().difficulty===d.id,{unlimited:'∞',powerFantasy:'命',easy:'逸',normal:'衡',hard:'砺',extreme:'险',mortal:'凡'}[d.id],"CreationUI.difficulty('"+d.id+"')",d.id==='normal'?'推荐初次游玩':'')).join('')+'</div></section>'+methodActions();
+      '<section class="creation-difficulty"><div class="creation-section-heading"><h3>选择旅程难度</h3><span>开局点数</span></div><div class="creation-grid three">'+[...DIFFICULTY].sort((a,b)=>b.points-a.points).map(d=>card(d.id,d.name,'',d.points,selected('difficulty')&&p().difficulty===d.id,{unlimited:'∞',powerFantasy:'命',easy:'逸',normal:'衡',hard:'砺',extreme:'险',mortal:'凡'}[d.id],"CreationUI.difficulty('"+d.id+"')",d.id==='normal'?'推荐初次游玩':'')).join('')+'</div></section>'+methodActions();
   }
   function race(){
     const purity=CreationRules.bloodlinePurityOptions||[],awakening=CreationRules.bloodlineAwakeningOptions||[];
     const bloodline=CreationRules.bloodlineSummary?CreationRules.bloodlineSummary(p()):{race:name(RACES,p().race),source:'自由改编',purity:'寻常血脉',awakening:'尚未觉醒',state:'尚未显现',potential:'从修炼和经历中展开',limit:'不会直接获得高阶血脉能力'};
-    const track=[['01','族群',bloodline.race,'来源已记录'],['02','纯度',bloodline.purity,bloodline.potential],['03','觉醒',bloodline.awakening,bloodline.state]];
-    $('creation-content').innerHTML=heading('CHAPTER 02 / 血脉有源','你从何处而来','不同族群拥有不同起点。强大的血脉，也有需要承担的来处。')+
-      '<section class="creation-bloodline-track" id="creation-bloodline-track" aria-label="血脉层次预览">'+track.map(([number,label,value,detail],index)=>'<div class="bloodline-track-node '+(index===2&&p().bloodlineAwakening==='awakened'?'revealed':index===1&&p().bloodlinePurity!=='common'?'marked':'')+'"><span>'+number+'</span><div><small>'+label+'</small><strong>'+esc(value)+'</strong><em>'+esc(detail)+'</em></div></div>').join('')+'</section>'+
+    const track=[['01','族群',bloodline.race],['02','纯度',bloodline.purity],['03','觉醒',bloodline.awakening]];
+    $('creation-content').innerHTML=heading('CHAPTER 02 / 血脉有源','你从何处而来')+
+      '<section class="creation-bloodline-track" id="creation-bloodline-track" aria-label="血脉层次预览">'+track.map(([number,label,value],index)=>'<div class="bloodline-track-node '+(index===2&&p().bloodlineAwakening==='awakened'?'revealed':index===1&&p().bloodlinePurity!=='common'?'marked':'')+'"><span>'+number+'</span><div><small>'+label+'</small><strong>'+esc(value)+'</strong></div></div>').join('')+'</section>'+
       '<div class="creation-grid three">'+RACES.filter(r=>CreationRules.allowedRace(p(),r.id)).map(r=>{const m=CreationRules.races[r.id];return card(r.id,r.name,r.desc,r.cost,p().race===r.id,m?.mark||'古',"CreationUI.pick('race','"+r.id+"')",m?.tag||'');}).join('')+'</div>'+
-      '<div class="creation-section-heading"><h3>血脉根基</h3><span>潜力与代价写入档案</span></div>'+
+      '<div class="creation-section-heading"><h3>血脉根基</h3></div>'+
       '<div class="creation-grid two" id="creation-bloodline-purity">'+purity.map(x=>card(x.id,x.name,x.desc,x.cost,!p().customChoices.bloodline&&p().bloodlinePurity===x.id,x.mark,"CreationUI.pick('bloodlinePurity','"+x.id+"')",x.tag)).join('')+'</div>'+
-      '<div class="creation-section-heading"><h3>觉醒程度</h3><span>先有证据，再有表现</span></div>'+
+      '<div class="creation-section-heading"><h3>觉醒程度</h3></div>'+
       '<div class="creation-grid three" id="creation-bloodline-awakening">'+awakening.map(x=>card(x.id,x.name,x.desc,x.cost,p().bloodlineAwakening===x.id,x.mark,"CreationUI.pick('bloodlineAwakening','"+x.id+"')",x.tag)).join('')+'</div>'+
-      panel('血脉札记',(()=>{const r=RACES.find(r=>r.id===p().race),m=CreationRules.races[p().race];return '<div class="creation-race-detail"><div><strong>'+esc(r?.name||'选择一个族群')+'</strong><p>'+esc(m?.detail||'这是自由演绎的特殊起点，其能力仍受角色实力与具体故事条件限制。')+'</p><small>'+esc(m?.source||'自由改编')+(m?.refs?' · '+m.refs:'')+'</small></div><div class="creation-coefficients">'+[['hp','体魄'],['pa','武力'],['da','斗气']].map(([key,label])=>'<span>'+label+'<b>×'+(r?.coeff[key]||1).toFixed(1)+'</b></span>').join('')+'</div></div><div class="creation-bloodline-note"><span>当前表现</span><strong>'+esc(bloodline.state)+'</strong><p>'+esc(bloodline.limit)+'</p></div>';})(),'creation-detail-panel')+'<p class="creation-note">纯度与觉醒只写入可追查的起点。选择不会直接授予化翼、空间穿梭或高阶血脉能力。</p>';
+      panel('血脉札记',(()=>{const r=RACES.find(r=>r.id===p().race);return '<div class="creation-race-detail"><div><strong>'+esc(r?.name||'选择一个族群')+'</strong></div><div class="creation-coefficients">'+[['hp','体魄'],['pa','武力'],['da','斗气']].map(([key,label])=>'<span>'+label+'<b>×'+(r?.coeff[key]||1).toFixed(1)+'</b></span>').join('')+'</div></div><div class="creation-bloodline-note"><span>当前表现</span><strong>'+esc(bloodline.state)+'</strong></div>';})(),'creation-detail-panel');
   }
   function benefits(id,extra=0){
     const funds=getIdentityStartingFunds(id);
@@ -273,15 +273,16 @@ var CreationUI=(function(){
       ' · '+skills.map(skill=>skill.name+'（'+skill.mastery+'%）').join('、');
   }
   function identity(){
-    $('creation-content').innerHTML=heading('CHAPTER 04 / 人间百业','选择你的出身','一门手艺、一段过往，或一条尚未走过的路。')+
+    $('creation-content').innerHTML=heading('CHAPTER 04 / 人间百业','选择你的出身')+
       '<div class="creation-tabs" aria-label="身份分类">'+['全部','行旅','传承','技艺'].map(g=>'<button type="button" aria-pressed="'+(identityFilter===g)+'" class="'+(identityFilter===g?'active':'')+'" onclick="CreationUI.identityFilter(\''+g+'\')">'+g+'</button>').join('')+'</div>'+
       '<div class="creation-grid three">'+IDENTITIES.filter(i=>CreationRules.allowedIdentity(p(),i.id)).filter(i=>identityFilter==='全部'||(CreationRules.identities[i.id]?.group||'传承')===identityFilter).map(i=>{const m=CreationRules.identities[i.id];return card(i.id,i.name,i.desc+' '+benefits(i.id),i.cost,!p().customChoices.origin&&p().identity===i.id,m?.mark||'传',"CreationUI.pick('identity','"+i.id+"')",m?.alchemy?'需火属性夹带木气':m?.group||'');}).join('')+'</div>'+
-      '<div class="creation-callout">'+(CreationRules.isAlchemy(p())?'炼药身份已选：请在第 06 章「天赋」选择火属性并附木气。你仍需学习配方与控火。':'出身提供基础盘缠与入门技能。学院、丹塔、宗门的正式资源需要后续资格与经历。')+'</div>';
+      (CreationRules.isAlchemy(p())&&!CreationRules.hasAlchemy(p())?'<div class="creation-callout">请在「天赋」选择火属性并附木气。</div>':'');
   }
   function family(){
     const choices=CreationRules.familyOptions||[];
-    $('creation-content').innerHTML=heading('CHAPTER 03 / 家世有根','你从怎样的屋檐下长大','家世描述成长环境与牵挂。它不会替你取得正式资格，也不会凭空建立一段关系。')+
-      '<div class="creation-grid two" id="creation-family">'+choices.map(x=>card(x.id,x.name,x.desc,null,!p().customChoices.family&&p().familyId===x.id,x.mark,"CreationUI.pick('familyId','"+x.id+"')",x.tag)).join('')+'</div>'+panel('这项选择会留下什么','<p class="creation-note">'+esc(p().customChoices.family?.desc||(choices.find(x=>x.id===p().familyId)||choices[0])?.clue||'普通家世不会预设额外线索，你可以从当前地点开始认识人。')+'</p>');
+    const clue=p().customChoices.family?.desc||choices.find(x=>x.id===p().familyId)?.clue;
+    $('creation-content').innerHTML=heading('CHAPTER 03 / 家世有根','选择家世')+
+      '<div class="creation-grid two" id="creation-family">'+choices.map(x=>card(x.id,x.name,x.desc,null,!p().customChoices.family&&p().familyId===x.id,x.mark,"CreationUI.pick('familyId','"+x.id+"')",x.tag)).join('')+'</div>'+(clue?panel('家世线索','<p>'+esc(clue)+'</p>'):'');
   }
   let fateFilter={grade:'',tag:'',affordable:false};
   function filterFates(key,value){
@@ -296,7 +297,7 @@ var CreationUI=(function(){
       [...new Set(choices.map(x=>x[key]))].map(v=>'<option'+(fateFilter[key]===v?' selected':'')+'>'+v+'</option>').join('')+'</select>';
     const visible=choices.filter(x=>(!fateFilter.grade||x.grade===fateFilter.grade)&&(!fateFilter.tag||x.tag===fateFilter.tag)&&(!fateFilter.affordable||x.cost<=available));
     const signs={丹道:'M7 9h18l-2 10-7 4-7-4zM5 9h22M9 5h14M13 5l3-3 3 3M12 21l-3 6m11-6 3 6',游历:'M2 25 12 7l6 11 5-8 7 15zM9 13l3 2 3-2',修炼:'M16 3C30 17 27 27 16 28 5 27 3 19 10 12l2 5q6-5 4-14ZM12 27q-2-4 5-10 6 9 0 11',商路:'M4 16a12 12 0 1 0 24 0 12 12 0 1 0-24 0M12 12h8v8h-8z',寻迹:'M16 2l4 10 10 4-10 4-4 10-4-10-10-4 10-4z'};
-    $('creation-content').innerHTML=heading('CHAPTER 07 / 命有征兆','择一命格，循迹入世','入世时结算一次。调查要从当地起步，传闻仍须查证，功法与异火需另寻。')+
+    $('creation-content').innerHTML=heading('CHAPTER 07 / 命有征兆','选择命格')+
       '<section class="fate-toolbar"><div aria-live="polite"><strong>'+esc(active.name)+'</strong> · 已用 '+active.cost+' 点 · 余 '+left+' 点<br><small>'+esc(active.benefit)+'</small></div>'+
       select('grade','全部品阶')+select('tag','全部方向')+'<label><input id="fate-affordable" type="checkbox" onchange="CreationUI.filterFates(\'affordable\',this.checked)"'+(fateFilter.affordable?' checked':'')+'> 只看点数足够</label></section>'+
       '<div id="creation-fate">'+(visible.map(x=>{
@@ -304,7 +305,7 @@ var CreationUI=(function(){
         const price=selected?'✓ 已选':x.cost>available?'还差 '+(x.cost-available)+' 点 · 可回根骨调整':delta<0?'退回 '+(-delta)+' 点':delta?'另付 '+delta+' 点':'等价改选';
         return '<button type="button" data-choice="'+x.id+'" data-grade="'+x.grade+'" aria-pressed="'+selected+'" class="fate-card'+(selected?' selected':'')+'" onclick="CreationUI.pick(\'fateId\',\''+x.id+'\')">'+
           '<span class="fate-head"><svg aria-hidden="true" viewBox="0 0 32 32"><path d="'+signs[x.tag]+'"/></svg><span>'+x.grade+' · '+x.tag+'</span><b>'+x.cost+' 点</b></span>'+
-          '<strong>'+x.name+'</strong><span>'+x.benefit+'</span><small>'+x.desc+'</small>'+
+          '<strong>'+x.name+'</strong><span>'+x.benefit+'</span>'+(x.desc?'<small>'+x.desc+'</small>':'')+
           (x.action?'<span class="fate-action">入世后 · '+CreationRules.fateLead(p(),p().startLocation,x)+'</span>':'')+
           '<span class="fate-price">'+price+'</span></button>';
       }).join('')||'<p class="creation-note">没有符合条件的命格，可放宽筛选或返回根骨调整点数。</p>')+'</div>';
@@ -321,14 +322,14 @@ var CreationUI=(function(){
   function opportunity(){
     const rows=CreationRules.opportunityOptions.map(x=>{
       const active=!p().customChoices.opportunity&&p().opportunityId===x.id;
-      const status=CreationRules.rewardText(x);
+      const status=x.id==='none'?'':CreationRules.rewardText(x);
       const sign=keepsakeArt[x.id]||keepsakeArt[({herbs:'double_seal',wood_core:'star_dial',storage_ring:'star_dial',skill_scroll:'stone_rubbing'})[x.id]];
       return '<button type="button" class="keepsake'+(active?' selected':'')+'" data-choice="'+x.id+'" aria-pressed="'+active+'" onclick="CreationUI.pick(\'opportunityId\',\''+x.id+'\')">'+
         '<span class="keepsake-sign"><svg aria-hidden="true" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="'+sign+'"/></svg></span>'+
-        '<span class="keepsake-body"><small>'+x.grade+' · '+x.cost+' 点'+(active?'　✓ 已选':'')+'</small><strong>'+x.name+'</strong><b>'+status+'</b><span>'+x.desc+'</span></span>'+
-        '<span class="keepsake-trail">'+'<b>'+(x.item?'用途与条件':x.action?'追查方向':'启程')+'</b>'+x.direction+'</span></button>';
+        '<span class="keepsake-body"><small>'+x.grade+' · '+x.cost+' 点'+(active?'　✓ 已选':'')+'</small><strong>'+x.name+'</strong>'+(status?'<b>'+status+'</b>':'')+'<span>'+x.desc+'</span></span>'+
+        (x.id==='none'?'':'<span class="keepsake-trail">'+x.direction+'</span>')+'</button>';
     });
-    $('creation-content').innerHTML=heading('CHAPTER 08 / 机缘未定','带上哪一份机缘','选一项随身物资或待查线索。换选时退回原价，残卷与传闻仍需查证。')+
+    $('creation-content').innerHTML=heading('CHAPTER 08 / 机缘未定','选择机缘','改选会退回原有点数。')+
       '<div id="creation-opportunity" role="group" aria-label="选择一项机缘">'+rows.join('')+'</div>';
   }
   function realmSelectors(){
@@ -338,7 +339,7 @@ var CreationUI=(function(){
     const budget=p().points-p().pointsSpent+current.cost;
     const option=(value,label,cost,selected)=>'<option value="'+value+'"'+(selected?' selected':'')+'>'+label+' · '+cost+' 点'+(cost>budget?'（差 '+(cost-budget)+'）':'')+'</option>';
     const combat=typeof BattleRules==='undefined'?null:BattleRules.deriveStats(p());
-    const strength=combat?'<p class="creation-note">独立战斗 · 生命 '+combat.maxHp+' · 斗气 '+combat.maxQi+' · 攻击 '+combat.attack+' · 防御 '+combat.defense+'</p>':'';
+    const strength=combat?'<p class="creation-note">实战 · 生命 '+combat.maxHp+' · 斗气 '+combat.maxQi+' · 攻击 '+combat.attack+' · 防御 '+combat.defense+'</p>':'';
     return '<div class="creation-realm"><h4>初始境界</h4>'+
       '<label>大境界<select id="creation-realm-major" class="creation-input" onchange="CreationUI.setRealm(this.value,true)">'+
       groups.map(g=>option(g.name,g.name,g.levels[0].cost,g===group)).join('')+'</select></label>'+
@@ -355,7 +356,7 @@ var CreationUI=(function(){
   }
   function stats(){
     updatePerformanceStats();
-    $('creation-content').innerHTML=heading('CHAPTER 05 / 筑下根基','让你的长处有所不同','六项根骨从零分配，每加一格消耗 1 点。也可以用预设分配 30 点。')+
+    $('creation-content').innerHTML=heading('CHAPTER 05 / 筑下根基','分配根骨','每格 1 点，预设分配 30 点。')+
       '<div class="creation-stat-layout">'+panel('基础素质','<div class="creation-stat-presets">'+Object.entries(builds).map(([id,{name:label}])=>'<button type="button" onclick="CreationUI.preset(\''+id+'\')">'+label+'</button>').join('')+'</div><p class="creation-stat-budget" id="stat-budget" role="status"></p>'+STAT_CONFIG.map(s=>'<div class="creation-stat"><div class="creation-stat-top"><label for="slider-'+s.key+'">'+s.label+'</label><div class="creation-stepper"><button type="button" id="stat-less-'+s.key+'" aria-label="减少'+s.label+'" onclick="CreationUI.nudge(\''+s.key+'\',-1)">−</button><output id="stat-val-'+s.key+'">'+p().baseStats[s.key]+'</output><button type="button" id="stat-more-'+s.key+'" aria-describedby="stat-budget stat-limit-'+s.key+'" aria-label="增加'+s.label+'" onclick="CreationUI.nudge(\''+s.key+'\',1)">＋</button></div></div><input id="slider-'+s.key+'" aria-describedby="stat-budget stat-limit-'+s.key+'" type="range" min="0" max="20" value="'+p().baseStats[s.key]+'" oninput="updateStat(\''+s.key+'\',Number(this.value))"><p>'+s.desc+' <span class="stat-limit" id="stat-limit-'+s.key+'"></span></p></div>').join(''))+
       panel('实力预览',realmSelectors()+'<div class="creation-perf-grid">'+Object.keys(PERF_STAT_LABELS).map(k=>'<div><span>'+PERF_STAT_LABELS[k]+'</span><strong id="perf-stat-'+k+'">'+p().performanceStats[k]+(k==='cr'?'%':'')+'</strong></div>').join('')+'</div><p class="creation-note">生命、斗气和攻防计入境界与种族倍率。「身强体健」增加10%生命，「精力充沛」增加10%斗气。</p>')+'</div>';
     syncStats();
@@ -387,14 +388,6 @@ var CreationUI=(function(){
       return label+' '+(basic[key]!==combat[key]?value(basic[key])+' → ':'')+value(combat[key]);
     }).join(' · ');
   }
-  function trainingChange(player,baseline,onlyChanges=false){
-    if(typeof CultivationCore==='undefined')return '';
-    const realm=CultivationCore.realmInfo(player.realm||player.initialRealm);
-    if(!realm.supported)return onlyChanges?'':'当前境界超出规则修炼范围，采用自由叙事成长。';
-    const progress=CultivationCore.trainingProgress(player),standard=CultivationCore.trainingProgress(baseline);
-    if(onlyChanges&&progress===standard)return '';
-    return '规则修炼 · 每次进展 '+(progress===standard?'':standard+' → ')+progress;
-  }
   function choiceEffect(entry){
     const player=p();
     const selected=entry.kind?player.traitIds.includes(entry.id):player.bodyId===entry.id;
@@ -402,7 +395,7 @@ var CreationUI=(function(){
     if(entry.id==='blood_debt')return '开场可暗访血仇来历';
     const without=entry.kind?{...player,traitIds:player.traitIds.filter(id=>id!==entry.id)}:{...player,bodyId:'ordinary'};
     const combat=combatChanges(player,without,true);
-    return [combat&&'战斗 · '+combat,trainingChange(player,without,true)].filter(Boolean).join(' · ');
+    return combat ? '战斗 · '+combat : '';
   }
   function effectSummary(){
     const effects=CreationRules.creationEffects?CreationRules.creationEffects(p()):{};
@@ -412,12 +405,11 @@ var CreationUI=(function(){
     const baseline={...p(),talents:[],fateId:'ordinary',bodyId:'ordinary',traitIds:[],customChoices:{}};
     const base=CreationRules.performance(baseline,RACES);
     const changes=Object.keys(base).filter(k=>stats[k]!==base[k]).map(k=>PERF_STAT_LABELS[k]+' '+base[k]+' → '+stats[k]);
-    const lines=['当前体质 · '+body,'已选特质 · '+traits,'生命 '+stats.hp+' · 斗气 '+stats.dp+' · 物攻 '+stats.pa,changes.join(' · ')||'面板与种族基础值一致',
+    const lines=['当前体质 · '+body,'已选特质 · '+traits,'生命 '+stats.hp+' · 斗气 '+stats.dp+' · 物攻 '+stats.pa,changes.join(' · '),
       effects.hasBloodDebt?'身负血仇，开局可隐去行踪调查。':''];
     const combat=combatChanges(p(),baseline);
-    if(combat)lines.push('独立战斗 · '+combat);
-    lines.push(trainingChange(p(),baseline));
-    return '<div class="creation-effect-summary" id="creation-effect-summary" role="status"><span class="creation-eyebrow">选择后的可见效果</span><div>'+lines.filter(Boolean).map((line,index)=>index===2?'<strong>'+esc(line)+'</strong>':'<p>'+esc(line)+'</p>').join('')+'</div></div>';
+    if(combat)lines.push('实战 · '+combat);
+    return '<div class="creation-effect-summary" id="creation-effect-summary" role="status"><span class="creation-eyebrow">当前属性</span><div>'+lines.filter(Boolean).map((line,index)=>index===2?'<strong>'+esc(line)+'</strong>':'<p>'+esc(line)+'</p>').join('')+'</div></div>';
   }
   // Each element has its own enamel palette and engraved linework in a 64 × 64 field.
   const spiritArt={
@@ -450,7 +442,7 @@ var CreationUI=(function(){
     const hint=CreationRules.hasAlchemy(p())?'已满足炼药所需的属性条件。':
       CreationRules.isAlchemy(p())?(attrs.includes('fire')?'勾选附木气，满足炼药身份条件。':'炼药身份需要火属性附木气。'):'';
     return '<aside class="creation-panel creation-attribute-panel"><span class="creation-eyebrow">斗气 · 灵性</span>'+spiritOrb()+
-      '<p class="creation-note">首选为主属性，第二属性消耗 10 点。再点可取消。</p>'+
+      '<p class="creation-note">首选为主属性，第二属性需 10 点。</p>'+
       '<div class="creation-attr-grid" role="group" aria-label="斗气主属性" tabindex="-1">'+
       DOUQI_ATTRS.filter(a=>CreationRules.allowedAttr(p(),a.id)).map(a=>'<button type="button" class="'+(attrs.includes(a.id)?'selected':'')+'" aria-pressed="'+attrs.includes(a.id)+'" onclick="CreationUI.attribute(\''+a.id+'\')">'+a.name+'</button>').join('')+'</div>'+
       '<button type="button" class="creation-alchemy-button" onclick="CreationUI.alchemy()">切换为火属性并附木气</button>'+
@@ -478,11 +470,11 @@ var CreationUI=(function(){
     const talentCards=TALENTS[tier.key].filter(t=>CreationRules.allowedTalent(p(),t.id))
       .map(t=>card(t.id,t.name,t.desc,tier.cost,p().talents.includes(t.id),'赋',"CreationUI.talent('"+t.id+"')"));
     const tabs=TALENT_TIERS.map(t=>'<button type="button" class="'+(tier.key===t.key?'active':'')+'" aria-pressed="'+(tier.key===t.key)+'" onclick="CreationUI.talentFilter(\''+t.key+'\')">'+t.label+'</button>');
-    $('creation-content').innerHTML=heading('CHAPTER 06 / 天赋初醒','听见体内的第一缕斗气','选择斗气属性，再搭配禀赋、体质与特质。')+
+    $('creation-content').innerHTML=heading('CHAPTER 06 / 天赋初醒','选择天赋与属性')+
       '<div class="creation-talent-layout"><section class="creation-panel"><div class="creation-section-heading"><h3>禀赋书卷</h3><span>'+talentCount()+' 项已选</span></div>'+
-      '<div class="creation-tabs">'+tabs.join('')+'</div><p class="creation-note">'+tier.label+' · 每项 '+tier.cost+' 点。未注明数值增益的条目用于角色叙事与经历。</p>'+
+      '<div class="creation-tabs">'+tabs.join('')+'</div>'+
       '<div class="creation-grid two">'+talentCards.join('')+'</div></section>'+attributePanel()+'</div>'+specialChoices()+
-      '<section class="creation-selected-bar"><span>已选禀赋</span>'+p().talents.map(id=>{const t=Object.values(TALENTS).flat().find(t=>t.id===id);return '<button type="button" onclick="CreationUI.talent(\''+id+'\')">'+esc(t?.name||id)+' ×</button>';}).join('')+(p().customChoices.talent?'<button type="button" onclick="CreationUI.clearCustom(\'talent\')">'+esc(p().customChoices.talent.name)+' ×</button>':'')+(talentCount()?'':'<small>可以不选天赋，依靠修习成长。</small>')+'</section>';
+      (talentCount()?'<section class="creation-selected-bar"><span>已选禀赋</span>'+p().talents.map(id=>{const t=Object.values(TALENTS).flat().find(t=>t.id===id);return '<button type="button" onclick="CreationUI.talent(\''+id+'\')">'+esc(t?.name||id)+' ×</button>';}).join('')+(p().customChoices.talent?'<button type="button" onclick="CreationUI.clearCustom(\'talent\')">'+esc(p().customChoices.talent.name)+' ×</button>':'')+'</section>':'');
   }
   function refreshConnection(){
     const hint=$('creation-connection');
@@ -507,11 +499,11 @@ var CreationUI=(function(){
     return '<p class="creation-note">'+esc(method+(player.buildModified?' · 已微调':''))+'</p>'+
       '<p class="creation-note">'+esc(benefits(player.identity,CreationRules.bonuses(player).gold))+'</p>'+
       (CreationRules.isAlchemy(player)?'<p class="creation-note">仅获入门知识。炼制还须核实灵魂、材料、药方与训练。</p>':'')+
-      '<p class="creation-note">'+esc([blood.purity,blood.awakening,blood.state,blood.limit].join(' · '))+'</p>'+
+      '<p class="creation-note">'+esc([blood.purity,blood.awakening,blood.state].join(' · '))+'</p>'+
       '<details class="creation-build-review"><summary>'+esc(summary)+'</summary>'+
       '<p>'+STAT_CONFIG.map((s,i)=>esc(s.label)+' '+values[i]).join(' · ')+'</p>'+
       '<p>天赋　'+esc(talents.join('、')||'未选择')+'</p>'+effectSummary()+
-      '<p class="creation-note">独立战斗按境界、装备与战斗风格另算基础值。种族生命、斗气、物攻与物防倍率分别作用于生命、斗气、攻击与防御，随后计算天赋、体质和特质。</p>'+
+
       '<div>'+[['bloodline','修改血脉'],['origin','修改出身'],['fate','修改命格'],['family','修改家世'],['opportunity','修改机缘'],['destiny','修改个人信息与难度'],['foundation','调整根基'],['talent','修改天赋与属性']].map(([id,label])=>
         '<button type="button" class="text-btn" onclick="CreationUI.go(\''+id+'\')">'+label+'</button>').join('')+'</div></details>';
   }
@@ -614,7 +606,7 @@ var CreationUI=(function(){
   }
   function results(){
     const query=mapQuery.trim(),places=CreationRules.places;
-    const hits=places.filter(x=>query?x.name.includes(query):x.scene===mapScene);
+    const hits=places.filter(x=>query?x.name.includes(query)||x.region?.includes(query):x.scene===mapScene);
     if(!hits.length)return '<p class="creation-note">没有匹配的地名，请换个关键词。</p>';
     const target=p().pendingLocation||p().startLocation;
     return '<small>'+(query?'全图匹配':'本图地点')+' · '+hits.length+'</small><div class="birth-list">'+hits.map(x=>
@@ -660,7 +652,7 @@ var CreationUI=(function(){
     });
     const region=data.scenes.find(s=>s.id===target.id);
     const zoom=(level,title)=>'<button type="button" class="text-btn" aria-pressed="'+(mapZoom===level)+'" onclick="CreationUI.showMap(\''+scene.id+'\','+level+')">'+title+'</button>';
-    return '<div class="creation-section-heading"><h3>选择出生点</h3><span>全图 '+data.nodes.length+' 处 · 选中后确认</span></div>'+
+    return '<div class="creation-section-heading"><h3>选择出生点</h3><span>全图 '+data.nodes.length+' 处</span></div>'+
       '<section class="birth-map"><div class="birth-tools"><select aria-label="切换地区地图" class="creation-input" onchange="CreationUI.showMap(this.value)">'+
       data.scenes.map(s=>'<option value="'+s.id+'"'+(s.id===scene.id?' selected':'')+'>'+esc(s.name)+'</option>').join('')+'</select>'+
       zoom(1,'全景')+zoom(2,'放大')+zoom(4,'细看')+'</div>'+
@@ -671,7 +663,7 @@ var CreationUI=(function(){
       '<div id="birth-viewport"><div id="creation-places" data-target="'+target.id+'" role="group" aria-label="'+esc(scene.name)+'出生地点地图" data-scene="'+scene.id+'" style="width:'+mapZoom*100+'%;aspect-ratio:'+(scene.width||data.worldWidth)+'/'+(scene.height||data.worldHeight)+'">'+
       '<img class="birth-atlas" alt="" draggable="false" onerror="CreationUI.atlasError(this)" src="'+scene.art+'">'+pins.join('')+'</div></div>')+
       '<div class="birth-info" aria-live="polite"><div id="birth-near"></div><div><span class="creation-eyebrow">'+(pending?'当前 · '+esc(place.name)+' → 待确认':'已选出生点')+' · '+esc(target.tag)+'</span>'+
-      '<h3>'+esc(target.name)+'</h3><p>'+esc(target.desc)+'</p><p>当地可做 · '+esc(target.options[0])+'</p></div><div>'+
+      '<h3>'+esc(target.name)+'</h3>'+(target.desc?'<p>'+esc(target.desc)+'</p>':'')+'</div><div>'+
       (region&&scene.id==='world'?'<button type="button" class="text-btn" onclick="CreationUI.showMap(\''+region.id+'\')">展开地区图 ↗</button>':'')+
       (scene.id!=='world'?'<button type="button" class="text-btn" onclick="CreationUI.showMap(\'world\')">返回大陆图</button>':'')+
       '<button type="button" class="creation-nav-btn'+(pending?' primary':'')+'" id="creation-confirm-place" onclick="CreationUI.confirmPlace()"'+(pending?'':' disabled')+'>'+
@@ -762,9 +754,10 @@ var CreationUI=(function(){
   }
   function bookResults(){
     const query=bookQuery.trim();
+    if(!query)return '';
     const people=CreationRules.lorePeople().filter(x=>x.aliases.some(s=>s.includes(query)));
     return people.map(x=>'<button type="button" class="text-btn" data-lore="'+esc(x.id)+'" onclick="CreationUI.editContact(-1,this.dataset.lore)">'+esc(x.name)+
-      (p().startContacts?.some(r=>r.loreId===x.id)?' · 编辑':'')+'</button>').join('')||'<p class="creation-note">未找到人物，可按别名搜索或自定人物。</p>';
+      (p().startContacts?.some(r=>r.loreId===x.id)?' · 编辑':'')+'</button>').join('')||'<p class="creation-note">未找到匹配的人物</p>';
   }
   function searchPeople(value){bookQuery=value;$('contact-book-results').innerHTML=bookResults();}
   function finishContactEdit(){
@@ -785,10 +778,8 @@ var CreationUI=(function(){
     }).join('')+'</select></label>';
     const kinds=CreationRules.isMinor(p())?['监护人','长辈旧交','亲眷',...CreationRules.contactKinds]:CreationRules.contactKinds;
     return '<section class="creation-custom"><form id="contact-editor" oninput="CreationUI.readContact(this)" onsubmit="event.preventDefault();CreationUI.saveContact(this)">'+
-      (who?'<p>'+esc(who.context)+'</p>'+
-        select('mode','世界书前史',[['canon','原著框架'],['free','自由演绎 · 本档设定']])+
-        select('period','前史时期',[['unknown','时期待核'],['early','原著早期']])+
-        '<p class="creation-note">原著框架须填写来历。仅早期有属地依据的人物可直接相识，如乌坦城的萧炎或青山镇的小医仙。其他人物请先保留为听闻或待确认。</p>':'')+
+      (who?select('mode','人物背景',[['canon','原著框架'],['free','自由演绎 · 本档设定']])+
+        select('period','前史时期',[['unknown','时期待核'],['early','原著早期']]):'')+
       field('name','姓名',20,who?'readonly':'required')+field('role','人物身份',40,'placeholder="如药铺伙计" required')+
       select('locationId','所在地或最后行踪',CreationRules.places.map(x=>[x.id,x.name+' · '+x.region]))+
       select('status','相识状态',CreationRules.contactStates)+
@@ -813,16 +804,16 @@ var CreationUI=(function(){
     }).join('');
     const summary=rows.map((r,i)=>{
       const index=i-Number(!!selected);
-      return '<article><strong>'+esc(r.name)+' · '+esc(r.status)+'</strong><p>'+esc(CreationRules.contactText(r,p().startLocation))+'</p>'+
+      return '<article><strong>'+esc(r.name)+'</strong><p>'+esc(CreationRules.contactText({...r,name:''},p().startLocation))+'</p>'+
         '<p>'+esc(CreationRules.contactAction(r,p().startLocation))+'</p><div class="contact-actions">'+
         (index>=0?'<button type="button" class="text-btn" onclick="CreationUI.editContact('+index+')">编辑</button>':'')+
         '<button type="button" class="text-btn" onclick="CreationUI.removeContact('+index+')">移除</button></div></article>';
     }).join('');
-    return '<div class="creation-section-heading"><h3>开局关系 · '+rows.length+' 人</h3><span>前史免费 · 不授予物资或技能</span></div>'+
-      '<div id="creation-relation-detail">'+(summary||'<p class="creation-note">独自启程。也可以添加故人，或留下待查的线索。</p>')+'</div>'+
-      '<div class="contact-actions"><button type="button" class="creation-nav-btn primary" id="add-contact" onclick="CreationUI.editContact()">＋ 常见关系或自定人物</button>'+
+    return '<div class="creation-section-heading"><h3>开局关系 · '+rows.length+' 人</h3></div>'+
+      (summary?'<div id="creation-relation-detail">'+summary+'</div>':'')+
+      '<div class="contact-actions"><button type="button" class="creation-nav-btn primary" id="add-contact" onclick="CreationUI.editContact()">＋ 添加人物</button>'+
       (contactUndo?'<button type="button" class="text-btn" onclick="CreationUI.undoContacts()">撤销上次修改</button>':'')+'</div>'+
-      '<details class="kit-options" id="contact-book"><summary>从世界书查找人物</summary><input class="creation-input" type="search" aria-label="搜索世界书人物" placeholder="按姓名或别名搜索" value="'+esc(bookQuery)+'" oninput="CreationUI.searchPeople(this.value)"><div id="contact-book-results" class="contact-actions">'+bookResults()+'</div></details>'+
+      '<details class="kit-options" id="contact-book"><summary>查找原著人物</summary><input class="creation-input" type="search" aria-label="搜索原著人物" placeholder="按姓名或别名搜索" value="'+esc(bookQuery)+'" oninput="CreationUI.searchPeople(this.value)"><div id="contact-book-results" class="contact-actions">'+bookResults()+'</div></details>'+
       contactEditor()+'<div class="creation-grid three" id="creation-relationships">'+sources+'</div>';
   }
   function scenarioChoices(){
@@ -839,10 +830,10 @@ var CreationUI=(function(){
     if(!choices.length)return '';
     const selected=p().creationScenarioId;
     return panel('选择剧本','<div class="creation-grid two" id="creation-scenarios">'+
-      card('original','原版人生','沿用当前开场与世界书。',null,!selected,'原',"CreationUI.selectScenario('')",'默认')+
+      card('original','原版人生','按所选的出身和地点开场。',null,!selected,'原',"CreationUI.selectScenario('')",'默认')+
       choices.map(s=>card(s.scenarioId,s.name,s.opening,null,selected===s.scenarioId,'卷',
-        "CreationUI.selectScenario('"+s.scenarioId+"')",'增加本人生专属世界书')).join('')+
-      '</div><p class="creation-note">剧本随本次人生保存，出生点、行囊和初始关系保持不变。</p>');
+        "CreationUI.selectScenario('"+s.scenarioId+"')",'')).join('')+
+      '</div>');
   }
   function departure(){
     const place=CreationRules.places.find(x=>x.id===p().startLocation),kit=CreationRules.kitFor(p());
@@ -853,10 +844,10 @@ var CreationUI=(function(){
     const draft=CreationRules.draftSummary(p()),opportunity=CreationRules.opportunityFor(p());
     const custom=CreationRules.customEntries(p()).map(row=>'<p class="creation-note">'+esc(CreationRules.customText(row))+'</p>').join('');
     const traits=(CreationRules.traitOptions||[]).filter(x=>p().traitIds.includes(x.id));
-    const validation=issues.length?'<div class="creation-validation" role="status">'+issues.map(i=>'<button type="button" data-error-chapter="'+esc(i.chapterId||chapterId(i.step))+'" onclick="CreationUI.go(this.dataset.errorChapter)">'+esc(i.message)+' →</button>').join('')+'</div>':'<p class="creation-ready">✓ 档案已就绪。已记录的前史将随本次人生保存，线索仍需查证。</p>';
-    const details='<dl class="creation-origin-summary"><div><dt>出生点</dt><dd>'+esc(place?.spot)+'</dd></div><div><dt>命格</dt><dd>'+esc(draft.fate+' · '+CreationRules.fateFor(p()).benefit)+'</dd></div><div><dt>家世</dt><dd>'+esc(draft.family)+'</dd></div><div><dt>机缘</dt><dd>'+esc(draft.opportunity+' · '+opportunity.direction)+'</dd></div><div><dt>体质</dt><dd>'+esc(draft.body)+'</dd></div><div><dt>特质</dt><dd>'+esc(traits.map(x=>x.name).join('、')||'无')+'</dd></div><div><dt>关系</dt><dd>'+esc(draft.relationship)+'</dd></div></dl>'+custom+'<details class="creation-opening-preview"><summary>预览本地开场与行动</summary><p>预览不会保存。联网时模型会按档案重写措辞和行动，保留地点、持有物、资格与关系阶段。</p><p>'+esc(opening.opening).replaceAll('\n','<br>')+'</p><ol>'+opening.options.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol></details>';
-    $('creation-content').innerHTML=heading('CHAPTER 09 / 山河待你','选一处地方，开始你的故事','确认出生点，核对境界、机缘与行囊。')+
-      '<div class="creation-callout" id="creation-connection" hidden><span>下方可预览开场。离线入场会正式保存，行动只填入草稿。</span><button type="button" class="text-btn" onclick="openConnectionSettings()">去配置</button></div>'+
+    const validation=issues.length?'<div class="creation-validation" role="status">'+issues.map(i=>'<button type="button" data-error-chapter="'+esc(i.chapterId||chapterId(i.step))+'" onclick="CreationUI.go(this.dataset.errorChapter)">'+esc(i.message)+' →</button>').join('')+'</div>':'';
+    const details='<dl class="creation-origin-summary"><div><dt>出生点</dt><dd>'+esc(place?.spot)+'</dd></div><div><dt>命格</dt><dd>'+esc(draft.fate+' · '+CreationRules.fateFor(p()).benefit)+'</dd></div><div><dt>家世</dt><dd>'+esc(draft.family)+'</dd></div><div><dt>机缘</dt><dd>'+esc(draft.opportunity+(opportunity.id==='none'?'':' · '+opportunity.direction))+'</dd></div><div><dt>体质</dt><dd>'+esc(draft.body)+'</dd></div><div><dt>特质</dt><dd>'+esc(traits.map(x=>x.name).join('、')||'无')+'</dd></div><div><dt>关系</dt><dd>'+esc(draft.relationship)+'</dd></div></dl>'+custom+'<details class="creation-opening-preview"><summary>预览离线开场</summary><p>'+esc(opening.opening).replaceAll('\n','<br>')+'</p><ol>'+opening.options.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol></details>';
+    $('creation-content').innerHTML=heading('CHAPTER 09 / 山河待你','启程准备')+
+      '<div class="creation-callout" id="creation-connection" hidden><span>模型未连接</span><button type="button" class="text-btn" onclick="openConnectionSettings()">设置连接</button></div>'+
       scenarioPanel(choices)+birthplace(place)+
       packing(kit)+
       contactPanel()+
@@ -1063,9 +1054,9 @@ var CreationUI=(function(){
   function configure(){
     RACES.forEach(r=>{const m=CreationRules.races[r.id];if(m){r.name=m.name;r.desc=m.desc;}});
     IDENTITIES.forEach(i=>{const m=CreationRules.identities[i.id];if(m){if(m.name)i.name=m.name;i.desc=m.desc;}});
-    const descriptions={c2:['博闻强记','剧情线索 · 容易记住所读内容，需先获得资料。'],n5:['危机直觉','剧情线索 · 有时察觉危险征兆。'],e1:['天火亲和','剧情线索 · 对火焰敏锐，未获得异火。'],e2:['先天道体','规则修炼进展 +30%。'],r6:['剑心通明','剧情线索 · 容易领会剑法要领。'],c1:['身强体健','游戏效果：生命上限增加10%。'],c4:['精力充沛','游戏效果：斗气上限增加10%。'],c5:['耐候体质','对冷热较耐受，仍需应对极端环境。'],c6:['夜间适应','更适应昏暗环境，无法看穿完全黑暗。'],c8:['强健抗病','体质较好，不代表免疫毒药或厄难毒体。'],n1:['斗气感知','修习感知的方法，范围随境界与训练成长。'],n8:['魔兽亲和','较擅长观察魔兽；合作取决于实力、习性与关系。'],r1:['控火悟性','较容易理解控火训练，不能跳过炼药资格与配方。'],r3:['飞行斗技研习','拥有相关求学线索；获得并修成斗技前不能低阶飞行。'],r8:['丹方研习','对药材配伍有兴趣，改良仍需知识与反复试验。']};
+    const descriptions={c2:['博闻强记','读过的东西不易忘。'],n5:['危机直觉','有时察觉危险征兆。'],e1:['天火亲和','对火焰的变化格外敏锐。'],r6:['剑心通明','容易领会剑法要领。'],c1:['身强体健','生命上限增加10%。'],c4:['精力充沛','斗气上限增加10%。'],c5:['耐候体质','对冷热较耐受，仍需应对极端环境。'],c6:['夜间适应','更适应昏暗环境，无法看穿完全黑暗。'],c8:['强健抗病','体质健壮，较少染病。'],n1:['斗气感知','修习感知的方法，范围随境界与训练成长。'],n8:['魔兽亲和','较擅长观察魔兽；合作取决于实力、习性与关系。'],r1:['控火悟性','擅长领会控火要领。'],r3:['飞行斗技研习','听说过飞行斗技的求学门路。'],r8:['丹方研习','对药材配伍有兴趣，改良仍需知识与反复试验。']};
     Object.values(TALENTS).flat().forEach(t=>{if(descriptions[t.id]){t.name=descriptions[t.id][0];t.desc=descriptions[t.id][1];}});
-    TALENTS.epic.push({id:'poison-body',name:'厄难毒体',desc:'毒力与失控风险并存。需要毒丹等条件处理，不默认免毒或已掌控。'},{id:'serpent-eyes',name:'碧蛇三花瞳',desc:'与蛇类相关的罕见瞳术。控制受目标与修行条件约束。'},{id:'bloodline-trace',name:'稀薄斗帝血脉',desc:'留下族裔线索与潜力，不自动提升到高阶境界。'});
+    TALENTS.epic.push({id:'poison-body',name:'厄难毒体',desc:'毒力强盛，失控时会反噬自身。'},{id:'serpent-eyes',name:'碧蛇三花瞳',desc:'与蛇类相关的罕见瞳术。控制受目标与修行条件约束。'},{id:'bloodline-trace',name:'稀薄斗帝血脉',desc:'血脉微弱，尚可循迹追查祖辈来历。'});
     TALENT_TIERS[0].label='素质';TALENT_TIERS[1].label='修习';TALENT_TIERS[2].label='悟性';TALENT_TIERS[3].label='禀异';TALENT_TIERS[4].label='传说';
   }
   configure();

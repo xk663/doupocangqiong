@@ -54,7 +54,7 @@ var FlameFusion = (() => {
         <title>${esc(names(model,g.members))} · ${g.status}</title>
         <path class="bond-hit" d="${d}"/><path class="bond-thread" d="${d}"/><path class="bond-stream" d="${d}"/></g>`;
     }).join('');
-    const nodes = Object.values(model.fires).map(f=>{
+    const nodes = Object.values(model.fires).filter(f=>ui.ranks.includes(f.rank)).map(f=>{
       const [x,y] = point(f.rank), active = ui.rank===f.rank, picked = ui.picks?.includes(f.rank);
       const flags = f.flags.join(''), state = f.borrowed ? '本场借火' : label(f);
       const info = `第${f.rank}位 ${f.name}，${state}${flags?'，曾'+flags:''}${picked?'，已选入组合':''}`;
@@ -73,7 +73,6 @@ var FlameFusion = (() => {
       <div class="bond-dial${ui.names?' as-list':''}" role="group" aria-label="按排名选择异火">
         ${ui.names?'':`<svg viewBox="0 0 600 600" aria-hidden="true">${engravings()}${links}</svg>`}${nodes}
       </div>
-      <div class="bond-legend"><span>○ 未知</span><span>闻 / 迹　线索</span><span>触 / 试　接触中</span><span>◆ 已收服</span><span>败 / 失　曾失败或失去</span></div>
     </section>`;
   }
   function history(model,events) {
@@ -85,7 +84,7 @@ var FlameFusion = (() => {
   }
   function groups(model,ui,board) {
     const shown = model.groups.filter(g=>board || g.members.includes(ui.rank) || g.key===ui.picks?.join('-'));
-    if (!shown.length) return '<p class="fire-empty">还没有相关经历。正文证实此生合火成功后，阵盘会留下连线。</p>';
+    if (!shown.length) return '';
     shown.sort((a,b)=>Number(b.members.includes(ui.rank))-Number(a.members.includes(ui.rank)));
     return shown.map(g=>{
       const here = g.members.includes(ui.rank);
@@ -109,15 +108,14 @@ var FlameFusion = (() => {
           <h2>${esc(f.name)}</h2><span>${esc(f.borrowed?'本场借火':f.form)}${f.holder?' · '+esc(f.holder):''}</span></div>
         </div>
         <div class="fire-actions">
-          <button id="bond-pick" aria-pressed="${picked}" onclick="FlameUI.pick(${f.rank})">${picked?'移出组合':'加入组合'}</button>
-          <button onclick="FlameUI.openNode('lore')">查看详情</button>
-          <button onclick="FlameUI.openNode('fusion')">进入融合 ↗</button>
+          <button id="bond-pick" ${ui.discovered.includes(f.rank)?'':'disabled'} aria-pressed="${picked}" onclick="FlameUI.pick(${f.rank})">${picked?'移出组合':'加入组合'}</button>
+          <button onclick="FlameUI.openNode('trail')">查看详情</button>
+          ${ui.discovered.includes(f.rank)?`<button onclick="FlameUI.openNode('fusion')">融合 ↗</button>`:''}
         </div>
-        <div class="bond-tray" aria-live="polite">${ui.picks.length?'已选 '+ui.picks.length+' 种　'+esc(names(model,ui.picks)):'点选阵中异火，加入两种或更多火种即可研究。'}</div>
-        <section class="fire-section"><h3>合火纪事 <small>${model.groups.filter(g=>g.link).length} 组成功</small></h3>
-          ${groups(model,ui,true)}
-        </section>
-        <p class="bond-foot">帝炎居中代表榜首，集齐其余异火也不会自动获得。多火合招共用一个交点，点按连线可查原文。</p>
+        <div class="bond-tray" aria-live="polite">${ui.picks.length?'已选 '+ui.picks.length+' 种　'+esc(names(model,ui.picks)):'尚未选择火种'}</div>
+        ${model.groups.length?`<section class="fire-section"><h3>合火纪事 <small>${model.groups.filter(g=>g.link).length} 组成功</small></h3>
+          ${groups(model,ui,true)}</section>`:''}
+
       </aside>
     </div>`;
   }
@@ -139,11 +137,11 @@ var FlameFusion = (() => {
     const world = typeof WorldState==='undefined' ? {} : WorldState;
     const sample = FlameRefinement.assess(selected[0],player,world);
     const checks = sample.checks.filter(c=>['斗气境界','灵魂境界','已学法门','肉身','经脉','灵魂状态','炼化环境','护法'].includes(c.name));
-    const gaps = selected.filter(f=>!f.usable).map(f=>f.name+'的形态或调用权').concat(checks.filter(c=>c.tone==='unknown').map(c=>c.name));
+    const gaps = selected.filter(f=>!f.usable).map(f=>f.name+'能否调动').concat(checks.filter(c=>c.tone==='unknown').map(c=>c.name));
     const cautions = checks.filter(c=>c.tone==='danger').map(c=>c.detail);
     const notes = [];
     if (selected.some(f=>f.blocked)) notes.push('有火种暂时无法调动，先核实控制状态。');
-    if (selected.length < 2) notes.push('合火需要两种不同的火种。单火可先查资料。');
+    if (selected.length < 2) notes.push('还需选择一种火种。');
     if (selected.some(f=>f.borrowed)) notes.push('借火仅限本场获准的融合，须先核实许可仍然有效。');
     if (selected.some(f=>f.rank===18)) notes.push('风怒龙炎随风卷扩散，需评估卷入另一火后能否及时截断火路。');
     if (selected.some(f=>f.rank===21)) notes.push('阴阳双炎须分辨生机与毁灭两种力量，不能预设阳火会消解另一火的反噬。');
@@ -153,23 +151,24 @@ var FlameFusion = (() => {
     if (selected.some(f=>f.rank===11)) notes.push('骨灵冷火寒热并存，分神驾驭另一火时须核实能否持续护持。');
     if (selected.some(f=>f.rank===3)) notes.push('净莲妖火能制造幻境，需先排除另一火只是幻象的可能。');
     if (cautions.length) notes.push('已有负担 · '+cautions.join('、')+'。先评估是否需要休养。');
-    notes.push('同时控火会分散心神，火性相冲可能反噬经脉。先核实隔火与中止办法，榜次无法说明相性。');
+    if(selected.length>1)notes.push('同时控火会分散心神，火性相冲可能反噬经脉。先核实隔火与中止办法。');
     return {model,selected,checks,gaps,notes,canTry,canCultivate};
   }
   function status(f) {
     return [f.form,f.borrowed?'本场获准借火':label(f),f.holder && '持有者 '+f.holder,
-      f.blocked || (f.usable?'可调动，须复核条件':f.granted?'许可不含融合':f.reason||'调用权待核实'),f.gift && '另有火类技能记录，来源可能为礼包'].filter(Boolean).join(' · ');
+      f.blocked || (f.usable?'可调动，须复核条件':f.granted?'许可不含融合':f.reason||'能否调动待核实'),f.gift && '另有火系招式'].filter(Boolean).join(' · ');
   }
   function methodText(m) {
-    return [m.inherited && '创角天赋 · 焚决传承（可修炼并探索吞噬进化）',m.skill && '已有功法记录',
-      m.manual && '行囊有相关资料',m.practiced?'正文已证实修炼':m.learned?'已习得，修炼经过待查':'尚无习得实证',
-      '当前品阶 · '+(m.grade||'未知')].filter(Boolean).join('　');
+    return [m.inherited && '焚诀传承',m.manual && '持有秘籍',
+      m.practiced?'已修炼':m.learned?'已习得':'',m.grade && '品阶 · '+m.grade].filter(Boolean).join('　');
+
   }
   const action = id => `<button data-action="${id}" onclick="FlameUI.draft('bond','${id}')">${intents[id][0]} ↗</button>`;
   function panel(ui) {
     const {model,selected,checks,gaps,notes,canTry,canCultivate} = plan(ui);
     const method = model.method, picks = selected.map(f=>f.rank);
-    const candidates = Object.values(model.fires).filter(f=>!picks.includes(f.rank));
+    const records = groups(model,ui,false);
+    const candidates = Object.values(model.fires).filter(f=>ui.discovered.includes(f.rank)&&!picks.includes(f.rank));
     const past = model.rows.filter(e=>e.kind==='swallow' || e.kind==='fenjue');
     return `<section class="fire-section bond-lab">
       <h3>异火融合 <small>已选 ${selected.length} 种</small></h3>
@@ -182,38 +181,29 @@ var FlameFusion = (() => {
       ${selected.map(f=>`<div class="bond-member"><div><strong>${esc(f.name)}</strong>
         <button aria-label="移除${esc(f.name)}" onclick="FlameUI.pick(${f.rank})">移除 ×</button></div>
         <small>${esc(status(f))}</small>
-        <p>${esc(f.proof?.evidence || '暂无此生掌控依据。')}</p>
-        <details><summary>${f.sourceType==='user-supplement'?'项目补充':'原著参考'} · 火性与风险</summary>
-        <p>${esc(FlameArchive[f.rank].power)}</p></details></div>`).join('')}
+        ${f.proof?.evidence?`<p>${esc(f.proof.evidence)}</p>`:''}
+        </div>`).join('')}
       <details><summary>功法、身体、灵魂与环境</summary>
       <dl class="fire-conditions">${checks.map(c=>`<div><dt>${c.name}</dt><dd>${esc(c.status)} · ${esc(c.detail)}</dd></div>`).join('')}</dl></details>
-      <p>${esc(notes.join(''))}</p>
+      ${notes.length?`<p>${esc(notes.join(''))}</p>`:''}
       ${gaps.length?`<p class="fire-note">待核实　${esc(gaps.join('、'))}</p>`:''}
-      <div class="fire-actions">${action('coexist')}${canTry?action('attempt'):''}${action('lotus')}<small>仅拟定聊天草稿</small></div>
-      ${canTry?'':'<p class="fire-note">两种以上火种的形态和调用权有据可查后，才能拟定实际尝试。</p>'}
-      <details class="fire-reference"><summary>原著参考 · 佛怒火莲与合火</summary>
-        <p>佛怒火莲有不同配火与规模，需分别研究控火次序、凝形与负担。可参看第 261、270、608、1397 章。九幽金祖火与火山石焰曾由炎烬融合使用（第 1584 章），此生需另行验证。</p>
-      </details>
+      <div class="fire-actions">${action('coexist')}${canTry?action('attempt'):''}${GameState.player.skills?.some(s=>s.name==='佛怒火莲')?action('lotus'):''}</div>
     </section>
-    <section class="fire-section"><h3>此生合火经历</h3>${groups(model,ui,false)}</section>
-    <section class="fire-section bond-method">
-      <h3>焚诀 <small>亦作焚决</small></h3><p>${esc(methodText(method))}</p>
-      <p class="fire-note">${method.learned || method.inherited?'已炼化的火种能否共存？运转功法后，经脉与魂力是否足以承受下一步？':'可先查传承与篇章，也可研究其他控火方法。'}收服与吞噬分开记载，进化须有正文实证。</p>
+    ${records?`<section class="fire-section"><h3>合火经历</h3>${records}</section>`:''}
+    ${method.inherited||method.manual||method.learned||past.length?`<section class="fire-section bond-method">
+      <h3>焚诀</h3><p>${esc(methodText(method))}</p>
       <div class="fire-actions">${canCultivate?['digest','steady','evolve'].map(action).join(''):action('source')}</div>
-      ${past.length?history(model,past):'<p class="fire-empty">尚未记录吞噬或焚诀进展。</p>'}
-    </section>`;
+      ${past.length?history(model,past):''}
+    </section>`:''}`;
   }
   function draft(ui,id) {
     const {model,selected,checks,gaps,notes,canTry,canCultivate} = plan(ui);
     if (!Object.hasOwn(intents,id) || !selected.length || (id==='attempt' && !canTry) ||
         (['digest','steady','evolve'].includes(id) && !canCultivate)) return '';
-    const paired = model.groups.find(g=>g.key===selected.map(f=>f.rank).join('-'))?.events.at(-1);
-    return ['【异火行动 · '+intents[id][0]+'】',intents[id][1],
-      ...selected.map(f=>f.name+'　'+status(f)+(f.proof?'。依据「'+f.proof.evidence+'」':'')),
-      paired && '上次记录（'+FlameBonds.labels[paired.result]+'）「'+paired.evidence+'」',
-      '焚诀　'+methodText(model.method),...checks.filter(c=>c.tone!=='unknown').map(c=>c.name+'　'+(c.status==='已有记录'?c.detail:c.status)),
-      gaps.length && '待核实　'+gaps.join('、'),'风险　'+notes.join(''),
-      '只依据此生实际经过，允许中断、失败和代价。不要预设永久合并、吞噬本源、习得斗技或功法进化。'].filter(Boolean).join('\n');
+    const goal={coexist:'研究如何让两股火焰各行其道，先不引火。',attempt:'先备好退路，再试着引出两缕火焰，稍有不稳就撤火。',
+      lotus:'琢磨如何分火、控火，再凝成火莲。',source:'打听焚诀的来历。',digest:'试着运转焚诀，逐一吞噬火种。',
+      steady:'运转焚诀，稳住体内的火种。',evolve:'运转焚诀，试探功法的瓶颈。'};
+    return '【'+intents[id][0]+' · '+selected.map(f=>f.name).join('、')+'】\n我想'+goal[id];
   }
   function bind(editor,ui,id) {
     if (!['attempt','digest','steady','evolve'].includes(id)) return;

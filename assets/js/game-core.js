@@ -82,6 +82,10 @@ async function rewindToSnapshot(sid) {
     var restored = TavernCore.clone(active); restored.messages = TavernCore.clone(snap.messages); restored.variables = TavernCore.clone(snap.variables); restored.updatedAt = Date.now();restored.battle=snap.battle?TavernCore.clone(snap.battle):null;
     restored.playerState=TavernCore.clone(snap.player);if(!restored.playerState.lifeId&&GameState.player.lifeId)restored.playerState.lifeId=GameState.player.lifeId;
     restored.memoryTable=TavernCore.clone(snap.memoryTable||{});restored.loreEffects=TavernCore.clone(snap.loreEffects||[]);restored.pendingBattleSkills=TavernCore.clone(snap.pendingBattleSkills||[]);
+    if(snap.variableLocks?.length)restored.variableLocks=TavernCore.clone(snap.variableLocks);
+    else delete restored.variableLocks;
+    if(snap.variableHistory?.length)restored.variableHistory=TavernCore.clone(snap.variableHistory);
+    else delete restored.variableHistory;
     restored.openWorldState=TavernCore.clone(snap.openWorldState||{});
     const points = TimeRewind.snapshots.slice(0,TimeRewind.snapshots.indexOf(snap) + 1);
     const owner = GameState.player;
@@ -100,6 +104,7 @@ async function rewindToSnapshot(sid) {
     GameStore.apply({player:TavernCore.clone(restored.playerState)});
     GameStore.restoreWorld(snap);
     TimeRewind.snapshots = points;
+    if(typeof StoryAssist!=='undefined')StoryAssist.invalidate(restored);
     if(typeof FlameUI!=='undefined') FlameUI.refreshActive?.();
     if(typeof FlameLinks!=='undefined') FlameLinks.refresh();
     if(typeof WorldMapBridge!=='undefined')WorldMapBridge.clearProposal();
@@ -288,7 +293,7 @@ async function switchGameView(viewId, btn) {
   if(typeof FeatureRuntime!=='undefined'){
     var feature = FeatureRuntime.forView(viewId);
     // Keep ordinary chat navigation synchronous; older draft actions rely on it.
-    if(feature || viewId==='personnel'){
+    if(feature || viewId==='personnel' || viewId==='summary'){
       try { await FeatureRuntime.ensureView(viewId); }
       catch(error){if(revision===gameViewRevision)showToast(error.message+'；再次点击可重试','error');return false;}
       if(revision!==gameViewRevision)return false;
@@ -542,7 +547,7 @@ async function startGame() {
     StudioState=session.StudioState;QuestSystem=session.QuestSystem;TimeRewind.snapshots=[];
     if(typeof WorldMapBridge!=='undefined')WorldMapBridge.ensure();
     addHistory('从'+WorldState.specificSpot+'启程，以'+getIdentityName()+'的身份踏入斗气大陆。');
-    addHistory('初始盘缠：'+Economy.gold+'金币。随身物资以所选行囊为准。');
+    addHistory('初始盘缠：'+Economy.gold+'金币。');
     const fate=CreationRules.fateFor(p);
     if(fate.action){
       p.fateProgress='未查';
@@ -599,6 +604,8 @@ function buildCharacterIntro() {
     '行囊方案：'+(kit?kit.name:'旧存档物资');
 }
 
+const openingInstruction='请按档案与开场线索，以第二人称写200—300字开场和三个可行行动。保持地点、物品、技能资格与待确认关系，不赠送资源，不改变开局事实。';
+
 async function generateOpeningScene(creating=false,newBook) {
   if (creating && (tavernState.isLoading || !db || tavernState.isSending)) throw Error('聊天尚未就绪');
   if (tavernState.isLoading || !db) { showToast('聊天数据库仍在加载，请稍后重试', 'error'); return; }
@@ -649,10 +656,9 @@ async function generateOpeningScene(creating=false,newBook) {
   if (creating) {
     CreationUI.reset();
     if(typeof WorldMapBridge!=='undefined')WorldMapBridge.clearProposal();
-    if(mirrored)showToast('档案已落笔，新的旅程开始了','success');
   }
   renderTavernSessionList(); renderTavernMessages();
-  if (!offline) await runTavernTurn('请按档案与开场线索，以第二人称写200—300字开场和三个可行行动。保持地点、物品、技能资格与待确认关系，不赠送资源，不改变开局事实。',false);
+  if (!offline) await runTavernTurn(openingInstruction,false);
   return true;
 }
 
@@ -705,7 +711,7 @@ async function continueGame() {
   }
   showView('view-game');GameState.phase='game';initGameWorld();saveToLocalStorage();
   var greeting = document.querySelector('#game-view-tavern .tavern-heading p');
-  if (greeting) greeting.textContent = '欢迎回来，' + GameState.player.name;
+  if (greeting) greeting.textContent = WorldState.specificSpot || WorldState.location || '';
 }
 
 // ==============================
@@ -733,7 +739,7 @@ function openTimeRewind() {
   var snaps = (TimeRewind.snapshots || []).filter(function(s) { return s.chatId === tavernState.activeChatId; });
   if (snaps.length === 0) { showToast('暂无回溯记录，请先进行对话', 'info'); return; }
   var html = '<h3 style="margin-bottom:12px;">⏪ 时空回溯</h3>';
-  html += '<p style="font-size:11px;color:var(--text-muted);margin-bottom:12px;">选择要回到的回合，变量和聊天内容将一并回溯</p>';
+  html += '<p style="font-size:11px;color:var(--text-muted);margin-bottom:12px;">回溯会撤销所选回合之后的对话和进度。</p>';
   snaps.slice().reverse().forEach(function(s, i) {
     html += '<div class="settings-card" style="padding:10px 14px;margin-bottom:6px;cursor:pointer;" onclick="if(confirm(\'确认回溯当前会话到所选回合？\')){closeAllModals();rewindToSnapshot(' + TavernCore.handlerArg(s.id) + ');}">' +
       '<span style="color:var(--text-primary);">📸 回合 #' + (snaps.length - i) + '</span>' +
@@ -769,7 +775,7 @@ function buildWorldMap() {
   if(!container||GameState.phase!=='game')return;
   if(typeof WorldMapUI==='undefined')return;
   // MapView marks the container itself. Replacing its children would detach the cached renderer.
-  if(!container.classList.contains('world-map-root'))container.innerHTML='<div class="empty-state map-skeleton" role="status"><span class="empty-state-glyph" aria-hidden="true">图</span><p class="empty-state-title">山河尚未展开</p><p class="empty-state-text">正在载入舆图…</p></div>';
+  if(!container.classList.contains('world-map-root'))container.innerHTML='<div class="empty-state map-skeleton" role="status"><p class="empty-state-text">正在加载地图…</p></div>';
   return WorldMapUI.mount(container).catch(function(e){showToast('地图未能展开：'+e.message,'error');});
 }
 
@@ -1164,75 +1170,59 @@ function renderSettingsTab(key) {
 var PROTOCOL_DEFAULTS = {
   statusBar: {
     name: '时空状态栏',
-    desc: '记录场景时空与跨场景跳转，保持正文中的时间地点连续',
+    desc: '记录当前时间、地点与天气变化。',
     alwaysOn: true,
-    content: '【Mortal 时空状态栏规则】\n本规则由运行时注入，约束每轮正文开头的时间地点状态栏与正文内时间/地点跨越标记，优先级高于正文预设中的任何旧有状态栏或环境描述规则。\n\n⸻ 运行时时空基准\n当前时间：${current_time}\n当前地点：${current_location}\n当前季节：${season}\n当前天气：${weather}\n当前空间层级：${space_layer}\n当前时间线：${timeline}\n\n信息边界：状态栏只显示当前视角能够确认的时空与环境事实；隐匿强者、未发现势力、远处战斗和未证实传闻不得提前显示。\n\n⸻ 一、状态栏出现条件与顺序\n场景开始、时间地点变化、空间层级变化或重要状态变化时，输出唯一的 <ui_sys> 状态栏；同一场景的短回应可沿用已知状态，不重复完整状态栏。若本轮输出状态栏，它必须位于 <content> 之前且不得出现在 <content> 内部。顺序按场景分派：\n· 普通回合：<ui_sys> → <content> → <branches>\n· 战斗回合：<ui_sys> → <content> → <battle> 或战斗结算块\n· 双修回合：<ui_sys> → <content> → <dual_cultivation>\n<ui_sys> 之前禁止出现任何文字，包括解释、标题、Markdown、思维链、剧情注释或空白行。\n\n⸻ 二、状态栏格式\n直接输出 HTML，禁止用 Markdown 代码块包裹。\n${time_format_rule}\n时间后只允许直接换行 <br>，禁止追加"（十分钟后）""（半炷香后）"等相对时间括号。\n<ui_sys> 只表开场时空，不提前透露本轮结束时的最终时间。\n本轮最终时间：正文内无跨越 → 取开头 <ui_sys>；有跨越 → 取最后一个有效 <scene_checkpoint>。\n\n固定模板：\n<ui_sys><ti>⏳</ti> ${time_format_example}<br><li>📍</li> {Location} · {Specific Spot}<br><sl>🌀</sl> {Space layer}<br><tl>🧭</tl> {Timeline}<br><we>🌤️</we> {Weather description}<br><ei>👁️</ei> <env>{Environment description}</env><warn>⚠️ 预警：{仅剧情已进入明确危险阶段时显示此行，日常/温馨/NSFW 场景中隐藏}</warn></ui_sys>\n\n⸻ 三、scene_checkpoint 时间地点跨越\n<scene_checkpoint> 仅允许出现在 <content> 内部，是时间地点同步锚点而非装饰分隔线。\n触发条件：新绝对时间 / 跨地点 / 闭关结束 / 入夜天明 / 抵达新场景 / 等待结束。\n属性约束：\n· data-time：必须与 <ui_sys> 使用相同的绝对时间格式（${time_format_example}）\n· data-location：跨越后的当前地点（仅变时间也须重复地点）\n· data-weather：可选，仅天气明确变化时书写\n正文标签：优先非数值标签（"招式初成""抵达坊市""闭关结束"），禁止手写 data-delta 或计算括号。Mortal 按相邻锚点自动附加"X分钟后""X日后"等耗时。\n若标签中出现相对时长（"十五分钟后"等），必须等于从上一锚点（<ui_sys> 或上一 <scene_checkpoint>）到当前的总耗时；不确定时改写为非数值标签。\n多段耗时须各自输出独立 checkpoint。例如 08:20 开场，08:35 修炼结束，08:50 飞行抵达，必须先输出 08:35 checkpoint 再输出 08:50 checkpoint，不可省略中间锚点。\n以下不算时间锚点：<div class="mortal-prose-break">（仅视觉转场）、<cultivation_card>、段落内"三日后"等散落文字。最终时空取最后一个有效 checkpoint。\n\n模板：\n<scene_checkpoint data-time="${time_format_example}" data-location="{Location} · {Specific Spot}" data-weather="{Weather description}">抵达坊市</scene_checkpoint>'
+    content: '【场景】${current_time}｜${current_location}｜${weather}\n' +
+      '初入场景时在正文前写一行 <ui_sys>时间｜地点｜天气</ui_sys>，原地交谈无需重复。' +
+      '赶路、闭关等发生转场时，在正文相应位置写 <scene_checkpoint data-time="YYYY年MM月DD日 HH:mm" data-location="地点" data-weather="天气">转场</scene_checkpoint>。' +
+      '时间沿用上方格式，路程与耗时相称。只写眼前可知的情况。'
   },
   semantic: {
-    name: '灵动正文呈现',
-    desc: '让叙述中的人物、功法、斗技与重要名物保持清晰呈现',
+    name: '正文润色呈现',
+    desc: '突出人物对话、功法、斗技与重要名物。',
     alwaysOn: false,
-    content: '## 灵动正文·语义渲染版\n\n直接在正文中输出可渲染 HTML。禁止用 Markdown 代码块包裹。\n\n本条目的目标不是给文字随意上色，而是用少量语义 HTML 帮前端识别正文结构；最终颜色、纹理、昼夜模式、字体层级全部由前端 `.mortal-prose-*` 样式控制。\n\n若外层格式要求正文包在 `<content>...</content>` 内，本条仍然生效：所有语义 HTML 都写在 `<content>` 内。`<branches>`、`<battle>`、`<dual_cultivation>`、状态栏 `<ui_sys>` 和修炼结算占位符 `<cultivation_card>` 不使用灵动正文语义标签。\n\n### 总体审美\n- 风格必须清雅、克制、沉浸，有玉简批注、竹简留痕、卷轴正文之感。\n- 不要锐利、黑暗、戏剧化、霓虹、重阴影、强闪光。\n- 普通叙事仍以自然段为主，不要把每句话都包装成视觉块。\n- 语义标签服务叙事节奏，不服务炫技。\n\n### 角色与说话人锁定规则\n这是最高优先级规则，用于防止玩家台词被 NPC 抢走。\n- B1 是旧存档中的玩家实体 ID；新角色优先使用当前存档登记的玩家实体 ID。\n- C1、C2、C13 等 C* 仅是旧存档 NPC ID，不能据此猜测身份。\n- 语义标签只负责呈现，不负责新增世界事实、改变人物关系或授予未被正文确认的功法、斗技、异火。\n- `<user>` 输入、玩家选择、玩家行动、玩家台词、B1 发言，全部归属于 B1/"你"。\n- 不得把 B1/user 的台词、动作、心理改写成任何 NPC 的行为。\n- 模型不得为了满足 NPC 对话块规则，把玩家发言改派给 NPC。\n- NPC 台词规则只适用于 `C*` 或明确为 NPC 的角色，不适用于 B1/user。\n- 如果玩家台词需要写入正文，默认使用普通段落：`<p>你低声道："我好饿。"</p>`。\n- 一旦原始输入已指定说话者 ID，输出时必须保留说话归属；可以润色语气，但不得更换说话人。\n- `data-character-id` 必须与说话人一致：B1 的话不能写 `data-character-id="C1"`，C1 的话不能写 `data-character-id="B1"`。\n\n### 强制生效规则\n- 本条启用后，正文可以保留普通段落；仅在转场、完整台词、关键名物或需要强调的瞬间使用语义钩子。\n- 不按字数硬性凑标签数量，避免格式挤压叙事和增加无效 Token。\n- 凡是 NPC 直接台词（中文引号中的 NPC 发言）都必须使用 `<blockquote class="mortal-prose-dialogue-block" data-speaker="某称呼" data-tone="calm"><p>"……"</p></blockquote>` 独立成块。\n- `mortal-prose-dialogue` 仅用于非完整台词的小型语义片段。\n- 玩家角色/第二人称"你"的动作、台词、心理不要专门加样式。\n- 玩家台词不得被转写为 NPC 台词。\n- 出现时间、地点、回忆、气氛换段等转场时，必须用 `<div class="mortal-prose-break" data-kind="time">...</div>`、`data-kind="place"` 或 `data-kind="breath"`，不要裸写装饰分隔行。\n- 重要地点、宗门、境界、功法、法器、预兆首次或关键出现时，至少选择 1-3 处使用 `mortal-prose-term`。\n- NPC 的心声、克制情绪、异常直觉、玉简式批注，用 `mortal-prose-thought` 或 `mortal-prose-aside`。\n- 每轮回复只允许一个 `<content>...</content>` 正文外壳。\n- `<cultivation_card>` 是独立运行时组件；若判定本轮适用必须按该规则原样输出。\n- 角色释放功法/斗技/神通时，关键技能名用 `<span class="mortal-prose-term" data-kind="spell">斗技名</span>` 或 `data-kind="skill"`。\n- 技能发动、禁制响应、斗气共振、判定成功等瞬间，可少量使用 `<div class="mortal-prose-focus" data-kind="spell">斗技名</div>` 或 `data-kind="omen"`（每轮最多 0-2 次）。\n- 古篆、碑文、玉简口诀等可读线索，优先使用 `<section class="mortal-prose-block" data-kind="jade"><p>……</p></section>`。\n- 获得、确认、鉴定关键物品/功法/线索时，可输出札记：`<aside class="mortal-prose-aside" data-kind="scroll"><p><span class="mortal-prose-term" data-kind="item">物品名</span>：关键信息。</p></aside>`（每轮最多 1-2 个）。\n\n### 绝对禁止\n- 禁止输出任何 inline style，例如 `style="color:red"`。\n- 禁止输出 `<style>`、`<script>`、事件属性、复杂表格、SVG、canvas。\n- 禁止写颜色、背景、阴影、边框、字号等 CSS。\n- 禁止为了装饰而包裹 user 的行动、对话、心理。\n- 禁止把 B1/user 的发言转移给 C1、C2、C13 或任何 NPC。\n- 禁止为满足 NPC 台词格式而伪造 NPC 发言。\n- NPC 人名本身不要加样式；称呼、身份、地点、法器、功法、境界可以按规则使用语义标签。\n- 不要改写、替换或包裹状态栏、推进选项、战斗标签、双修触发标签、修炼结算占位符。\n\n### 可用语义 HTML\n1. 普通正文：`<p>正文</p>`\n2. NPC 对话块：`<blockquote class="mortal-prose-dialogue-block" data-speaker="称呼" data-tone="calm"><p>"台词"</p></blockquote>`\n3. 玩家台词默认：`<p>你低声道："台词"</p>`\n4. 内联心声：`<span class="mortal-prose-thought" data-tone="observe">（……）</span>`\n5. 关键名物：`<span class="mortal-prose-term" data-kind="item">名物</span>` — data-kind: item/place/spell/skill/realm/omen/sect\n6. 技能名：`<span class="mortal-prose-term" data-kind="spell">斗技名</span>`\n7. 焦点停顿：`<div class="mortal-prose-focus" data-kind="omen">……</div>`（每轮 0-2 次）\n8. 场景块：`<section class="mortal-prose-block" data-kind="scene/jade/bamboo"><p>……</p></section>`\n9. 卷轴批注：`<aside class="mortal-prose-aside" data-kind="scroll/seal"><p>……</p></aside>`\n10. 转场：`<div class="mortal-prose-break" data-kind="time/place/breath">……</div>`\n\n### data-tone 建议\ncalm/warm/wary/austere/mist/omen/spirit/injury\n\n### 输出示例\n<content>\n<section class="mortal-prose-block" data-kind="scene"><p>雾气贴着山路缓缓流动，远处竹叶上的水珠被晨光压成一线淡金。</p></section>\n<p>你沿着石阶往上，指尖掠过一截湿冷的青苔，忽然察觉袖中那枚 <span class="mortal-prose-term" data-kind="item">残玉符</span> 微微一热。老药农抬手一引，<span class="mortal-prose-term" data-kind="spell">青木回春诀</span> 的灵光在指间一闪而过。</p>\n<section class="mortal-prose-block" data-kind="jade"><p>石壁上浮出一行古篆：水不惊蝉，蝉自渡渊。</p></section>\n<aside class="mortal-prose-aside" data-kind="scroll"><p><span class="mortal-prose-term" data-kind="item">残玉符</span>：符中残留一缕木属性斗气余韵，似可引开山雾。</p></aside>\n<div class="mortal-prose-focus" data-kind="omen">禁制认出了这枚残符</div>\n<blockquote class="mortal-prose-dialogue-block" data-speaker="老药农" data-tone="wary"><p>"这条路不好走，若真要进山，先把风向看清。"</p></blockquote>\n<aside class="mortal-prose-thought" data-tone="observe"><p>这股灵气来得太细，似有人在远处拨动了一根弦。</p></aside>\n<div class="mortal-prose-break" data-kind="place">竹林深处</div>\n</content>\n\n### 输出前自检\n- 历史正文若呈纯文本只代表为节省 token 已剥离 HTML；本轮仍必须重新生成 `<content>` 与 `mortal-prose-*` 语义标签。\n- 只在转场、完整台词、关键名物或需要强调的瞬间使用语义钩子，不为凑数量增加标签。\n- 若出现 NPC 完整直接台词，每一句都必须使用 `mortal-prose-dialogue-block`。\n- 若出现 B1/user/玩家台词，必须核对其仍归属于玩家/"你"，不得写成任何 `C*` 或 NPC 发言。\n\n### 对话头像语义扩展\n- `mortal-prose-dialogue-block` 可额外写入 `data-character-id="角色ID"`，用于前端匹配当前存档角色头像。\n- 只有能明确确认台词说话者对应存档角色时才写 `data-character-id`；不确定时只保留 `data-speaker`，禁止编造 ID。\n- `data-speaker` 继续写读者可见称呼或身份，`data-character-id` 只写内部角色 ID。\n- `data-character-id` 必须与说话人一致，B1 的话不能写 `data-character-id="C1"`，C1 的话不能写 `data-character-id="B1"`。\n- 玩家 B1 的台词默认不使用 NPC 对话块；如确需头像渲染，必须使用 `data-character-id="B1"` 且 `data-speaker="你"`。\n- 有明确角色 ID 的 NPC 台词推荐模板：`<blockquote class="mortal-prose-dialogue-block" data-character-id="C1" data-speaker="老药农" data-tone="wary"><p>"这条路不好走，若真要进山，先把风向看清。"</p></blockquote>`。'
-  },
-  settlement: {
-    name: '修为成长记录',
-    desc: '记录修炼、炼化、突破与跌境造成的修为变化',
-    alwaysOn: false,
-    content: '【Mortal 修为成长记录】\n以下规则由 Mortal 运行时注入，只约束主聊天正文里的修炼/炼化/突破可见结算卡。它高于正文预设中关于修炼结算块位置与旧 HTML 模板的描述。\n\n双修接管例外：若本轮触发手动双修面板并输出 <dual_cultivation ...></dual_cultivation>，主聊天不得输出 <cultivation_card>；双修过程与修为结算由双修面板接管。\n适用条件：仅当本轮真实发生 <user>/B1 的斗气境界、星级、修炼进展、资源炼化、突破或跌境变化时输出结算卡；百分比只能作为界面显示估计，不能替代斗破世界观中的境界与瓶颈判定；无修为变化时不要输出结算卡。\n强制目标限制：修为卡只允许用于 <user>/B1 的修为进度、突破或跌境结算。其他所有角色（NPC、手下、同伴、魔兽、临时角色等）的修为变化一律不得生成 <cultivation_card>，只能写入正文描述、状态栏或 <state> 指令。\n摆放位置：<ui_sys> 仍必须是最终可见输出第一段。结算卡不再固定放在正文开头；应在 <content> 内输出 <cultivation_card>...</cultivation_card> 占位符，贴近实际修炼/炼化/突破发生的位置，通常置于触发段落之后、结果承接段落之前。若本轮开场时修炼结算已经完成，后文只是承接结果，才可放在 <ui_sys> 之后、<content> 之前。\n叙事承接：占位符只写关键字段和一句短批注；详细体感、斗气威压变化、环境反馈必须在相邻正文段落里自然承接，不要塞进 note。\n关键字段语义：同境界进展可使用 realm + old/new；只要本轮发生小境界变化、连续突破或跌境，必须使用 fromRealm/old + toRealm/new。fromRealm/old 是结算前状态，toRealm/new 是本卡结算完成后 B1 应写入存档的最终境界与最终进度。\n境界字段约束：斗者至斗王阶段使用具体星级（斗者一星、斗师三星、大斗师五星、斗灵七星、斗王九星等）；不得使用初期/中期/后期或模糊表述。斗皇及以上可使用初期/中期/后期/巅峰（斗皇初期、斗宗中期、斗尊后期、斗圣巅峰等）。\n\n状态变化记录：结算卡只负责显示，实际写回必须由运行时验证。每次变化应尽量关联 changeType、before、after、cause、evidence、sourceMessageId、reversible 和 writeBackTarget；没有正文证据时不得授予境界、功法、斗技、异火或血脉能力。\n\n输出限制：不要输出结算卡 HTML，不要写 Markdown 代码块，不要输出 mortal-cultivation-* class。只输出单行 JSON 占位符；前端会解析字段并自动渲染固定 HTML 卡片。\n\n同境界修炼/炼化/双修进展固定格式：\n<cultivation_card>{"type":"progress","time":"{耗时}","efficiency":"{效率}","realm":"{当前境界}","old":{旧进度},"new":{新进度},"gain":{提升},"bottleneck":{距瓶颈},"note":"{短批注}"}</cultivation_card>\n\n跨境界/连续突破/跌境进展固定格式：\n<cultivation_card>{"type":"progress","time":"{耗时}","efficiency":"{效率}","fromRealm":"{结算前境界}","old":{结算前进度},"toRealm":"{结算后最终境界}","new":{结算后最终进度},"gain":{提升},"bottleneck":{距最终境界瓶颈},"note":"{短批注}"}</cultivation_card>\n\n突破判定固定格式：\n<cultivation_card>{"type":"breakthrough","from":"{原境界}","to":"{目标境界}","foundation":{积淀},"heartDemon":"{心魔}","material":"{辅材}","result":"{结果}","note":"{短批注}"}</cultivation_card>'
-  },
-  battleTrigger: {
-    name: '战斗进入判定',
-    desc: '检测到战斗意图时自动切换为回合制战斗模式',
-    alwaysOn: false,
-    content: '【Mortal 战斗进入判定】\n以下规则由 Mortal 运行时注入，仅在战斗模式开启时约束主聊天如何触发手动战斗。它高于正文预设中关于战斗触发、战斗结尾、<battle> 标签或战斗推演的旧描述；若内置主聊天预设含有自己的战斗判定，也必须按本规则的三锁口径执行。\n\n# [战斗模式触发]\n**核心原则：战斗进入手动推演；你只负责判断是否触发并输出 <battle></battle> 标签。严禁输出任何战斗结果或伤害结算。**\n\n## 触发条件：三锁同时成立，但锁的判定按"卷入战斗"而非"已经打完前一招"理解\n\n**锁一 · 玩家卷入锁**\n<user> 已被卷入战斗冲突：主动攻击/封印/镇压/偷袭/搜魂/追杀/切磋/对战练习；救援、解围、支援正在战斗的角色；拦截、阻挡、阻止正在攻击的敌人；冲入或实际介入已有战斗场景；明确约战、示意对方出手、要求对练。若 NPC 已经攻击、追杀、拦截或强行逼战 <user>，也视为 <user> 已被卷入，不要求 <user> 先出手。\n以下情况不成立：只是远处观望、单纯威慑或口头挑衅、询问、谈判、撤退、隐藏等待、尚在决策，且没有攻击临近、救援/拦截/介入动作，也没有明确约战或逼战。\n\n**锁二 · 冲突临界锁**\n场景已经到达战斗临界：NPC 攻击 <user>；NPC 迎击、反击、格挡并进入交锋；已有战斗正在发生且 <user> 的救援/解围/拦截会直接撞上敌方攻击；NPC 接受约战/切磋/对练并进入出手前摇；或 <user> 的行动必然/极大概率导致 NPC 立刻以战斗方式回应。这里不要求双方已经完成一次伤害交换，只要下一拍应进入手动战斗推演即可。\n以下情况不成立：双方只是对峙、口头威胁、蓄势未发、观察、退让、撤退、谈判、等待，且用户没有主动把局面推进到战斗、救援、拦截、约战或逼战。\n\n**锁三 · 具名敌方锁**\n战斗面板只接管与具名敌方的交锋：必须能在当前人物、魔兽或妖兽名单中识别出至少一个有效敌方角色 ID。环境、禁制、伤势、毒素、心魔、天劫、阵法、刑具、柱子、封印、突破、破禁、修炼或生存压力本身都不是可进入手动战斗的敌方。\n以下情况不成立：<user> 只是在与环境/禁制/伤势/封印/心魔/天劫/阵法/柱子/刑具搏斗，或只是进行突破、破禁、疗伤、挣脱束缚、承受反噬、生存挣扎，且没有可识别的具名 NPC、敌对魔兽或妖兽正在作为敌方交战。\n\n仅当锁一、锁二与锁三同时成立，且冲突涉及 <user>，才输出 <battle></battle>。NPC之间的战斗不触发；没有有效具名敌方时不得触发。\n\n## 互斥规则\n- 若三锁未同时成立，继续正常叙事并输出 <branches>，不得提前进入战斗模式。\n\n## 输出位置法则\n- <battle></battle> 必须是正文最后内容。\n- 标签前只写战前临界描写：双方气势、身体蓄势、法力将发未发、环境氛围收紧，或一方攻击彻底触碰另一方前的临界瞬间。\n- 标签后严禁追加任何内容：无叙事、无总结、无选项、无提示。\n- 禁止输出任何战斗过程、招式结果、伤害结算或胜负。\n\n正文结构：\n[剧情正文]\n[战前临界描写：对峙 / 蓄势 / 环境收紧 / 攻击触碰前一瞬]\n\n<battle></battle>\n\n## 判定模板（只在原生 reasoning 中执行，不输出）\n- 锁一：<user> 是否已经被卷入战斗冲突？证据是什么？\n- 锁二：场景是否已经到达战斗临界，或 <user> 的行动是否必然/极大概率引发 NPC 立刻战斗回应？证据是什么？\n- 锁三：当前是否存在至少一个有效具名敌方角色/魔兽/妖兽 ID？若只是环境、禁制、伤势、心魔、柱子、阵法、突破或破禁，必须判定为否。\n- 结论：三锁是否同时成立？若成立，正文以 <battle></battle> 结束；若不成立，正常输出正文与 <branches>。'
-  },
-  autoBattle: {
-    name: '战斗自动推演',
-    desc: '在本地战斗未接管时，以叙事方式推演战斗结果',
-    alwaysOn: false,
-    content: '【Mortal 战斗自动推演】\n以下规则由 Mortal 运行时注入，仅在战斗模式关闭时约束主聊天直接完成自动战斗推演。它高于正文预设中关于战斗触发、自动战斗或战斗卡片的旧描述。\n\n# [战斗推演]\n**核心原则：本地战斗引擎优先；本规则只在本地战斗未接管时作为叙事回退。战斗结果必须服从已确认的境界、斗气、功法、斗技、异火、灵魂力、伤势、环境与敌我情报，不得为<user>凭空制造优势。**\n\n本地战斗已接管时，禁止模型自行推演回合、伤害、胜负或重复扣除资源；只续写遭遇前后和已确认的战报。回退模式也不得补造不存在的技能、装备、异火或数值。\n\n战斗模式触发逻辑：\n- NPC攻击, <user>主动战斗(攻击/封印/镇压/偷袭/搜魂/追杀/躲避)\n**最高优先级，必须在生成任何剧情前完成**\n\n重要规则：\n- 禁止锁血、禁止机械降神、禁止主角光环（虚高伤害/虚低承伤）\n- life_anchor_gt_0 = ["重伤", "力竭", "逃遁", "投降"]\n- life_anchor_le_0 = ["死亡", "陨落", "肉身崩毁", "灵魂逃逸"]\n- 当HP≤0时，严禁描写任何形式的存活、反击或同归于尽。\n- 严禁<user>和NPC使用不存在的斗技、功法、异火或物品。\n- 没有人会站着等待<user>技能，即使是再羸弱的对手也会使用防御或闪避斗技来弱化<user>的攻击效果\n- 除非出现大境界压制、受击方重伤、属性克制，否则不许编撰暴击，即使出现暴击也应视情况在1-2之间选取暴击系数，不能擅自夸大伤害\n\n可视化法则\n- 正文必须输出卡片\n- 卡片必须严格在正文战斗位置\n- 必须严格使用 UI_Output_Template 定义的 <xxx> 标签，严禁使用 div/span 或 markdown 代码块包裹。\n\n【固定模板】\n\n<!-- 战斗推演:\n\nStep1_数据罗列: \n- 强制读取并加载 <store> 中 B1(<user>) 及在场 NPC 的`属性`数据，罗列参战角色数据，只罗列，不计算\nCharacter_Block:\n  - Role [Name_1] : \n      · 境界: \n      · status : [HP: ??/??, 斗气: ??/??, 斗气攻/斗气防: ??/??, 属性攻/属性防: ??/??, 物穿/法穿: ??/??, 身法: ??, 灵魂力: ??]\n      · 天赋血脉: [血脉/天赋名称及效果]\n      · 功法: [功法名称/效果]\n      · 技能: [技能名称/效果]\n      · Equipment: [武器名称/数值/特殊效果]、[护甲名称/数值/特殊效果]、[法宝名称/数值/特殊效果]\n      · Buffs: [丹药/阵法/状态加成]\n\n  - Role [Name_2]:\n...\n\nStep2 战斗回合:\n- 根据数据进行战斗推演\n- 技能倍率严格依据<万物品阶数值参考表>\n- 伤害计算公式：\nDamage = [(Atk_Base + Atk_Bonus) × 技能倍率] − [(Def_Target + Def_Bonus − Penetration) × 防御技能倍率]\n\nR1: \n{攻击方} 祭出{使用的神通/法宝/符箓}\n  - Math: [执行伤害计算公式]\n  - Status_Update: [扣除消耗] -> [更新受击方剩余HP] \nR2: \n{反击方} 祭出{使用的神通/法宝/符箓}\n  - Math: [执行伤害计算公式]\n  - Status_Update: [扣除消耗] -> [更新受击方剩余HP] \nR3: \n...\n\n-->\n\nUI_Output_Template:\n- 上述推演结束后，必须在正文战斗位置插入以下输出模板 (直接复制使用)\n\n      <card><head><atk>⚔️ {攻击方}</atk><vs>vs</vs><def>{防御方}</def><tog>展开推演</tog></head><main><pan><pa><pha>{攻击方名称}<rem>[{攻击方境界}]</rem></pha><sta><hpr><hp_l>💗 HP</hp_l><hp_v>{A血}/{A血限}</hp_v></hpr><mpr><mp_l>💧 斗气</mp_l><mp_v>{A蓝}/{A蓝限}</mp_v></mpr><statl>⚔️ 攻:{A斗气攻}/{A属性攻}</statl><statl>🛡️ 防:{A斗气防}/{A属性防}</statl><stats>👁️{A灵魂力} 🦵{A身法}</stats><itm>🗡️ {A武器}</itm><itm>🏺 {A宝物}</itm><itm>📖 {A功法}</itm><buf>✨Buff:[{A_Buff列表}]</buf></sta></pa><pb><phb><rem>[{防御方境界}]</rem>{防御方名称}</phb><sta><hpr><hp_v>{B血}/{B血限}</hp_v><hp_l>HP 💗</hp_l></hpr><mpr><mp_v>{B蓝}/{B蓝限}</mp_v><mp_l>斗气 💧</mp_l></mpr><statr>攻:{B斗气攻}/{B属性攻} ⚔️</statr><statr>防:{B斗气防}/{B属性防} 🛡️</statr><stats>{B身法}🦵 {B灵魂感知}👁️</stats><itm>{B武器} 🗡️</itm><itm>{B法宝} 🏺</itm><itm>{B功法} 📖</itm><buf>Buff:[{B_Buff列表}]✨</buf></sta></pb></pan><log><lm><gold>[R1]</gold>{攻击方} 祭出<ask>「{使用的神通/法宝技能}」</ask><cst>(耗气:{技能耗气})</cst></lm><lc>🧮 算式:((攻{A斗气攻}+加成)×倍率)-(防-穿)</lc><ld>💥<b>命中! -{最终伤害}</b><hprm>(敌余HP:{B当前}/{B最大})</hprm></ld></log><res><winfo><win>🏆 胜者:{胜利方}</win><rnd>(共{X}回合)</rnd></winfo><mvp>🔑 MVP:[{MVP装备/功法/Buff}]</mvp></res></main></card>'
+    content: '【正文润色】用自然段叙事，对白用“……”并写清说话人。功法、斗技如《焚诀》《八极崩》，异火等重要名物如「青莲地心火」，只在初见或关键处点出即可。'
   }
 };
 
 function getProtocolState(key) {
-  if (!GameState.settings.protocols) GameState.settings.protocols = {};
-  if (!GameState.settings.protocols[key]) {
-    var def = PROTOCOL_DEFAULTS[key];
-    GameState.settings.protocols[key] = {
-      enabled: true,
-      custom: false,
-      content: def.content
-    };
-  }
-  var existing = GameState.settings.protocols[key];
-  if (PROTOCOL_DEFAULTS[key].alwaysOn) existing.enabled = true;
-  if (existing && !existing.custom && /正文开头状态栏协议|灵动正文语义渲染协议|修为结算卡协议|自动战斗推演协议/.test(existing.content || '')) {
-    existing.content = PROTOCOL_DEFAULTS[key].content;
-  }
-  return GameState.settings.protocols[key];
+  const rules = GameState.settings.protocols ||= {};
+  const def = PROTOCOL_DEFAULTS[key];
+  const state = rules[key] ||= {enabled:true,custom:false};
+  if (def.alwaysOn) state.enabled = true;
+  // Older saves cached the entire default prompt alongside the user's draft.
+  if (!state.custom) state.content = def.content;
+  return state;
 }
 
-function resolveProtocolVariables(text) {
+function resolveProtocolVariables(text, scene) {
   return text
-    .replace(/\$\{current_time\}/g, getCurrentTimeString())
-    .replace(/\$\{current_location\}/g, WorldState.location + ' · ' + WorldState.specificSpot)
+    .replace(/\$\{current_time\}/g, () => scene?.time || getCurrentTimeString())
+    .replace(/\$\{current_location\}/g, () => scene?.location || [WorldState.location, WorldState.specificSpot].filter(Boolean).join(' · '))
     .replace(/\$\{season\}/g, getSeason())
-    .replace(/\$\{weather\}/g, WorldState.weather)
+    .replace(/\$\{weather\}/g, () => scene?.weather || WorldState.weather || '天气未明')
     .replace(/\$\{space_layer\}/g, WorldState.spaceLayer || '地表 · 斗气大陆')
     .replace(/\$\{timeline\}/g, WorldState.timeline || '当前独立时间线')
     .replace(/\$\{time_format_rule\}/g, getTimeFormatRule())
     .replace(/\$\{time_format_example\}/g, getTimeFormatExample());
 }
 
-function buildProtocolSystemPrompt() {
-  var parts = [];
-  Object.keys(PROTOCOL_DEFAULTS).forEach(function(key) {
-    if(key==='battleTrigger'||key==='autoBattle'&&typeof BattleCore!=='undefined'&&BattleCore.settings(GameState.settings.battle).enabled)return;
-    var state = getProtocolState(key);
-    if (state.enabled && state.content) {
-      parts.push(resolveProtocolVariables(state.content));
+function buildProtocolSystemPrompt({history = [], scene, pureText = false} = {}) {
+  const parts = [];
+  const base = scene?.world || WorldState;
+  const previous = !scene?.target && TavernCore.lastStoryScene(history, base);
+  const current = previous || {
+    time:scene?.time, location:[base.location,base.specificSpot].filter(Boolean).join(' · '), weather:base.weather
+  };
+  for (const key of Object.keys(PROTOCOL_DEFAULTS)) {
+    const state = getProtocolState(key);
+    if (!state.enabled || !state.content) continue;
+    let content = state.content;
+    if (pureText && key === 'statusBar' && !state.custom) {
+      content = '【场景】${current_time}｜${current_location}｜${weather}\n初入场景或转场时按上面格式单列一行，原地交谈无需重复。耗时与行程相称，只写眼前可知的情况。';
     }
-  });
+    parts.push(resolveProtocolVariables(content, current));
+  }
   return parts.join('\n\n');
 }
 
@@ -1988,7 +1978,7 @@ function renderEconomyBar() {
 }
 
 function renderTimeDisplay() {
-  var html = '<span class="time-era">' + escapeHtml(GameTime.era) + '</span> · ' +
+  var html = (GameTime.era && GameTime.era !== '开局纪年（游戏）' ? '<span class="time-era">' + escapeHtml(GameTime.era) + '</span> · ' : '') +
     summaryNumber(GameTime.year) + '年 ' + TIME_MONTH_NAMES[GameTime.month - 1] + ' ' +
     summaryNumber(GameTime.day) + '日 ' + (padNum(summaryNumber(GameTime.hour),2)+':'+padNum(summaryNumber(GameTime.minute),2)) + ' · ' + getSeason();
   var el1 = document.getElementById('time-display');
@@ -2010,7 +2000,7 @@ function buildPlayerSummary() {
     '<div class="summary-container">' +
       // Header
       '<div class="summary-header">' +
-        '<span style="font-family:var(--font-serif);color:var(--text-primary);font-size:15px;">玩家概要</span>' +
+        '<span style="font-family:var(--font-serif);color:var(--text-primary);font-size:15px;">角色</span>' +
         '<div class="summary-resources">' +
           '<div id="economy-display" class="currency-row"></div>' +
           '<span id="time-display" class="time-display"></span>' +
@@ -2023,11 +2013,12 @@ function buildPlayerSummary() {
         buildSummaryTab('stats','属性') +
         buildSummaryTab('inventory','储物袋') +
         buildSummaryTab('equipment','装备') +
-        buildSummaryTab('skills','技能') +
+        buildSummaryTab('skills','功法与斗技') +
         buildSummaryTab('relationships','关系') +
         buildSummaryTab('talents','天赋') +
         buildSummaryTab('history','经历') +
-        buildSummaryTab('memory','记忆表') +
+        buildSummaryTab('memory','记忆') +
+        buildSummaryTab('variables','高级设置') +
       '</div>' +
       // Body
       '<div class="summary-body" id="summary-body"></div>' +
@@ -2066,6 +2057,10 @@ function renderSummaryTab(key) {
     case 'relationships': renderSummaryRelationships(body); break;
     case 'talents': renderSummaryTalents(body); break;
     case 'history': renderSummaryHistory(body); break;
+    case 'variables':
+      StoryVariables.render(body);
+      if(typeof StoryAssist!=='undefined')StoryAssist.render(body,getActiveChat());
+      break;
     case 'memory': renderMemoryTable(body); break;
   }
 }
@@ -2073,11 +2068,26 @@ function renderSummaryTab(key) {
 function renderMemoryTable(body) {
   var chat=typeof getActiveChat==='function'?getActiveChat():null, memory=typeof MemoryCore!=='undefined'?MemoryCore.normalize(chat&&chat.memoryTable):{small:[],large:[],facts:[],threads:[],stats:{}};
   var esc=typeof escapeHtml==='function'?escapeHtml:function(v){return String(v||'').replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});};
-  var html='<div class="summary-section"><h4>内置记忆表</h4><p class="text-muted">本地提取正文首尾并保留楼层来源，不调用模型生成摘要。摘录含省略；重要事实请单独记录，记忆随当前会话保存。</p><div class="summary-kv"><span class="key">消息量</span><span class="val">'+(memory.stats.messages||0)+' · 已整理 '+(memory.stats.compressed||0)+' 组摘录</span></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0;"><button class="summary-action-btn" onclick="rebuildMemoryTable()">整理正文摘录</button><button class="summary-action-btn" onclick="addMemoryFact()">新增确认事实</button><button class="summary-action-btn" onclick="addMemoryThread()">新增未完事项</button></div>';
-  html+='<div class="summary-section"><h4>历史摘录索引</h4>'+(memory.large.length?memory.large.slice().reverse().map(function(x){return '<div class="summary-kv"><span class="key">跨楼层</span><span class="val">'+esc(x.text)+'</span></div>';}).join(''):'<p class="text-muted">历史积累后生成索引。</p>')+'</div>';
-  html+='<div class="summary-section"><h4>近期正文摘录</h4>'+(memory.small.length?memory.small.slice().reverse().slice(0,8).map(function(x){return '<div class="summary-kv"><span class="key">近期楼层</span><span class="val">'+esc(x.text)+'</span></div>';}).join(''):'<p class="text-muted">尚未整理正文摘录。</p>')+'</div>';
-  html+='<div class="summary-section"><h4>待核对技能</h4>'+((chat?.pendingBattleSkills||[]).map(function(x){return '<p>'+esc(x.name)+' · '+esc(x.reason)+'<br>'+esc(x.evidence)+'</p>';}).join('')||'<p>暂无待核对技能。</p>')+'</div>';
-  html+='<div class="summary-section"><h4>确认事实与未完事项</h4>'+(memory.facts.concat(memory.threads).slice().reverse().map(function(x){return '<div class="summary-kv"><span class="key">'+(memory.facts.includes(x)?'事实':'事项')+'</span><span class="val">'+esc(x.text)+'</span></div>';}).join('')||'<p class="text-muted">暂无记录。</p>')+'</div></div>';body.innerHTML=html;
+  const items = (rows, format) => rows.slice().reverse().map(format).join('');
+  const group = (title, rows) => rows ? '<section class="summary-section"><h4>'+title+'</h4>'+rows+'</section>' : '';
+  const note = row => '<p style="white-space:pre-wrap">'+esc(row.text)+'</p>';
+  const extract = row => {
+    const text = String(row.text || '').replace(/^\[\d+–\d+楼\] /gm,'').split('\n')
+      .filter(line => line !== '[2楼] 用户：'+openingInstruction)
+      .map(line => line.replace(/^\[\d+楼\] (用户|正文)：/, (_,role) => role==='用户'?'我：':'')).join('\n');
+    return text ? note({text}) : '';
+  };
+  const recent = items(memory.small.slice(-6),extract);
+  const older = items(memory.large,extract);
+  const skills = items(chat?.pendingBattleSkills||[], x=>'<p>'+esc(x.name)+(x.evidence?'<br>'+esc(x.evidence):'')+'</p>');
+  body.innerHTML = '<div class="summary-section"><div style="display:flex;gap:8px;flex-wrap:wrap">'+
+    '<button class="summary-action-btn" onclick="addMemoryFact()">记一件事</button>'+
+    '<button class="summary-action-btn" onclick="addMemoryThread()">添加待办</button>'+
+    '<button class="summary-action-btn" onclick="rebuildMemoryTable()">整理对话</button></div></div>'+
+    group('待办',items(memory.threads,note))+group('记事',items(memory.facts,note))+
+    group('待核对的招式',skills)+group('近期对话',recent)+
+    (older?'<details class="summary-section"><summary>早期对话</summary>'+older+'</details>':'');
+  if(typeof StoryAssist!=='undefined')StoryAssist.render(body,chat);
 }
 async function rebuildMemoryTable(){return MemoryUI.rebuild();}
 async function addMemoryFact(){return MemoryUI.add('fact');}
@@ -2339,7 +2349,6 @@ function commitInventoryUse(id, action, change) {
     typeof ResidenceUI==='undefined'?null:ResidenceUI,
     typeof BeautyRoster==='undefined'?null:BeautyRoster,
     typeof PersonnelUI==='undefined'?null:PersonnelUI,
-    typeof CultivationUI==='undefined'?null:CultivationUI,
     typeof WutanJourneyUI==='undefined'?null:WutanJourneyUI,
     typeof ProgressionRuntime==='undefined'?null:ProgressionRuntime
   ];
@@ -2516,19 +2525,19 @@ function renderSummarySkills(body) {
       var gradeColors = { '黄':'#88cc88', '玄':'#4488ff', '地':'#c084fc', '天':'#ff6b35' };
       // Read the witnessed grade without rewriting the original skill or its bonuses.
       const evolved = method?.latest && method.skill===s;
-      const gradeLabel = evolved ? method.grade || '品阶待核实' : (s.grade || '') + '阶';
+      const gradeLabel = evolved ? method.grade || '品阶待核实' : s.grade ? s.grade + (/阶/.test(s.grade) ? '' : '阶') : '';
       var gc = gradeColors[gradeLabel[0]] || '#888';
       var mastery = Math.min(100, Math.max(0, summaryNumber(s.mastery)));
       html += '<div class="skill-card">' +
         '<div class="skill-header">' +
           '<span class="skill-name">' + escapeHtml(s.name) + '</span>' +
-          '<span class="skill-grade" style="color:var(--ink);border:1px solid ' + gc + '88;background:' + gc + '11;">' + escapeHtml(gradeLabel) + escapeHtml(s.type || '') + '</span>' +
+          (gradeLabel || s.type ? '<span class="skill-grade" style="color:var(--ink);border:1px solid ' + gc + '88;background:' + gc + '11;">' + escapeHtml([gradeLabel,({功:'功法',技:'斗技'})[s.type] || s.type].filter(Boolean).join(' · ')) + '</span>' : '') +
         '</div>' +
-        '<div class="skill-desc">' + escapeHtml(s.desc || '') + '</div>' +
-        '<div style="display:flex;justify-content:space-between;font-size:10px;color:var(--text-muted);margin-bottom:2px;">' +
-          '<span>熟练度</span><span>' + mastery + '%</span>' +
-        '</div>' +
-        '<div class="skill-mastery-track"><div class="skill-mastery-fill" style="width:' + mastery + '%;"></div></div>' +
+        (s.desc ? '<div class="skill-desc">' + escapeHtml(s.desc) + '</div>' : '') +
+        (s.mastery != null ?
+          '<div style="display:flex;justify-content:space-between;font-size:10px;color:var(--text-muted);margin-bottom:2px;">' +
+            '<span>熟练度</span><span>' + mastery + '%</span></div>' +
+          '<div class="skill-mastery-track"><div class="skill-mastery-fill" style="width:' + mastery + '%;"></div></div>' : '') +
       '</div>';
     });
   }
@@ -2542,19 +2551,23 @@ function renderSummarySkills(body) {
 function renderSummaryRelationships(body) {
   var rels = GameState.player.relationships;
   var html = '<div class="summary-section"><h4>人物关系';
-  html += '<span style="font-size:11px;color:var(--text-muted);margin-left:8px;">共 ' + rels.length + ' 人</span></h4>';
+  html += (rels.length ? '<span style="font-size:11px;color:var(--text-muted);margin-left:8px;">共 ' + rels.length + ' 人</span>' : '') + '</h4>';
   if (rels.length === 0) {
     html += '<div style="text-align:center;padding:40px;color:var(--text-dim);font-size:13px;">暂无关系记录</div>';
   } else {
     rels.forEach(function(r) {
       if(String(r.id).startsWith('rel-user-')){
         html+='<div class="rel-card"><div class="rel-info"><div class="rel-name">'+escapeHtml(r.name)+'</div><div class="rel-status">'+
-          escapeHtml(CreationRules.contactText(r,GameState.player.exploration?.locationId||GameState.player.startLocation))+'</div></div></div>';
+          escapeHtml(CreationRules.contactText({...r,name:''},GameState.player.exploration?.locationId||GameState.player.startLocation))+'</div></div></div>';
         return;
       }
-      if(r.status==='线索待确认'){
+      if(['单方听闻','线索待确认'].includes(r.status)){
         html+='<div class="rel-card"><div class="rel-info"><div class="rel-name">'+escapeHtml(r.name)+'</div><div class="rel-status">'+
-          escapeHtml([r.status,r.source,r.location,r.attitude,'好感未知'].filter(Boolean).join(' · '))+'</div></div></div>';
+          escapeHtml([r.status,r.role,r.location,r.source,r.status==='线索待确认'&&r.attitude,r.desc||r.description].filter(Boolean).join(' · '))+'</div></div></div>';
+        return;
+      }
+      if(r.affinity == null){
+        html+='<div class="rel-card"><div class="rel-info"><div class="rel-name">'+escapeHtml(r.name)+'</div><div class="rel-status">'+escapeHtml([r.relation,r.status,r.desc].filter(Boolean).join(' · '))+'</div></div></div>';
         return;
       }
       var affinity = summaryNumber(r.affinity);
@@ -2563,7 +2576,7 @@ function renderSummaryRelationships(body) {
         '<div class="rel-avatar">' + escapeHtml(r.name ? r.name[0] : '?') + '</div>' +
         '<div class="rel-info">' +
           '<div class="rel-name">' + escapeHtml(r.name) + '</div>' +
-          '<div class="rel-status" style="color:' + affColor + ';">' + escapeHtml(r.status || '中立') + ' · 好感度 ' + affinity + '</div>' +
+          '<div class="rel-status" style="color:' + affColor + ';">' + (r.status?escapeHtml(r.status)+' · ':'') + '好感度 ' + affinity + '</div>' +
           '<div class="rel-affinity-bar"><div class="rel-affinity-fill" style="width:' + Math.min(100, Math.max(0, affinity)) + '%;background:' + affColor + ';"></div></div>' +
         '</div>' +
       '</div>';
@@ -2601,10 +2614,10 @@ function renderSummaryTalents(body) {
 
 // -- Tab: 经历 --
 function renderSummaryHistory(body) {
-  var history = GameState.player.history;
+  var history = typeof SummaryCore !== 'undefined' ? SummaryCore.history(GameState.player) : GameState.player.history;
   var html = (typeof SummaryUI!=='undefined'&&SummaryUI.flameHistory?SummaryUI.flameHistory():'') + '<div class="summary-section"><h4>经历日志</h4><div class="timeline">';
   if (history.length === 0) {
-    html += '<div style="text-align:center;padding:40px;color:var(--text-dim);font-size:13px;">人生尚未书写</div>';
+    html += '<div style="text-align:center;padding:40px;color:var(--text-dim);font-size:13px;">暂无经历</div>';
   } else {
     history.forEach(function(h) {
       html += '<div class="timeline-entry"><div class="timeline-time">' + escapeHtml(h.time) + '</div><div class="timeline-text">' + escapeHtml(h.text) + '</div></div>';
@@ -2764,7 +2777,7 @@ function matchLorebookEntries(userInput, lorebooks, existingMatches) {
 
 // -- Variable System --
 function extractVariables(text) {
-  var updates = {};
+  var updates = Object.create(null);
   var cleanedText = text;
   var re = /<var\s+name\s*=\s*"([^"]+)"\s+value\s*=\s*"([^"]+)"\s*\/>/gi;
   var match;
@@ -2775,8 +2788,9 @@ function extractVariables(text) {
   return { cleanedText: cleanedText.trim(), updates: updates };
 }
 
-function mergeVariables(current, updates) {
-  return Object.assign(TavernCore.clone(current || {}), TavernCore.clone(updates || {}));
+function mergeVariables(current, updates, options) {
+  const operations=Object.entries(updates||{}).map(([key,value])=>({type:'set',key,value}));
+  return operations.length ? TavernCore.applyOperations(current,operations,{...options,source:'回复 · var'}) : current;
 }
 
 // -- Parse Game Mode Output (configurable custom tags) --
@@ -2814,22 +2828,27 @@ function prepareTavernRequest(chat, content, history, preview, questPlayer, gene
     location:location,generationType:generationType,isolatedLore:isolatedLore,seed:chat.loreSeed,
     input:content,history:history,regexes:transformed?.scripts??(typeof regexScripts!=='undefined'?regexScripts:[])});
   if(selection.then)return selection.then(resolved=>prepareTavernRequest(chat,content,history,preview,questPlayer,generationType,presetOverride,scene,transformed,isolatedLore,resolved));
+  const requestOptions=TavernCore.presetOptions(selection.preset);
+  if(scene && !scene.mapOnly)SceneDialogue.route(requestOptions,scene);
+  const selectedApi=TavernCore.apiFor(GameState.settings,requestOptions);
+  const extras=typeof StoryAssist==='undefined'?{}:StoryAssist.context(chat,history,selectedApi);
+  if(extras.tools)requestOptions.tools=extras.tools;
   var result=assembleTavernPrompt({preset:selection.preset,characterCard:card,userInput:selection.input,hasTurnInput:!!content,authorNote:selection.note,
-    generationType:generationType||'normal',history:selection.history,variables:chat.variables||{},lorebookMatches:selection.matches,
+    summaries:extras.summaries,toolCost:extras.tools?TavernCore.estimateTokens(JSON.stringify(extras.tools)):0,
+    generationType:generationType||'normal',history:selection.history,storyHistory:history,variables:chat.variables||{},variableLocks:chat.variableLocks,lorebookMatches:selection.matches,
     location:location,userName:selection.userName,preview:!!preview,openWorldState:openWorldState,memoryTable:chat.memoryTable||{},
     pendingBattleSkills:chat.pendingBattleSkills||[],summaryPlayer:questPlayer||GameState.player,scene:scene});
+  selection.macroDraft=result.macroDraft;
   var included=new Set(result.includedLore||[]);
   selection.trace.forEach(function(row){
     if(row.status!=='matched')return;
     row.status=included.has(JSON.stringify([row.bookId,row.entryId]))?'included':'preset-disabled';
   });
-  var requestOptions=TavernCore.presetOptions(selection.preset);
-  if(scene && !scene.mapOnly)SceneDialogue.route(requestOptions,scene);
-  var selectedApi=TavernCore.apiFor(GameState.settings,requestOptions);
   // Remember only display metadata. Switching APIs later must not relabel a past turn.
   var route=selectedApi?{backend:selectedApi.backend||'openai',model:TavernCore.modelFor(selectedApi,requestOptions)}:null;
   var wire=route?TavernCore.requestBody(selectedApi,result.messages,Object.assign({},requestOptions,{model:route.model}),requestOptions.stream):null;
   return {chatId:chat.id||null,lifeId:GameState.player.lifeId,route,selection,result,requestOptions,wire,
+    ...(extras.tools?{toolData:StoryTools.snapshot(questPlayer||GameState.player,turnPlace)}:{}),
     parameterReport:TavernCore.presetReport(selection.preset,route?.backend||'openai')};
 }
 
@@ -2846,13 +2865,32 @@ function assembleTavernPrompt(opts) {
   var charName = charCard ? charCard.name : '角色';
   var userInput = opts.userInput || '';
   var history = opts.history || [];
+  // The original dossier and opening scene stay intact in the saved conversation.
+  const opening=history[0];
+  if(opening?.role==='system' && /^【角色档案】\r?\n姓名：/.test(opening.content)) {
+    const content=opening.content.replace(/^天赋词条：([^\r\n]*)/m,(line,entries)=>{
+      const talents=entries.split('；');
+      const index=talents.findIndex(entry=>/^先天道体：(?:规则修炼进展 *\+30%。|修炼速度\+30%)$/.test(entry));
+      if(index<0)return line;
+      const talent=TALENTS.epic.find(t=>t.id==='e2');
+      talents[index]=talent.name+'：'+talent.desc;
+      return '天赋词条：'+talents.join('；');
+    }).replace(/^修炼境界：/m,'开局斗气：').replace(/^灵魂境界：/m,'开局灵魂：');
+    history=[{...opening,content},...history.slice(1)];
+    const scene=history[1];
+    if(scene?.role==='assistant' && !scene.turnBefore && scene.content?.includes('，如今修为已至')){
+      history[1]={...scene,content:scene.content.replace('，如今修为已至','，开局时修为已至')};
+    }
+  }
   var variables = opts.variables || {};
   var lorebookMatches = opts.lorebookMatches || [];
   var location = opts.location || '加玛帝国·乌坦城';
 
   var plan = TavernCore.promptPlan({preset:preset, characterCard:charCard, userName:userName,
+    protectText:typeof StoryMacros==='undefined'?undefined:StoryMacros.literal,
     location:location, lorebookMatches:lorebookMatches,authorNote:opts.authorNote,generationType:opts.generationType||'normal'});
-  var gameplay = TurnRuntime.promptContext(opts, charCard, userName);
+  const autoMemory = opts.memoryTable?.automatic && typeof MemoryCore!=='undefined';
+  var gameplay = TurnRuntime.promptContext(autoMemory ? {...opts,memoryTable:MemoryCore.snapshot(opts.memoryTable)} : opts, charCard, userName);
   var systemParts = gameplay.parts;
   if (minor) systemParts.unshift('主角未成年。仅生成适龄的冒险、修炼与日常互动，禁止成人内容或相关行动与状态。');
 
@@ -2867,28 +2905,28 @@ function assembleTavernPrompt(opts) {
     }
   } catch(e) {}
   systemParts.push('【NPC生成规则】\n' + (typeof NPC_DYNAMIC_RULES !== 'undefined' ? NPC_DYNAMIC_RULES.join('\n') : ''));
-  systemParts.push('【称谓规则】\n严格按境界差距使用称谓——道友(同辈或接近)、前辈(高于己者)、晚辈(低于己者)。称谓错误可能招致杀身之祸。');
-  try {
-    var protocolText = typeof buildProtocolSystemPrompt === 'function' ? buildProtocolSystemPrompt() : '';
+  var ts = tavernState.tavernSettings || {};
+  if (typeof buildProtocolSystemPrompt === 'function') {
+    const protocolText = buildProtocolSystemPrompt({history:opts.storyHistory || history,scene:opts.scene,pureText:ts.pureTextMode});
     if (protocolText) systemParts.push(protocolText);
-  } catch(e) {}
-
-  // Variables injection
-  var varKeys = Object.keys(variables);
-  if (varKeys.length > 0) {
-    var varText = '【当前状态变量】\n';
-    varKeys.forEach(function(k) { varText += k + ': ' + variables[k] + '\n'; });
-    systemParts.push(varText);
   }
 
+  // Variables injection
+  const variableText = (values=variables) => {
+    const entries=Object.entries(values).filter(([name])=>typeof StoryMacros==='undefined'||!StoryMacros.rankField(name));
+    return entries.length ? '【当前状态变量】\n'+entries.map(([name,value])=>name+': '+(value && typeof value==='object'?JSON.stringify(value):value)).join('\n')+'\n' : '';
+  };
+  const macroPlayer=opts.summaryPlayer || GameState.player;
+  const useMacros=typeof StoryMacros!=='undefined' && [...plan.blocks,...plan.depth].some(block=>StoryMacros.hasMacro(block.content)||block.content?.includes('\uE101'));
+  if (!useMacros && Object.keys(variables).length) systemParts.push(variableText());
+
   // Branch options + upstore format instruction
-  var ts = tavernState.tavernSettings || {};
   if (ts.pureTextMode) {
     // 纯文本正文不使用 XML/HTML 标签；后台元数据仅按下述例外附加
     systemParts.push(
       '【纯文本模式 · 最高优先级】\n' +
       '可见正文使用纯文本；后台元数据仅按下述明确列出的例外附加。以下规则覆盖其他与纯文本模式冲突的格式指令：\n' +
-      '1. 可见正文禁止使用标签。除下述明确允许的后台元数据块外，整个回复禁止输出 <blockquote>、<aside>、<branches>、<div>、<span>、<section>、<p>、<ui_sys>、<content>、<card>、<store>、<upstore>、<cultivation_card>、<scene_checkpoint> 或任何 <> 包裹的结构。\n' +
+      '1. 除明确允许的后台元数据外，禁止输出任何标签。\n' +
       '2. 可见正文禁止使用 HTML 或 XML 标签，也不得用 Markdown 代码块包裹标签来规避限制。后台元数据块仅按下述例外输出。\n' +
       '3. 请以纯文本自然段落格式输出正文。段落之间用空行分隔。\n' +
       '4. NPC 台词使用中文引号直接书写，如：薰儿轻声道："萧炎哥哥在想什么呢？"\n' +
@@ -2914,11 +2952,32 @@ function assembleTavernPrompt(opts) {
     else userInput = userInput ? userInput + '\n\n' + gameplayText : gameplayText;
   }
   if(minor)systemParts=systemParts.map(s=>s.replace('[NSFW的行动]','[谨慎观察的行动]').replaceAll('日常/温馨/NSFW','日常/温馨'));
-  var systemMsg = systemParts.join('\n\n');
-
   var settings = preset && preset.settings || {};
+  const inputLimit=(settings.openai_max_context||32768)-(settings.openai_max_tokens||1024)-(opts.toolCost||0);
+  const compacted=[];
+  if(TavernCore.estimateTokens(systemParts.join('\n\n'))>inputLimit*.82){
+    systemParts=systemParts.map(part=>{
+      if(part.startsWith('【文体指导】') && typeof DEFAULT_STYLE_GUIDE!=='undefined' && part==='【文体指导】\n'+DEFAULT_STYLE_GUIDE){
+        compacted.push('默认文体');return '【文体指导】叙事连贯，动作、环境与人物反应具体。';
+      }
+      if(part.startsWith('【NPC生成规则】')){
+        compacted.push('人物说明');return '【NPC生成规则】人物按已知线索和交情行事，不替玩家决定。斗之气分段，斗者至斗尊分星，斗尊巅峰九转，半圣分阶，斗圣分星，斗帝不分星。';
+      }
+      return part;
+    });
+  }
+  var systemMsg = systemParts.join('\n\n');
   var promptOptions={plan:plan,system:systemMsg,history:history,userInput:userInput,
     maxContext:settings.openai_max_context || 32768,maxOutput:settings.openai_max_tokens || 1024};
+  if(useMacros){
+    promptOptions.createMacros=()=>StoryMacros.create({local:variables,shared:macroPlayer.storyGlobals,
+      localLocks:opts.variableLocks,sharedLocks:macroPlayer.storyGlobalLocks,
+      game:StoryMacros.facts({...macroPlayer,name:userName},location,typeof Economy==='undefined'?{}:Economy)});
+    promptOptions.variableText=variableText;
+  }
+  promptOptions.toolCost=opts.toolCost;
+  if(autoMemory)promptOptions.recall=(removed,budget,trace)=>MemoryCore.recall(opts.memoryTable,removed,budget,TavernCore.estimateTokens,
+    {query:opts.userInput||'',history,summaries:opts.summaries,trace});
   var sceneText=gameplay.scene?.(false) || '';
   var composed;
   if(sceneText){
@@ -2930,6 +2989,7 @@ function assembleTavernPrompt(opts) {
     }
   }
   if(!composed)composed=TavernCore.composePrompt(promptOptions);
+  if(composed.budget)composed.budget.compacted=compacted;
   composed.sceneIncluded=!!sceneText&&systemMsg.endsWith(sceneText);
   composed.systemMsg = systemMsg;
   return composed;
@@ -3113,11 +3173,11 @@ function buildTavern() {
     '<div class="tavern-container">' +
       '<div class="tavern-body">' +
         '<div class="tavern-main" style="flex:1;">' +
-          "<header class=\"tavern-toolbar\"><div class=\"tavern-heading\"><span class=\"tavern-heading-mark\">卷</span><div><h2>命途 · 修行录</h2><p>斗气大陆 · 你的故事正在继续</p></div></div><nav class=\"tavern-tools\" aria-label=\"对话操作\"><button class=\"tavern-tool\" onclick=\"regenerateLastTavern()\" title=\"重新生成本轮回复\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 10a8 8 0 1 1 2 8M4 4v6h6\"/></svg><span>重演</span></button><button class=\"tavern-tool\" onclick=\"continueTavernStream()\" title=\"继续当前故事\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"m8 5 7 7-7 7M18 5v14\"/></svg><span>续写</span></button><span class=\"tavern-tools-divider\" aria-hidden=\"true\"></span><button id=\"tavern-rewind-btn\" class=\"tavern-tool\" onclick=\"openTimeRewind()\" title=\"恢复当前会话的历史快照\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M3 11a9 9 0 1 1 3 8M3 5v6h6M12 7v5l3 2\"/></svg><span id=\"tavern-rewind-label\">回溯 · 0</span></button><button id=\"tavern-map-proposal\" class=\"tavern-tool\" hidden onclick=\"switchGameView('worldmap',document.getElementById('sidebar-worldmap'))\" title=\"查看并确认模型提出的地图行动\"><span>地图建议</span></button><button class=\"tavern-tool danger\" onclick=\"resetTavernContext()\" title=\"清空当前会话，会再次确认\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5m4-5v5\"/></svg><span>重置</span></button></nav></header>" +
+          "<header class=\"tavern-toolbar\"><div class=\"tavern-heading\"><span class=\"tavern-heading-mark\">卷</span><div><h2>修行录</h2><p id=\"tavern-location\"></p></div></div><nav class=\"tavern-tools\" aria-label=\"对话操作\"><button class=\"tavern-tool\" onclick=\"regenerateLastTavern()\" title=\"重新生成本轮回复\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 10a8 8 0 1 1 2 8M4 4v6h6\"/></svg><span>重演</span></button><button class=\"tavern-tool\" onclick=\"continueTavernStream()\" title=\"继续当前故事\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"m8 5 7 7-7 7M18 5v14\"/></svg><span>续写</span></button><span class=\"tavern-tools-divider\" aria-hidden=\"true\"></span><button id=\"tavern-rewind-btn\" class=\"tavern-tool\" onclick=\"openTimeRewind()\" title=\"恢复当前会话的历史快照\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M3 11a9 9 0 1 1 3 8M3 5v6h6M12 7v5l3 2\"/></svg><span id=\"tavern-rewind-label\">回溯 · 0</span></button><button id=\"tavern-map-proposal\" class=\"tavern-tool\" hidden onclick=\"switchGameView('worldmap',document.getElementById('sidebar-worldmap'))\" title=\"查看地图建议\"><span>地图建议</span></button><button class=\"tavern-tool danger\" onclick=\"resetTavernContext()\" title=\"清空当前会话，会再次确认\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5m4-5v5\"/></svg><span>重置</span></button></nav></header>" +
           '<div class="tavern-messages" id="tavern-messages"></div>' +
           '<div class="tavern-notices">' +
           '<button type="button" id="tavern-failure-jump" class="text-btn" hidden>推演失败，查看原因</button>' +
-          '<div class="tavern-connection" id="tavern-connection" hidden><span role="status"></span><button type="button" class="text-btn" onclick="openConnectionSettings()">去配置</button></div>' +
+          '<div class="tavern-connection" id="tavern-connection" hidden><span role="status"></span><button type="button" class="text-btn" onclick="openConnectionSettings()">设置连接</button></div>' +
           '<div id="scene-draft-label" class="composer-caption" hidden><span></span> <button type="button" class="text-btn" onclick="SceneDialogue.detach()">解除场景关联</button></div>' +
           '</div>' +
           '<div class="tavern-input-bar">' +
@@ -3139,7 +3199,7 @@ function renderTavernSessionList() {
   var list = document.getElementById('tavern-session-list');
   if (!list) return;
   if (tavernState.chats.length === 0) {
-    list.innerHTML = '<div style="padding:12px;text-align:center;color:var(--text-dim);font-size:11px;">暂无对话<br/>点击 + 新建开始</div>';
+    list.innerHTML = '<div style="padding:12px;text-align:center;color:var(--text-dim);font-size:11px;">暂无对话</div>';
     return;
   }
   list.innerHTML = tavernState.chats.map(function(c) {
@@ -3158,6 +3218,8 @@ function renderTavernMessages(sourceId) {
   var msgs = document.getElementById('tavern-messages');
   if (!msgs) return;
   var chat = getActiveChat();
+  var locationLabel = document.getElementById('tavern-location');
+  if(locationLabel && typeof WorldState!=='undefined')locationLabel.textContent=WorldState.specificSpot || WorldState.location || '';
   var jump = document.getElementById('tavern-failure-jump');
   if (jump && (sourceId || !chat || msgs._renderedChatId !== chat.id)) jump.hidden = true;
   var editor = document.getElementById('tavern-input');
@@ -3182,7 +3244,7 @@ function renderTavernMessages(sourceId) {
     return;
   }
   if (chat.messages.length === 0) {
-    msgs.innerHTML = '<div style="text-align:center;padding:40px;color:var(--text-dim);">发送第一条消息开始对话...</div>';
+    msgs.textContent = '';
     if(typeof TavernFailureUI!=='undefined'){var emptyFailure=TavernFailureUI.render(chat.id);if(emptyFailure)msgs.appendChild(emptyFailure);}
     msgs._lastRenderedCount = 0;
     restoreScroll();
@@ -3217,6 +3279,7 @@ function renderTavernMessages(sourceId) {
       }
       if(msg.id){var anchor=document.createElement('span');anchor.className='summary-message-anchor';anchor.dataset.summaryMessage=msg.id;frag.appendChild(anchor);}
       if (msg.role === 'user') {
+        if (start+index===1 && chat.messages[0]?.role==='system' && msg.content === openingInstruction) return;
         var d = document.createElement('div');
         d.className = 'msg user';
         d.textContent = msg.content;
@@ -3242,15 +3305,20 @@ function buildCharacterProfileDOM(content) {
   var avatar = document.createElement('span'); avatar.className = 'profile-avatar'; avatar.textContent = (GameState.player.name || '修')[0];
   var heading = document.createElement('div'); heading.className = 'profile-heading';
   var title = document.createElement('strong'); title.textContent = GameState.player.name || '修炼者';
-  var subtitle = document.createElement('small'); subtitle.textContent = '人物档案 · 初始命书';
-  var toggle = document.createElement('span'); toggle.className = 'profile-toggle'; toggle.textContent = '查看档案';
+  var subtitle = document.createElement('small'); subtitle.textContent = '初始档案';
+  var toggle = document.createElement('span'); toggle.className = 'profile-toggle'; toggle.setAttribute('aria-hidden','true');
   heading.appendChild(title); heading.appendChild(subtitle); summary.appendChild(avatar); summary.appendChild(heading); summary.appendChild(toggle); card.appendChild(summary);
   var grid = document.createElement('dl'); grid.className = 'profile-grid';
   content.replace('【角色档案】','').split('\n').filter(function(line) { return line.trim(); }).forEach(function(line) {
     var split = line.indexOf('：');
+    // Older chats store the narrator's instructions alongside the starting facts.
+    const key = line.slice(0,split);
+    if (!['姓名','性别','年龄','种族','身份','斗气属性','当前所在地','当前时间','修炼境界','灵魂境界','持有物品','初始盘缠','已学','家世','特殊体质','正负面特质','开局关系','血脉层次'].includes(key)) return;
+    const fact = line.slice(split + 1).trim().replace(/^开局纪年（游戏） · /,'');
+    if (!fact || ['无','未说明','独自启程'].includes(fact)) return;
     var field = document.createElement('div'); field.className = 'profile-field' + (line.length > 35 ? ' wide' : '');
-    var term = document.createElement('dt'); term.textContent = split >= 0 ? line.slice(0,split) : '修行记事';
-    var value = document.createElement('dd'); value.textContent = split >= 0 ? line.slice(split + 1) : line;
+    var term = document.createElement('dt'); term.textContent = ({当前所在地:'起点',当前时间:'启程时间',正负面特质:'特质'})[key] || key;
+    var value = document.createElement('dd'); value.textContent = key==='当前所在地'?TavernCore.placeLabel(fact):fact;
     field.appendChild(term); field.appendChild(value); grid.appendChild(field);
   });
   card.appendChild(grid); return card;
@@ -3268,36 +3336,39 @@ function buildAssistantMessageDOM(msg, transformed, rules, depth=0, params) {
     }).catch(error=>{holder.title=error.message;});
     return holder;
   }
-  var parsed = parseGameModeOutput(TavernCore.visibleBranches(transformed??(rules?TavernWiring.regex(displayContent,rules,0,'assistant',depth,params):applyRegexScripts(displayContent, 0))));
+  const visible = TavernCore.visibleBranches(transformed??(rules?TavernWiring.regex(displayContent,rules,0,'assistant',depth,params):applyRegexScripts(displayContent, 0)));
+  var parsed = parseGameModeOutput(visible);
 
-  if (parsed.thinking) {
-    var det = document.createElement('details');
-    det.className = 'msg-thinking-fold';
-    det.innerHTML = '<summary>💭 内心独白</summary><div class="think-content">' + escapeHtml(parsed.thinking) + '</div>';
-    frag.appendChild(det);
-  }
-  if (parsed.think) {
-    var det2 = document.createElement('details');
-    det2.className = 'msg-thinking-fold';
-    det2.innerHTML = '<summary>💭 思考</summary><div class="think-content">' + escapeHtml(parsed.think) + '</div>';
-    frag.appendChild(det2);
-  }
-  if (parsed.vars) {
-    var v = document.createElement('div');
-    v.className = 'msg-vars';
-    v.textContent = '📊 ' + parsed.vars;
-    frag.appendChild(v);
-  }
-  if (parsed.sum) {
-    var s = document.createElement('div');
-    s.className = 'msg-summary';
-    s.textContent = '📝 ' + parsed.sum;
-    frag.appendChild(s);
-  }
-  // Main text
+  // Keep control sections in the original message for replay and memory.
   var mt = document.createElement('div');
   mt.className = 'msg-maintext';
-  mt.textContent = TavernCore.proseText(parsed.maintext);
+  const polish = typeof GameState !== 'undefined' && GameState.settings?.protocols?.semantic?.enabled !== false;
+  const parts = TavernCore.storyParts(visible,parsed.maintext);
+  for (const part of parts) {
+    if (part.time) {
+      const line = document.createElement('span');
+      line.className = 'prose-scene';
+      line.textContent = [part.time,part.location,part.weather].join('  ·  ');
+      mt.appendChild(line);
+      continue;
+    }
+    const text = part.text;
+    if (parts.length === 1 && (!polish || !/[“《「]/.test(text))) {
+      mt.textContent = text;
+      continue;
+    }
+    let start = 0;
+    if (polish) {
+      for (const match of text.matchAll(/“[^“”\n]+”|《[^《》\n]{1,40}》|「[^「」\n]{1,40}」/gu)) {
+        const mark = document.createElement('span');
+        mark.className = match[0][0] === '“' ? 'prose-speech' : 'prose-term';
+        mark.textContent = match[0];
+        mt.append(text.slice(start,match.index),mark);
+        start = match.index + match[0].length;
+      }
+    }
+    mt.append(text.slice(start));
+  }
   frag.appendChild(mt);
   if(msg.modelAudit&&typeof ModelProbeUI!=='undefined')frag.appendChild(ModelProbeUI.button(msg));
 
@@ -3305,7 +3376,7 @@ function buildAssistantMessageDOM(msg, transformed, rules, depth=0, params) {
   function optionLabel() {
     var label=document.createElement('p');
     label.className='msg-option-caption';
-    label.textContent='选择行动 · '+(typeof TurnRuntime!=='undefined' && TurnRuntime.connectionIssue(getActiveChat())?'填入行动草稿':'点击立即推演');
+    label.textContent=(typeof TurnRuntime!=='undefined' && TurnRuntime.connectionIssue(getActiveChat())?'填入草稿':'点击立即推演');
     frag.appendChild(label);
   }
   if (parsed.option.length > 0) {
@@ -3387,7 +3458,10 @@ function switchTavernChat(id) {
   if(tavernState.isEditingMemory){showToast('记忆正在保存，请稍后操作','info');return;}
   if(id!==tavernState.activeChatId&&typeof BattleBridge!=='undefined'&&BattleBridge.guard())return;
   if(typeof BattleBridge!=='undefined')BattleBridge.close();
-  if (id !== tavernState.activeChatId) stopTavernStream();
+  if (id !== tavernState.activeChatId) {
+    if(typeof StoryAssist!=='undefined')StoryAssist.cancel(getActiveChat());
+    stopTavernStream();
+  }
   var selectedChat=tavernState.chats.find(function(c){return c.id===id;});
   if(!selectedChat)return;
   if(selectedChat.lifeId&&GameState.player.lifeId&&selectedChat.lifeId!==GameState.player.lifeId){showToast('此会话属于另一个人生，请先读取对应存档','info');return;}
@@ -3408,8 +3482,10 @@ async function deleteTavernChat(id) {
   if(tavernState.isEditingMemory){showToast('记忆正在保存，请稍后操作','info');return;}
   if(typeof BattleBridge!=='undefined'&&BattleBridge.guard())return;
   if (id === tavernState.activeChatId) stopTavernStream();
+  const deleted=tavernState.chats.find(chat=>chat.id===id);
   try { await GameTransactions.deleteChat(id); }
   catch (error) { showToast('删除失败：' + error.message,'error'); return; }
+  if(typeof StoryAssist!=='undefined')StoryAssist.invalidate(deleted,true);
   renderTavernSessionList();
   renderTavernMessages();
   updateTavernInfo();
@@ -3472,7 +3548,7 @@ async function sendTavernMessage() {
 
 function setTavernSendingUI(sending) {
   var btn = document.getElementById('tavern-send-btn'), input = document.getElementById('tavern-input');
-  if (btn) { btn.textContent = sending ? '阻断' : '推演'; btn.disabled = false; }
+  if (btn) { btn.textContent = sending ? '停止' : '推演'; btn.disabled = false; }
   if (input) input.disabled = sending;
 }
 
@@ -3482,6 +3558,7 @@ function getTavernReplayStamp(player, working, world) {
     economy:typeof Economy==='undefined'?null:Economy,quests:typeof QuestSystem==='undefined'?null:QuestSystem,
     studio:typeof StudioState==='undefined'?null:StudioState,
     chats:tavernState.chats.filter(c=>!c.lifeId||c.lifeId===GameState.player.lifeId).map(c=>working&&working.id===c.id?working:c).map(c=>({id:c.id,
+      ...(c.variableLocks?.length?{variableLocks:c.variableLocks}:{}),
       messages:(c.messages||[]).map(m=>({id:m.id,role:m.role,content:m.content})),variables:c.variables||{},memory:c.memoryTable||{},pending:c.pendingBattleSkills||[],battle:c.battle||null})).sort((a,b)=>a.id.localeCompare(b.id))});
 }
 
@@ -3546,15 +3623,18 @@ async function resetTavernContext() {
   if(typeof BattleBridge!=='undefined'&&BattleBridge.guard())return;
   var source = getActiveChat(),chat=source?TavernCore.clone(source):null;
   if (!chat) return;
-  if (!confirm('确定要重置因缘，清空当前会话的全部对话？')) return;
+  if (!confirm('清空当前会话的对话、记忆和变量？此操作无法撤销。')) return;
   stopTavernStream();
   chat.messages = [];
   chat.variables = {};
+  delete chat.variableLocks;
+  delete chat.variableHistory;
   chat.loreEffects = [];
   chat.battle=null;chat.memoryTable={};chat.pendingBattleSkills=[];chat.openWorldState={};
   chat.updatedAt = Date.now();
   try { await GameTransactions.resetChat(source,chat); }
   catch (error) { showToast('重置失败：' + error.message,'error'); return; }
+  if(typeof StoryAssist!=='undefined')StoryAssist.invalidate(chat,true);
   if(typeof WorldMapBridge!=='undefined')WorldMapBridge.clearProposal();
   if(typeof TavernFailureUI!=='undefined')TavernFailureUI.clear(chat.id);
   renderTavernMessages();
@@ -3751,39 +3831,30 @@ function parseBranchOptions(text) {
 
 // -- 4. Upstore Variable Parser --
 function parseUpstore(text) {
-  var re = /<upstore>([\s\S]*?)<\/upstore>/i;
-  var match = re.exec(text);
-  if (!match) return { cleaned: text, updates: {}, operations: [] };
-  var content = match[1].trim();
-  var cleaned = text.replace(match[0], '').trim();
-  var updates = {};
-  var ops = [];
-  var parts = content.split(/\s+/);
-  parts.forEach(function(p) {
-    p = p.trim(); if (!p) return;
-    // addSmallSum:key:amount
-    if (p.startsWith('addSmallSum:')) {
-      var kv = p.split(':');
-      if (kv.length >= 3) {
-        var k = kv[1], amt = parseFloat(kv[2]);
-        if (!isNaN(amt)) { updates[k] = (updates[k] || 0) + amt; ops.push({ type:'addSmallSum', key: k, amount: amt }); }
+  const updates=Object.create(null), operations=[];
+  const cleaned=text.replace(/<upstore>([\s\S]*?)<\/upstore>/gi,(_,body)=>{
+    // A command starts at a line boundary or after whitespace before its verb.
+    for(const raw of body.split(/\r?\n|[ \t]+(?=(?:set|toggle|addSmallSum):)/)) {
+      const item=raw.trim().match(/^(set|toggle|addSmallSum):([^:]+)(?::(.*))?$/);
+      if(!item)continue;
+      const [,type,field,payload]=item, key=field.trim();
+      if(!key || (type!=='toggle' && payload===undefined))continue;
+      if(type==='addSmallSum') {
+        const amount=Number(payload);
+        if(!payload.trim()||!Number.isFinite(amount))continue;
+        updates[key]=(Number(updates[key])||0)+amount;
+        operations.push({type,key,amount});
+      } else if(type==='toggle') {
+        updates[key]='__TOGGLE__';
+        operations.push({type,key});
+      } else {
+        updates[key]=payload;
+        operations.push({type,key,value:payload});
       }
     }
-    // set:key:value
-    else if (p.startsWith('set:')) {
-      var skv = p.split(':');
-      if (skv.length >= 3) {
-        var sk = skv[1], sv = skv.slice(2).join(':');
-        updates[sk] = sv; ops.push({ type:'set', key: sk, value: sv });
-      }
-    }
-    // toggle:key
-    else if (p.startsWith('toggle:')) {
-      var tk = p.split(':')[1];
-      if (tk) { updates[tk] = '__TOGGLE__'; ops.push({ type:'toggle', key: tk }); }
-    }
+    return '';
   });
-  return { cleaned: cleaned, updates: updates, operations: ops };
+  return {cleaned:operations.length?cleaned.trim():cleaned,updates,operations};
 }
 
 // -- 5. DND Dice Engine --
@@ -3845,11 +3916,8 @@ function getRealmLevel(realmName) {
 
 // -- 6. Title/Honorific Engine --
 function getHonorific(speakerRealm, listenerRealm) {
-  var diff = (speakerRealm||1) - (listenerRealm||1);
-  if (diff >= 2) return '前辈';   // speaker << listener
-  if (diff >= 0) return '道友';   // similar or speaker is slightly lower
-  if (diff < -2) return '小辈';  // speaker >> listener
-  return '阁下';
+  const diff = (listenerRealm ?? 1) - (speakerRealm ?? 1);
+  return diff >= 2 ? '前辈' : diff < -2 ? '小辈' : '阁下';
 }
 
 // -- 7. Expanded 11-Attribute System --

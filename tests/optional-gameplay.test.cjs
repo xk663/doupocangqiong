@@ -118,7 +118,7 @@ test('case actions respect independent UI transactions and read-only tabs withou
   const c=h.c,n=c.JourneyNotes;let saves=0;c.saveToLocalStorage=()=>{saves++;return true;};
   c.GameState.player.flameCase={seen:[0,1,2],answer:0};
   const owner=c.GameState.player,stamp=JSON.stringify(owner);
-  for(const name of ['SaveManager','BattleBridge','SummaryUI','ResidenceUI','BeautyRoster','PersonnelUI','CultivationUI','WutanJourneyUI','ProgressionRuntime']){
+  for(const name of ['SaveManager','BattleBridge','SummaryUI','ResidenceUI','BeautyRoster','PersonnelUI','WutanJourneyUI','ProgressionRuntime']){
     const previous=c[name];c[name]={...previous,isBusy:()=>true};n.conclude(2);
     assert.equal(c.GameState.player,owner,name);assert.equal(JSON.stringify(owner),stamp,name);assert.equal(saves,0,name);
     if(previous)c[name]=previous;else delete c[name];
@@ -155,7 +155,7 @@ test('inventory use cannot invalidate a pending reply or edit when world code ha
 
 test('inventory use waits for independent UI transactions and write ownership without consuming the item',()=>{
   const h=inventoryFixture('useGenderCapsule'),c=h.c,owner=c.GameState.player,stamp=JSON.stringify(owner);
-  for(const name of ['SaveManager','BattleBridge','SummaryUI','ResidenceUI','BeautyRoster','PersonnelUI','CultivationUI','WutanJourneyUI','ProgressionRuntime']){
+  for(const name of ['SaveManager','BattleBridge','SummaryUI','ResidenceUI','BeautyRoster','PersonnelUI','WutanJourneyUI','ProgressionRuntime']){
     const previous=c[name];c[name]={...previous,isBusy:()=>true};assert.equal(h.use(),false,name);
     assert.equal(c.GameState.player,owner);assert.equal(JSON.stringify(owner),stamp);assert.equal(h.writes,0);assert.equal(h.effects,0);
     if(previous)c[name]=previous;else delete c[name];
@@ -165,7 +165,7 @@ test('inventory use waits for independent UI transactions and write ownership wi
   assert.equal(c.GameState.player.inventory[0].qty,1);
 });
 
-test('built-in progression retains rule mode and rewards while respecting read-only tabs and stale actions',()=>{
+test('the legacy mode field and rewards survive reading a save while respecting read-only tabs and stale actions',()=>{
   const h=fixture();h.load('wutan-journey-ui','progression-runtime');
   h.c.GameState.player=CultivationCore.setMode(CultivationCore.awardXP(h.c.GameState.player,{id:'old-reward',amount:6,source:'旧委托'}),'rules');
   h.c.GameState.player.wutanJourney={version:1,revision:4,history:[{id:'old-order',text:'已结清'}]};

@@ -21,6 +21,8 @@ async function seed(legacy) {
   }
   GameState.phase='game';
   Object.assign(GameState.player,{name:'旧档旅人',race:'human',realm:'斗之气·一段',
+    relationships:[{name:'雅妃',role:'拍卖师',status:'已相识'}],
+    cultivation:{mode:'rules',xp:0,progress:75},
     flameCase:{seen:[0,1,2],answer:2},
     breathPractice:[{turn:'old-turn',method:'数息收气',observation:'气息渐稳。'}]});
   Object.assign(WorldState,{location:'乌坦城',specificSpot:'坊市'});
@@ -82,9 +84,15 @@ async function verifyUpgrade(id) {
     return document.querySelector('#game-view-'+view+'.active');
   };
   const summary=await go('summary');
-  const train=()=>summary.querySelector('.cultivation-actions button');
-  if(!train()?.disabled || CultivationCore.isRules(GameState.player))throw Error('training should require a mode and resources');
+  const verifySummary=()=>{
+    if(!summary.querySelector('.sum-masthead')?.textContent.includes('斗之气·一段'))throw Error('realm missing');
+    if(summary.querySelector('.cultivation-panel,.cultivation-actions,.cultivation-modes') ||
+        /规则修炼|自由叙事|修炼两小时/.test(summary.innerText))throw Error('retired training controls visible');
+  };
+  verifySummary();
   const quests=await go('quests');
+  if(quests.querySelector('#wutan-cultivation-link') || /规则修炼|使用历练/.test(quests.innerText))
+    throw Error('retired training link on commission page');
   for(const [type,choice] of [['accept'],['prepare','patient'],['resolve','verify'],['claim']]){
     const selector='[data-wutan-action="'+type+'"]'+(choice?'[data-choice="'+choice+'"]':'');
     const btn=quests.querySelector(selector);
@@ -95,21 +103,22 @@ async function verifyUpgrade(id) {
   }
   const earned=CultivationCore.read(GameState.player).xp;
   if(earned!==6 || GameState.player.wutanJourney.completed!==1)throw Error('commission reward failed');
+  const afterClaim=JSON.stringify([GameState.player,Economy,GameTime]);
   await go('summary');
-  summary.querySelector('.cultivation-modes button:nth-child(2)').click();
-  await Promise.resolve();
-  if(!CultivationCore.isRules(GameState.player) || train().disabled)throw Error('rules training unavailable after reward');
-  const gold=Economy.gold;
-  train().click();await Promise.resolve();
+  verifySummary();
   const stats=CultivationCore.read(GameState.player);
-  if(stats.xp!==3 || stats.progress!==25 || Economy.gold!==gold-2)throw Error('training cost or progress mismatch');
+  if(stats.xp!==6 || stats.progress!==75 || afterClaim!==JSON.stringify([GameState.player,Economy,GameTime]))
+    throw Error('viewing summary modified this life');
   const before=JSON.stringify(GameState.player);
   const studio=await go('studio');
   if(!studio.textContent.includes('气息渐稳。'))throw Error('missing old practice');
-  await go('flames');FlameUI.select(19);
+  const atlas=await go('flames');
+  if(atlas.querySelector('#fire-list [data-rank="19"]'))throw Error('old notebook revealed an undiscovered flame');
   if(!document.querySelector('#game-view-flames')?.textContent.includes('沙井青光'))throw Error('missing notebook');
   await go('beauties');
   if(!document.querySelector('.beauty-portrait img'))throw Error('missing ranking');
+  const known=Array.from(document.querySelectorAll('.beauty-list .portrait-card'),card=>card.dataset.name);
+  if(known.length!==1 || known[0]!=='雅妃')throw Error('known contacts changed on import');
   const map=await go('worldmap');
   if(!(await WorldMapUI.mount(map))?.renderer)throw Error('missing map renderer');
   if(before!==JSON.stringify(GameState.player))throw Error('viewing a panel changed player progress');
@@ -129,14 +138,14 @@ async function run({a,send,until,writer,upgrade}) {
   upgrade?.useCurrent();
   await reload();
   const result=await a.run('('+verifyUpgrade.toString()+')('+JSON.stringify(id)+')');
-  assert.deepEqual(result.slice(0,3),[6,3,25]);
+  assert.deepEqual(result.slice(0,3),[6,6,75]);
   await reload();
   const after=await a.run('(async()=>{await continueGame(); const p=GameState.player,stats=CultivationCore.read(p);'+
     'return [getActiveChat().id,p.wutanJourney.completed,stats.xp,stats.progress,Economy.gold,stats.mode,'+
     'localStorage.doupo_saves===sessionStorage.getItem("original-slots"),"featureModules" in GameState.settings];})()');
-  assert.deepEqual(after,[id,1,3,25,result[3],'rules',true,false]);
+  assert.deepEqual(after,[id,1,6,75,result[3],'rules',true,false]);
   console.log('Passed:',upgrade?'legacy release upgrade':'disabled preferences fixture',
-    'and full import, all panels, unchanged manual slot, one commission, XP 6 -> 3, progress 25, reload');
+    'and full import, all panels, unchanged manual slot, one commission, XP 6, unchanged old progress without training controls, reload');
 }
 
 module.exports={upgradeServer,run};

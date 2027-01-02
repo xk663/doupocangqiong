@@ -117,6 +117,8 @@ export interface TurnEngineDependencies {
   isCurrent(request: TurnRequest): boolean;
   capture(command: TurnCommand): TurnCaptured;
   captureScene?(command: TurnCommand): unknown;
+  snapshotMemory?(table: Record<string,unknown>): Record<string,unknown>;
+  restoreMemory?(table: Record<string,unknown>, messages: TurnMessage[]): Record<string,unknown>;
   ensureConversation(command: TurnCommand, signal: TurnAbortSignal): Promise<void>;
   message(role: string, content: string): TurnMessage;
   now(): number;
@@ -162,7 +164,7 @@ function createTurnEngine(deps: TurnEngineDependencies): TurnEngine {
     chat.messages = messages;
     chat.variables = clone(before.variables);
     chat.battle = clone(before.battle || null);
-    chat.memoryTable = clone(before.memoryTable || {});
+    chat.memoryTable = deps.restoreMemory?.(before.memoryTable || {}, messages.slice(0,-1)) ?? clone(before.memoryTable || {});
     chat.loreEffects = clone(before.loreEffects || []);
     chat.pendingBattleSkills = clone(before.pendingBattleSkills || []);
     chat.turnWorldOverride = clone(before.openWorldState || {});
@@ -209,7 +211,8 @@ function createTurnEngine(deps: TurnEngineDependencies): TurnEngine {
       } else {
         before = clone({
           loreEffects: working.loreEffects || [], variables: working.variables || {},
-          player: current.player, battle: working.battle || null, memoryTable: working.memoryTable || {},
+          player: current.player, battle: working.battle || null,
+          memoryTable: deps.snapshotMemory?.(working.memoryTable || {}) ?? working.memoryTable ?? {},
           pendingBattleSkills: working.pendingBattleSkills || [], openWorldState: current.openWorldState || {}
         });
         const scene = deps.captureScene?.(command);

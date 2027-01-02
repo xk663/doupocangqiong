@@ -40,7 +40,7 @@
 .journal-page .studio-banner h2{font:30px var(--font-serif);margin:8px 0;color:var(--night-ink-strong)}.studio-banner p,.studio-banner .journal-eyebrow{color:var(--night-ink)}
 .studio-card{padding-top:32px}.studio-glyph{display:grid;place-items:center;width:64px;height:68px;border:1px solid var(--line);border-radius:28px 28px 8px 8px;color:var(--ink-muted);font:30px var(--font-serif);margin-bottom:25px;background:linear-gradient(var(--paper-2),var(--paper-1))}
 .studio-card .journal-button{width:100%;margin-top:15px}.studio-card .journal-note{min-height:54px;margin-bottom:0}
-.quest-ledger{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}.quest-ledger section>h2{font:20px var(--font-serif);margin:0 0 20px;color:var(--ink-strong);display:flex;justify-content:space-between}.quest-ledger h2>span{font:12px var(--font-sans);border:1px solid var(--line);border-radius:20px;padding:4px 10px}.quest-card{margin-bottom:15px}.quest-card h3{margin-top:15px}.quest-card p.quest-reward{color:var(--gold-ink);margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+.quest-ledger{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:22px}.quest-ledger section>h2{font:20px var(--font-serif);margin:0 0 20px;color:var(--ink-strong);display:flex;justify-content:space-between}.quest-ledger h2>span{font:12px var(--font-sans);border:1px solid var(--line);border-radius:20px;padding:4px 10px}.quest-card{margin-bottom:15px}.quest-card h3{margin-top:15px}.quest-card p.quest-reward{color:var(--gold-ink);margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
 #game-view-summary .summary-container{background:var(--paper-2);min-width:0}.summary-header{padding:25px 30px;background:var(--paper-2);flex-wrap:wrap;gap:15px;border-bottom:1px solid var(--line)}.summary-tabs{padding:10px 24px;gap:6px;background:var(--paper-1);flex-wrap:wrap}.summary-tab{border:1px solid var(--line);border-radius:8px;padding:10px 15px;color:var(--ink-muted)}.summary-tab.active{background:var(--primary-fill);color:var(--on-gold);border-color:var(--gold-2)}.summary-body{padding:24px max(24px,calc((100% - var(--content-panel-width)) / 2));min-width:0;background:var(--paper-wash),var(--paper-0);overscroll-behavior:contain}.summary-section{border:1px solid var(--line);background:var(--paper-2);border-radius:14px;padding:24px;margin-bottom:20px}.summary-section h4{font-size:17px;color:var(--gold-ink);letter-spacing:2px;margin-bottom:18px}.summary-kv{padding:12px 0;gap:15px}.summary-kv .val{overflow-wrap:anywhere;min-width:0;color:var(--ink)}.summary-kv .key{color:var(--ink-faint)}
 @media(max-width:1050px){.quest-ledger{grid-template-columns:1fr}.journal-page{padding:28px 25px}.journal-heading h1{font-size:29px}}
 @media(max-width:700px){.journal-page{padding:24px 16px 35px}.journal-heading{align-items:flex-start;gap:12px;padding-bottom:18px}.journal-heading h1{font-size:25px;letter-spacing:2px}.journal-heading p{font-size:11px}.journal-metric{min-width:48px;padding:4px 0 4px 10px}.journal-metric strong{font-size:25px}.journal-metric span{font-size:9px;letter-spacing:0}.journal-grid{gap:14px}.journal-card{padding:22px}.journal-page p{font-size:12px}.studio-banner{padding:24px}.summary-body{padding:18px 14px}.summary-header{padding:18px 14px}.summary-tabs{padding:12px;gap:5px}.summary-tab{font-size:11px;padding:8px 10px}.summary-section{padding:18px}.summary-kv .key{width:70px}.journal-eyebrow{letter-spacing:2px}}
@@ -65,6 +65,14 @@
 .beauty-correction textarea{box-sizing:border-box;width:100%;min-height:88px;resize:vertical;padding:10px;border:1px solid var(--line);border-radius:7px;background:var(--paper-2);color:var(--ink);font:inherit}
 
 #game-view-quests .journal-page {padding-inline:max(18px,calc((100% - var(--content-panel-width)) / 2))}
+#wutan-journey-panel, #quest-active {scroll-margin-block-start:12px}
+.quest-counts {display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:12px;color:var(--ink-muted);font-size:var(--fs-small)}
+.quest-counts div span {margin-left:6px;color:var(--ink-strong);font-variant-numeric:tabular-nums}
+.quest-jump {display:none}
+@media(max-width:700px) {
+  .quest-jump {display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:6px 12px;border:1px solid var(--line);border-radius:var(--radius-control);background:var(--paper-1);color:var(--gold-ink);font:inherit;cursor:pointer}
+  #quest-active>h2 {display:none}
+}
 .quest-ledger section>h2 {align-items:center;gap:8px}
 .quest-ledger section>h2 span {color:var(--ink-muted);background:var(--paper-1);font-variant-numeric:tabular-nums}
 .quest-ledger section:first-child>h2 span {background:var(--surface-muted);color:var(--gold-ink)}

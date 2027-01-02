@@ -7,6 +7,13 @@ const vm = require('node:vm');
 const {webcrypto} = require('node:crypto');
 const core = require('../assets/js/tavern-core.js');
 const html = appSource();
+test('location labels collapse only adjacent repeats and preserve distinct places',()=>{
+  assert.equal(core.placeLabel('魔兽山脉','魔兽山脉 · 林缘驿棚'),'魔兽山脉 · 林缘驿棚');
+  assert.equal(core.placeLabel('石漠城附近 · 地底岩浆洞穴 · 地底岩浆洞穴'),'石漠城附近 · 地底岩浆洞穴');
+  assert.equal(core.placeLabel('加玛帝国 · 乌坦城','乌坦城坊市'),'加玛帝国 · 乌坦城 · 乌坦城坊市');
+  assert.equal(core.placeLabel('甲 · 乙 · 甲'),'甲 · 乙 · 甲');
+  assert.equal(core.placeLabel(undefined,'某处'),'某处');
+});
 function source(name) {
   const match = html.match(new RegExp('(?:async )?function ' + name + '\\([^]*?\\n\\}'));
   assert.ok(match, name + ' exists'); return match[0];
@@ -996,7 +1003,13 @@ test('flame catalogue has unique ranks and names matching user modifications',()
   state.escapeHtml=core.escapeHtml;
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../assets/js/journal-panels.js'),'utf8'),state);
   state.buildFlamesView();
+  const unseen=state.document.getElementById('game-view-flames').innerHTML;
+  for(const f of fires)assert.ok(!unseen.includes(f.name));
+  const known=fires.filter(f=>f.sourceType==='user-supplement');
+  state.GameState.player.flameChronicle={records:Object.fromEntries(known.map(f=>[f.rank,{stage:'contact'}]))};
+  state.buildFlamesView();
   const rendered=state.document.getElementById('game-view-flames').innerHTML;
+  for(const f of fires.filter(f=>!known.includes(f)))assert.ok(!rendered.includes(f.name));
   assert.equal(rendered.includes('undefined'),false);
   assert.equal((rendered.match(/>项目补充<\/span>/g)||[]).length,0);
   for(const f of fires.filter(f=>f.sourceType==='user-supplement')){assert.ok(f.summary.length<65);assert.ok(rendered.includes(f.summary));assert.ok(!rendered.includes(f.desc));}

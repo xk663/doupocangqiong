@@ -78,10 +78,10 @@ var BattlePreferences=(function(){
   const options=(name,key,values)=>'<div class="bp-options" role="group" aria-label="'+name+'">'+
    values.map(([value,text])=>'<button data-key="'+key+'" data-value="'+value+'">'+text+'</button>').join('')+'</div>';
   body.innerHTML='<section class="battle-settings">'+
-   '<header><div class="bp-kicker">演武场 · 第三回合</div><h2></h2>'+
+   '<header><div class="bp-kicker">演武场</div><h2></h2>'+
    '<div class="bp-duel"><div><span></span><span></span></div></div>'+
-   '<button id="battle-practice">试一回合<svg viewBox="0 0 25 12" width="25" height="12" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.5" d="M0 6H23L17 1M23 6L17 11"/></svg></button></header>'+
-   toggle('battle-enabled','enabled','剧情遇敌时，允许我亲自出招','开启后仍可留在正文。关闭也能在演武场试招。')+
+   '<button id="battle-practice">试招<svg viewBox="0 0 25 12" width="25" height="12" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.5" d="M0 6H23L17 1M23 6L17 11"/></svg></button></header>'+
+   toggle('battle-enabled','enabled','遇敌时可手动出招','')+
    '<div id="bp-pending" hidden>当前战斗与战报处理完成前，无法关闭。<button></button></div>'+
    '<div class="bp-columns"><section><h3>画面与速度</h3>'+modeChoices()+
    '<div class="bp-speed"><b>播放速度</b>'+options('播放速度','playback',[[.5,'0.5×'],[1,'1×'],[2,'2×']])+'</div>'+
@@ -90,11 +90,11 @@ var BattlePreferences=(function(){
    '<section><h3>战术提示与战报</h3>'+toggle('battle-intent','showIntent','显示敌方意图','预告对手的下一招，估算反击伤害。')+
    toggle('battle-auto-report','autoReport','自动发送战报','实战结束后会调用模型续写正文。')+
    '<small class="bp-vitals">实战的剩余气血与斗气会带入下一场，需要在正文中明确恢复。</small></section></div>'+
-   '<details class="bp-ledger"></details><details class="bp-forge"><summary><b>斗技阁 · 技能制作</b><span class="bp-known"></span></summary>'+
-   '<p>修行概要 → 技能，可核对原句、试招和启用。自动制作仅在本地战斗开启时生效，不自动替换旧招。</p>'+
+   '<details class="bp-ledger"></details><details class="bp-forge"><summary><b>斗技设置</b><span class="bp-known"></span></summary>'+
+   '<p>手动战斗开启后可自动制作新招。</p>'+
    '<label>新招制作<select id="bp-skill-mode"><option value="off">关闭自动制作</option><option value="inline">伴随正文 · 共 1 次</option><option value="reuse">复用本轮接口 · 共 2 次</option><option value="custom">独立接口 · 共 2 次</option></select></label>'+
    '<label id="bp-skill-binding">制作接口<select id="bp-skill-api"><option value="">请选择已启用的连接</option></select></label>'+
-   '<small id="bp-skill-help"></small><button type="button" id="bp-skill-example">试放 · 回澜三叠掌</button></details>'+
+   '<small id="bp-skill-help"></small><button type="button" id="bp-skill-example">试招 · 回澜三叠掌</button></details>'+
    '<footer><small role="status"></small><button id="battle-save">保存偏好</button></footer></section>';
   const root=body.querySelector('.battle-settings'),find=q=>root.querySelector(q);
   const status=find('footer small'),save=find('#battle-save');

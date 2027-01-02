@@ -396,65 +396,48 @@ def exercise_cultivation(page):
     page.locator('#btn-settings').click()
     pane = page.locator('.core-pane')
     choose = lambda name: pane.locator(f'[data-core-page="{name}"]').click()
-    guide = pane.locator('[data-section=rules] #core-cultivation')
+    rules = pane.locator('[data-section=rules]')
 
-    def fits():
-        assert page.locator('#settings-body').evaluate('node => node.scrollWidth <= node.clientWidth + 1')
+    def check_rules():
+        choose('rules')
+        expect(rules).to_be_visible()
+        expect(rules.locator('[data-rule]').first).to_be_visible()
+        expect(pane.locator('#core-cultivation')).to_have_count(0)
+        for label in ('修炼方式', '规则修炼', '自由叙事', '境界怎么提升', '去修行概要切换'):
+            expect(rules).not_to_contain_text(label)
 
-    choose('rules')
-    expect(guide).to_contain_text('创角后，可在修行概要选择修炼方式')
-    expect(guide.locator('button')).to_have_count(0)
+    check_rules()
     choose('reading')
-    expect(pane.locator('[data-section=reading] #core-cultivation')).to_have_count(0)
+    expect(pane.locator('[data-section=reading]')).to_be_visible()
     page.evaluate("""() => {
         GameState.phase = 'game';
         showView('view-game');
         Object.assign(GameState.player,{realm:'斗之气·三段', talents:['e2']});
         delete GameState.player.cultivation;
     }""")
-    choose('rules')
-    expect(guide).to_contain_text('境界怎么提升？')
-    expect(guide).to_contain_text('当前人生 · 自由叙事')
-    expect(guide).to_contain_text('2 金币、3 历练和 2 个游戏小时')
-    expect(guide).to_contain_text('+32.5')
+    check_rules()
     for width, height in [(320,640),(390,844),(844,390),(876,889),(1280,800)]:
         page.set_viewport_size({'width':width, 'height':height})
-        fits()
-    jump=guide.get_by_role('button',name='去修行概要切换')
-    page.evaluate('''() => {
-        const original=FeatureRuntime.ensureView;
-        FeatureRuntime.ensureView=() => new Promise(resolve => {
-            window.finishSummary=() => {FeatureRuntime.ensureView=original;resolve();};
-        });
-    }''')
-    jump.click()
-    expect(jump).to_be_disabled()
+        assert page.locator('#settings-body').evaluate('node => node.scrollWidth <= node.clientWidth + 1')
     choose('reading')
-    page.evaluate('finishSummary()')
-    expect(pane.locator('[data-section=reading]')).to_be_visible()
     page.evaluate("GameState.player.cultivation={mode:'rules', xp:6, progress:95}")
-    choose('rules')
-    expect(guide).to_contain_text('修炼一次 +5')
-    choose('reading')
-    page.evaluate("GameState.player.realm='斗者·一星'")
-    choose('rules')
-    expect(guide).to_contain_text('已到达本版规则修炼终点')
-    choose('reading')
-    page.evaluate("GameState.player.realm='斗之气·三段';GameState.player.cultivation.progress=32.5")
     snapshot='JSON.stringify([GameState.player,Economy,GameTime,GameState.settings.battle])'
     before=page.evaluate(snapshot)
-    choose('rules')
-    expect(guide).to_contain_text('当前人生 · 规则修炼')
-    jump.click()
+    check_rules()
+    assert page.evaluate(snapshot)==before
+    page.locator('.settings-close-btn').click()
     expect(page.locator('#settings-panel')).to_have_count(0)
-    expect(page.locator('#game-view-summary .cultivation-modes [aria-pressed=true]')).to_have_text('规则修炼')
-    expect(page.locator('#game-view-summary .cultivation-actions button').first).to_be_visible()
-    expect(page.locator('#game-view-summary .cultivation-cost')).to_contain_text('进展 +32.5')
+    assert page.evaluate("switchGameView('summary')")
+    summary = page.locator('#game-view-summary')
+    expect(summary.locator('.sum-masthead strong')).to_have_text('斗之气·三段')
+    expect(summary.locator('.cultivation-panel,.cultivation-actions,.cultivation-modes')).to_have_count(0)
+    for label in ('自由叙事','规则修炼','修炼两小时','本段进展'):
+        expect(summary).not_to_contain_text(label)
     assert page.evaluate(snapshot)==before
 
 
 parser = argparse.ArgumentParser()
-parser.add_argument('--cultivation', action='store_true', help='Only check the cultivation guide and summary navigation')
+parser.add_argument('--cultivation', action='store_true', help='Only check rule settings and story-based realm display')
 parser.add_argument('--firefox', action='store_true', help='Run the same preferences flow in Firefox')
 parser.add_argument('--root', type=Path, default=Path(__file__).resolve().parents[2])
 args = parser.parse_args()
@@ -496,7 +479,7 @@ try:
             assert len(calls)==5, calls
         assert not errors, errors
         browser.close()
-    print('PASS cultivation guide navigation' if args.cultivation else 'PASS core preferences: model list, saved types, retry, drafts, theme, backup, legacy API, route overrides, fallback and cultivation guide navigation')
+    print('PASS story-based realm display' if args.cultivation else 'PASS core preferences: model list, saved types, retry, drafts, theme, backup, legacy API, route overrides, fallback and story-based realm display')
 finally:
     server.shutdown()
     server.server_close()

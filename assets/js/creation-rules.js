@@ -12,21 +12,21 @@
     snake:{name:'蛇人族',mark:'蛇',tag:'沙海部落',desc:'在沙漠部落与族群秩序中成长，重视生存、承诺与立场。',detail:'蛇人族与九幽地冥蟒是不同族群。你与女王、各部落的关系从具体经历建立。',source:'原著族群',refs:'第208章'}
   };
   const identities={
-    wanderer:{group:'行旅',mark:'行',desc:'无门无派，从基础功法与少量盘缠起步，选择自己的道路。'},
+    wanderer:{group:'行旅',mark:'行',desc:'无门无派，独自游历。'},
     mercenary:{group:'行旅',mark:'佣',desc:'凭委托与护送谋生。初识野外生存，有基础实战训练。'},
     caravanGuard:{group:'行旅',mark:'商',desc:'随商队旅行，熟悉补给和交易，仍需护卫与路线情报。'},
-    wanderingSwordsman:{group:'行旅',mark:'剑',desc:'以兵器修行为志，凭经验与功法成长，不凭出身越级压制对手。'},
-    blackCornerFugitive:{group:'行旅',mark:'隐',desc:'黑角域的过往带来警惕与麻烦。声望和仇怨需要逐步揭示。'},
-    sectDisciple:{group:'传承',mark:'宗',desc:'拥有入门传承，也要承担宗门职责。具体师承在开局中建立。'},
-    academyStudent:{group:'传承',mark:'院',name:'迦南预备学员',desc:'准备参加学院选拔。内院、火能与高阶功法不会自动开放。'},
+    wanderingSwordsman:{group:'行旅',mark:'剑',desc:'以剑为伴，四处寻人切磋。'},
+    blackCornerFugitive:{group:'行旅',mark:'隐',desc:'在黑角域讨生活，走到哪儿都习惯先找好退路。'},
+    sectDisciple:{group:'传承',mark:'宗',desc:'随门中师长修习，也要轮值办差。'},
+    academyStudent:{group:'传承',mark:'院',name:'迦南预备学员',desc:'正为迦南学院的入学选拔做准备。'},
     noble:{group:'传承',mark:'家',desc:'地方家族为你提供基础资源；家族责任与人情同样随之而来。'},
-    alchemist:{group:'技艺',mark:'丹',name:'炼药学徒',desc:'学习药材、控火与提炼。需火中附木。炼制另查灵魂感知、材料、药方与训练。',alchemy:true},
-    pillTowerDisciple:{group:'技艺',mark:'塔',name:'丹塔求学者',desc:'希望在丹域求学，仍需考核与声望，不默认掌握高品丹方。',alchemy:true},
+    alchemist:{group:'技艺',mark:'丹',name:'炼药学徒',desc:'学习辨认药材，练习控火与提炼。',alchemy:true},
+    pillTowerDisciple:{group:'技艺',mark:'塔',name:'丹塔求学者',desc:'想去丹域求学，正为考核做准备。',alchemy:true},
     auctioneer:{group:'技艺',mark:'鉴',desc:'辨识物品与打听行情，靠专业和信用建立交易关系。'},
-    poisonMaster:{group:'技艺',mark:'毒',desc:'了解基础毒理与用毒风险。毒师身份不等于厄难毒体。'},
-    beastTamer:{group:'技艺',mark:'驯',desc:'观察魔兽习性，逐渐建立合作；无法无条件收服高阶魔兽。'},
+    poisonMaster:{group:'技艺',mark:'毒',desc:'略通毒理，懂得辨毒与防毒。'},
+    beastTamer:{group:'技艺',mark:'驯',desc:'靠观察魔兽习性，慢慢赢得它们的信任。'},
     mercenaryLeader:{group:'行旅',mark:'旗',desc:'小型佣兵队的组织者，承担队友、补给与报酬分配责任。'},
-    swordsmith:{group:'技艺',mark:'铸',desc:'学习兵器维护与锻造，手艺不直接转化为超越境界的剑法。'}
+    swordsmith:{group:'技艺',mark:'铸',desc:'熟悉炉火与锻打，学过修补兵器。'}
   };
   // Stable IDs drive navigation. Numeric positions support older UI callers.
   const chapters=[
@@ -42,7 +42,7 @@
   ];
   const legacyChapterIds=['destiny','bloodline','origin','foundation','talent','enter'];
   const familyOptions=[
-    {id:'ordinary',name:'普通家世',mark:'常',tag:'无特殊牵挂',desc:'在平凡环境中长大。你没有现成的势力，也保留从零认识世界的自由。',clue:''},
+    {id:'ordinary',name:'普通家世',mark:'常',tag:'无特殊牵挂',desc:'家里靠寻常营生度日，无门派可依。',clue:''},
     {id:'mercenary_orphan',name:'佣兵遗孤',mark:'佣',tag:'旧队徽线索',desc:'你在佣兵队伍留下的旧物中长大，懂得补给与风险，也背着一段没有结清的旧事。',clue:'可向采药队打听当年护卫队的下落。'},
     {id:'alchemy_house',name:'炼药世家',mark:'丹',tag:'家传批注',desc:'家中曾以药材和丹方为生。技艺已经断续，只依稀记得家人的笔迹。',clue:'可去药铺追问家族留下的医药旧事。'},
     {id:'fallen_house',name:'没落世家',mark:'家',tag:'家族牵挂',desc:'家族曾有声望，如今只留下账册、人情与尚未了结的责任。',clue:'旧识会从家族姓氏或残存信物追问你的来历。'}
@@ -77,12 +77,12 @@
     {id:'formula_fragment',name:'残缺药方',grade:'少见',cost:4,desc:'旧医书里夹着一页药方，药引那一行被火烧穿，只剩两行批注。',direction:'缺 1 味药名，须补全、辨真后再学。',action:'向懂药的人请教残方批注',item:keepsake('formula-fragment','残缺药方','方','缺少一味药名，尚未学会配方。')},
     {id:'herbs',name:'药商的谢礼',grade:'少见',cost:5,desc:'替药商看守货车换来一包晒干的药材，根须还带着山泥。',direction:'可在商铺出售，每份值 2 金币。',action:'清点药材，寻找收购的商铺',item:keepsake('herbs','低阶药材','药','药商赠送的药材，可交易。',5,'药材')},
     {id:'wood_core',name:'木系魔核',grade:'珍稀',cost:8,desc:'佣兵分给你一枚二阶木系魔核，碧绿的晶面下还能看见能量流动。',direction:'二阶材料，炼药需另备药方与药材，不能直接吞服。',action:'找炼药师鉴别魔核，打听所需配药',item:keepsake('wood-core','二阶木系魔核','核','二阶木系魔兽的魔核，炼药材料。',1,'材料')},
-    {id:'flame_rumor',name:'沙海青焰',grade:'珍稀',cost:10,desc:'一位走过塔戈尔大沙漠的绘图师，曾在石漠城附近标过一处地火。',direction:'仅有 1 条异火传闻，须查明入口与火源，未得异火。',action:'打听石漠城附近的地火和地下通道'},
+    {id:'flame_rumor',name:'沙海青焰',grade:'珍稀',cost:10,desc:'一位走过塔戈尔大沙漠的绘图师，曾在石漠城附近标过一处地火。',direction:'向当地向导打听地火的下落。',action:'打听石漠城附近的地火和地下通道'},
     {id:'storage_ring',name:'低级纳戒',grade:'罕见',cost:14,desc:'商队用一枚空纳戒抵了欠款。戒面上有一道细痕，内里的空间依旧完好。',direction:'低级储物器具，随身携带，内无物资和传承。',action:'检查纳戒的储物空间',item:keepsake('ring','低级纳戒','戒','低级储物器具，未附带战斗加成。',1,'器具')},
     {id:'skill_scroll',name:'地阶斗技残卷',grade:'奇遇',cost:18,desc:'拍卖场流出半幅卷轴，地阶低级的题签还在，运气经络图却只剩半张。',direction:'地阶低级，缺下卷。集齐并验证后才可尝试修炼。',action:'循卷轴上的印记追查下卷去向',item:keepsake('scroll','地阶斗技残卷','卷','地阶低级斗技上卷，尚未习得。')}
   ];
   function rewardText(x){
-    return x.item?x.item.name+' ×'+x.item.qty+' · '+x.item.category:x.action?'传闻 ×1 · 不入囊':'额外物品 ×0';
+    return x.item?x.item.name+' ×'+x.item.qty+' · '+x.item.category:x.action?'传闻':'只带行囊';
   }
   function opportunityText(x){return [x.grade,x.cost+' 点',x.name,rewardText(x)].join(' · ');}
   function storyLead(player,inventory){
@@ -91,9 +91,9 @@
     return {opportunity,held};
   }
   const creationMethods=[
-    {id:'custom',name:'自定义创建',mark:'笔',tag:'逐章构筑',desc:'按九章逐项选择，随时回到任意章节修改。'},
-    {id:'quick',name:'快速创建',mark:'捷',tag:'几步入世',desc:'从稳健行旅、近战历练或采药问道开始，仍可在入场前编辑。'},
-    {id:'random',name:'随机人生',mark:'签',tag:'可锁定重掷',desc:'用固定种子生成身世、天赋和机缘，锁定喜欢的部分后重掷其余内容。'}
+    {id:'custom',name:'自定义创建',mark:'笔',tag:'逐章构筑',desc:'逐项选择身世、天赋与行囊。'},
+    {id:'quick',name:'快速创建',mark:'捷',tag:'几步入世',desc:'先选一套方案，再按需调整。'},
+    {id:'random',name:'随机人生',mark:'签',tag:'可锁定重掷',desc:'锁定想保留的部分，重新抽取其余选项。'}
   ];
   const quickBuilds=[
     {id:'steady',name:'稳健行旅',mark:'稳',desc:'人族散修，从乌坦城开始认识坊市、委托与修炼。',patch:{bloodlinePurity:'common',bloodlineAwakening:'dormant',freeTalents:[],race:'human',identity:'wanderer',familyId:'ordinary',fateId:'ordinary',opportunityId:'none',startLocation:'wutan',starterKit:'traveller',baseStats:{strength:5,agility:5,endurance:5,douqi:5,soul:5,speed:5},talents:[],douqiAttributes:['wind'],woodAffinity:false,bodyId:'ordinary',traitIds:[],relationshipId:'solo'}},
@@ -101,13 +101,13 @@
     {id:'herbalist',name:'采药问道',mark:'药',desc:'炼药学徒从青山镇起步，带着残缺药方核对家传批注。',patch:{bloodlinePurity:'common',bloodlineAwakening:'dormant',freeTalents:[],race:'human',identity:'alchemist',familyId:'alchemy_house',fateId:'omens',opportunityId:'formula_fragment',startLocation:'qingshan',starterKit:'herbalist',baseStats:{strength:3,agility:3,endurance:4,douqi:8,soul:9,speed:3},talents:['n2'],douqiAttributes:['fire'],woodAffinity:true,bodyId:'ordinary',traitIds:[],relationshipId:'apothecary_contact'}}
   ];
   const bloodlinePurityOptions=[
-    {id:'common',name:'寻常血脉',mark:'常',tag:'稳定根基',cost:0,desc:'血脉保持平常，潜力与限制都从修炼和经历中展开。'},
+    {id:'common',name:'寻常血脉',mark:'常',tag:'稳定根基',cost:0,desc:'族中世代平常，未曾听说特殊传承。'},
     {id:'mixed',name:'支脉混融',mark:'融',tag:'微弱潜力',cost:3,desc:'家族或族群中留有一缕可考证的旁支血缘，只保留潜力线索。'},
-    {id:'pure',name:'纯血根基',mark:'纯',tag:'来处更重',cost:8,desc:'族群特征更明显，也更容易被同族或敌对势力辨认。它仍不等于高阶能力。'}
+    {id:'pure',name:'纯血根基',mark:'纯',tag:'来处更重',cost:8,desc:'族群特征更明显，也更容易被同族或敌对势力辨认。'}
   ];
   const bloodlineAwakeningOptions=[
-    {id:'dormant',name:'尚未觉醒',mark:'眠',tag:'保持未知',cost:0,desc:'血脉只存在于档案中，等故事提供证据和触发条件。'},
-    {id:'trace',name:'留下征兆',mark:'痕',tag:'可查线索',cost:0,desc:'出现过一次可追查的异常征兆，不直接获得战斗能力。'},
+    {id:'dormant',name:'尚未觉醒',mark:'眠',tag:'保持未知',cost:0,desc:'尚未显露异于常人的迹象。'},
+    {id:'trace',name:'留下征兆',mark:'痕',tag:'可查线索',cost:0,desc:'曾有一次异样的感应，至今不知缘由。'},
     {id:'awakened',name:'初步觉醒',mark:'醒',tag:'需支脉混融或纯血',cost:5,desc:'接触同源线索并运气时可察觉短暂共鸣，仅供追查。'}
   ];
   const bodyOptions=[
@@ -116,7 +116,7 @@
     {id:'stone_bones',name:'磐岩骨',mark:'岩',cost:8,desc:'筋骨沉厚，物防与战斗防御各 +6，战斗速度 −4。'},
     {id:'tide_pool',name:'潮汐气海',mark:'潮',cost:8,desc:'吐纳如潮，面板与独立战斗的斗气上限各 +30。'},
     {id:'snow_step',name:'踏雪轻身',mark:'雪',cost:6,desc:'落足轻捷，战斗速度 +10，物防与战斗防御各 −2，最低为 0。'},
-    {id:'damaged_meridians',name:'经脉旧损',mark:'伤',cost:-5,desc:'生命、斗气与规则修炼进展降低 10%。'}
+    {id:'damaged_meridians',name:'经脉旧损',mark:'伤',cost:-5,desc:'经脉运气不稳，生命和斗气上限各降低 10%。'}
   ];
   const traitOptions=[
     {id:'quick_memory',kind:'positive',name:'灵识专注',mark:'忆',cost:5,desc:'面板斗气命中 +3，独立战斗基础命中率提高 3 个百分点。'},
@@ -125,7 +125,7 @@
     {id:'light_feet',kind:'positive',name:'步履轻捷',mark:'疾',cost:5,desc:'移步抢得先机，战斗速度 +6。'},
     {id:'frail_body',kind:'negative',name:'体弱多病',mark:'弱',cost:-5,desc:'生命上限降低 10%，与身强体健互斥。'},
     {id:'blood_debt',kind:'negative',name:'身负血仇',mark:'仇',cost:-5,desc:'开场可能暴露行踪，可选择隐去行踪、暗中查访。'},
-    {id:'restless_mind',kind:'negative',name:'心猿意马',mark:'扰',cost:-5,desc:'入定时杂念丛生，每次规则修炼少获得基础进展的 10%。'},
+    {id:'restless_mind',kind:'negative',name:'心猿意马',mark:'扰',cost:-5,desc:'入定时杂念丛生，容易分心。'},
     {id:'shaky_hand',kind:'negative',name:'临阵手颤',mark:'颤',cost:-5,desc:'出招时手腕不稳，独立战斗基础命中率降低 4 个百分点。'}
   ];
   // The price is per fate, independent of the rank formula for bespoke choices.
@@ -135,7 +135,7 @@
       benefit:benefit||(action?'仅留线索 · 无数值加成':'无额外加成')};
   }
   const fateOptions=[
-    fate('ordinary','平常命途','凡',0,'游历',0,0,0,'山河未书，保留出生地的行动。'),
+    fate('ordinary','平常命途','凡',0,'游历',0,0,0,''),
     fate('omens','天生异象','凡',0,'寻迹',0,0,0,'满月那晚，院中枯木一夜抽芽。','托人寻找见过童年异象的长辈'),
     fate('late_bloom','大器晚成','凡',0,'修炼',0,0,0,'旧课簿上，总有一行吐纳口诀没能写完。','重试课簿上未完成的吐纳练习'),
     fate('troubled','命途多舛','凡',0,'寻迹',0,0,0,'每逢远行，梦里总有断桥拦路。','打探前路险情，再决定是否绕道'),
@@ -178,15 +178,15 @@
     return result;
   }
   const relationshipOptions=[
-    {id:'solo',name:'独自启程',mark:'独',tag:'不预设关系',desc:'开局没有建立关系，之后从真实相遇开始。'},
-    {id:'old_guard_contact',name:'旧队护卫',mark:'卫',tag:'来源明确',requires:{familyId:'mercenary_orphan',opportunityId:'guard_token'},desc:'旧护卫信物给出一条可追查的联系。对方只是谨慎的线索联系人，不是高好感盟友。',relationship:{id:'rel-old-guard',name:'顾叔',role:'旧队护卫',attitude:'谨慎',status:'线索待确认',locationId:'qingshan',source:'佣兵遗孤与旧护卫信物',location:'青山镇采药队'}},
-    {id:'apothecary_contact',name:'药铺旧识',mark:'药',tag:'来源明确',requires:{familyId:'alchemy_house',opportunityId:'formula_fragment'},desc:'家传批注让药铺掌柜愿意核对线索。对方提供询问机会，不默认传授丹方。',relationship:{id:'rel-apothecary',name:'周掌柜',role:'药铺掌柜',attitude:'观望',status:'线索待确认',locationId:'qingshan',source:'炼药世家与残缺药方',location:'青山镇药铺'}}
+    {id:'solo',name:'独自启程',mark:'独',tag:'不预设关系',desc:'身边没有熟人。'},
+    {id:'old_guard_contact',name:'旧队护卫',mark:'卫',tag:'来源明确',requires:{familyId:'mercenary_orphan',opportunityId:'guard_token'},desc:'旧队徽也许能让当年的护卫认出你的来历。',relationship:{id:'rel-old-guard',name:'顾叔',role:'旧队护卫',attitude:'谨慎',status:'线索待确认',locationId:'qingshan',source:'佣兵遗孤与旧护卫信物',location:'青山镇采药队'}},
+    {id:'apothecary_contact',name:'药铺旧识',mark:'药',tag:'来源明确',requires:{familyId:'alchemy_house',opportunityId:'formula_fragment'},desc:'药铺掌柜或许认得残方上的字迹。',relationship:{id:'rel-apothecary',name:'周掌柜',role:'药铺掌柜',attitude:'观望',status:'线索待确认',locationId:'qingshan',source:'炼药世家与残缺药方',location:'青山镇药铺'}}
   ];
   // Bespoke openings for the original towns. All pins and local maps come from the world catalogue.
   const townOpenings=[
-    {id:'wutan',name:'乌坦城',tag:'坊市与人情',spot:'乌坦城坊市',location:'加玛帝国 · 乌坦城',desc:'拍卖场、家族坊市与佣兵消息交汇，从一座城开始认识斗气大陆。',opening:'晨光落在乌坦城坊市的青石路上，商贩正在支起药材摊。你在客栈整理好行囊，沿街的叫卖声与拍卖场的消息一起传来。',options:['去坊市辨认药材','向佣兵打听附近委托','了解拍卖场的交易规矩']},
+    {id:'wutan',name:'乌坦城',tag:'坊市与人情',spot:'乌坦城坊市',location:'加玛帝国 · 乌坦城',desc:'城南是家族坊市，拍卖场附近常有商旅往来。',opening:'晨光落在乌坦城坊市的青石路上，商贩正在支起药材摊。你在客栈整理好行囊，沿街的叫卖声与拍卖场的消息一起传来。',options:['去坊市辨认药材','向佣兵打听附近委托','了解拍卖场的交易规矩']},
     {id:'qingshan',name:'青山镇',tag:'山林与采药',spot:'青山镇药铺外',location:'加玛帝国 · 魔兽山脉外围',desc:'补给、护送与采药构成日常。山脉深处的危险需要情报与同伴。',opening:'山雾还停留在林梢，青山镇的药铺已经开门。采药队在街口清点绳索和干粮，招募护卫的告示被风轻轻吹动。',options:['询问采药队的出发计划','补充入山所需的物资','在镇上寻找落脚处']},
-    {id:'shimo',name:'石漠城',tag:'沙海与商路',spot:'石漠城城门附近',location:'加玛帝国周边 · 塔戈尔沙漠区域',desc:'佣兵团、商队与沙漠补给相互依赖；异火和部落的消息仍只是线索。',opening:'风沙沿城墙掠过，石漠城门口的商队正在卸下水囊。远方的沙丘被阳光照亮，你知道下一段旅程需要先从补给和情报开始。',options:['购买水囊与行路补给','询问佣兵团的护送委托','听听商队带来的沙漠消息']}
+    {id:'shimo',name:'石漠城',tag:'沙海与商路',spot:'石漠城城门附近',location:'加玛帝国周边 · 塔戈尔沙漠区域',desc:'商队在城门口补充饮水，雇佣护卫。',opening:'风沙沿城墙掠过，石漠城门口的商队正在卸下水囊。远方的沙丘被阳光照亮，驼铃声渐渐远了。',options:['购买水囊与行路补给','询问佣兵团的护送委托','听听商队带来的沙漠消息']}
   ];
   let cachedWorld,cachedPlaces;
   function places(){
@@ -205,15 +205,12 @@
       const town=townOpenings.find(place=>place.id===n.id);
       const region=names.get(n.root)||n.parent||'斗气大陆';
       const local=n.scene!=='world';
-      const spot=local?region+' · '+n.name:n.name;
-      const terrain=n.layer==='underground'?'四下幽暗，水声从岩壁深处传来。':
-        n.layer.includes('space')?'远处的光影忽然扭曲，眼前的空间泛起一圈涟漪。':'远处隐约传来动静，来路与去向尚待辨认。';
-      const detail=n.desc.split('；')[0].replace(/。$/,'');
-      const desc=/说明性|此版|原文|原著|章节|游戏设计|事件|节点|正文|概数|不直接/.test(detail)?terrain:detail+'。';
-      const intro=scenes[n.type]||terrain;
+      const spot=local?(region===n.name?region+'内':region+' · '+n.name):n.name;
+      const desc=n.desc;
+      const intro=local?desc:scenes[n.type]||desc;
       return {id:n.id,name:n.name,scene:n.scene,x:n.x,y:n.y,region,
         tag:region,spot,location:local?region:region+' · '+n.name,desc,
-        opening:'你在'+spot+'停下脚步。'+intro+'你收紧行囊，仔细辨认周围的地势。',
+        opening:'你在'+(local&&region!==n.name?region+'的'+n.name:spot)+'停下脚步。'+intro,
         options:['查看'+n.name+'附近的通路','找一处可以落脚的地方','清点行囊，留意四周的动静'],...town};
     });
     cachedWorld=data;
@@ -225,9 +222,9 @@
     return place;
   }
   const provisions={
-    food:['干粮','包','旅行补给'],water:['水囊','水','旅途储水'],pill:['回气丹','丹','剧情丹药，暂无直接恢复操作'],
+    food:['干粮','包','旅行补给'],water:['水囊','水','旅途储水'],pill:['回气丹','丹','随行备用，无法直接服用'],
     herbs:['低阶药材','药','可交易，辨药与炼制仍需条件'],notes:['采药札记','册','采药与辨识的入门记录'],
-    wraps:['训练护腕','腕','普通训练用品，不是高阶法宝'],scarf:['遮沙巾','巾','遮挡风沙'],rope:['麻绳','绳','捆扎行装'],
+    wraps:['训练护腕','腕','练拳时保护手腕'],scarf:['遮沙巾','巾','遮挡风沙'],rope:['麻绳','绳','捆扎行装'],
     tracks:['兽迹拓本','迹','核对爪印'],guard:['护腕','护','护送时防磨'],bandage:['绷带','布','包扎用布'],
     route:['护送路线抄件','路','核对商路'],pestle:['药杵','杵','研磨药材'],vial:['空药瓶','瓶','分装药材'],
     scale:['小秤','秤','核对货重'],prices:['价目抄本','价','对照坊市报价'],bag:['空布袋','袋','收纳零货'],
@@ -739,7 +736,7 @@
   }
   function localOpening(player,identity,inventory=initialState(player).inventory){
     const scene=openingFor(player,inventory);
-    return {...scene,opening:scene.opening+'\n\n你是'+player.name.trim()+'，身份是'+identity+'，如今修为已至'+(player.realm||player.initialRealm||defaultRealm)+'。行囊中装着'+inventory.map(i=>i.name+'×'+i.qty).join('、')+'。眼前的选择不止一条，先从你愿意迈出的那一步开始。'};
+    return {...scene,opening:scene.opening+'\n\n你是'+player.name.trim()+'，身份是'+identity+'，如今修为已至'+(player.realm||player.initialRealm||defaultRealm)+'。行囊中装着'+inventory.map(i=>i.name+'×'+i.qty).join('、')+'。'};
   }
   function draftSummary(player){
     const custom=player.customChoices||{};

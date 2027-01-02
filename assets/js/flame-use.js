@@ -142,7 +142,7 @@
     for(const npc of npcs) if(player.exploration?.trust?.[npc.id]>0 && !known.some(r=>r.name===npc.name)) known.push(npc);
     const rows=[];
     for(const r of known) {
-      if (r.name===player.name || r.status==='线索待确认' || /未知|不明|未确认|陌生人/.test(r.name) ||
+      if (r.name===player.name || ['单方听闻','线索待确认'].includes(r.status) || /未知|不明|未确认|陌生人/.test(r.name) ||
           known.filter(o=>o.name===r.name).length!==1) continue;
       for(const f of model.entries) for(const e of f.events) {
         if(!e.usable || e.source==='rumor' || /据说|听说|传闻|打算|否认|尚未|未能|并未|没有|或许|假如|可能|准备|如果|[?？]/.test(e.evidence)) continue;
@@ -207,7 +207,7 @@
     }
     for(const e of list(player.flameActions)) {
       if(!e?.id||!e.text||!['battle','training'].includes(e.kind))continue;
-      add({id:e.id,evidence:e.text,time:e.time,local:true},list(e.members),e.kind==='battle'?'实战结算':'规则修炼');
+      add({id:e.id,evidence:e.text,time:e.time,local:true},list(e.members),e.kind==='battle'?'实战结算':'修行记录');
     }
     return [...rows.values()].reverse();
   }

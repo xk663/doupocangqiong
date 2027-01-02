@@ -12,7 +12,6 @@ var JourneyNotes = (() => {
       typeof ResidenceUI==='undefined'?null:ResidenceUI,
       typeof BeautyRoster==='undefined'?null:BeautyRoster,
       typeof PersonnelUI==='undefined'?null:PersonnelUI,
-      typeof CultivationUI==='undefined'?null:CultivationUI,
       typeof WutanJourneyUI==='undefined'?null:WutanJourneyUI,
       typeof ProgressionRuntime==='undefined'?null:ProgressionRuntime
     ];
@@ -34,7 +33,7 @@ var JourneyNotes = (() => {
       exhibits.map(([title,body],i)=>seen.includes(i)?'<details open><summary>'+title+'</summary><p>'+body+'</p></details>':'<button class="text-btn" onclick="JourneyNotes.clue('+i+')">翻查'+title+'</button>').join('')+
       (seen.length===3?'<p>你的判断</p>'+conclusions.map(([title],i)=>'<button class="text-btn" onclick="JourneyNotes.conclude('+i+')">'+title+'</button>').join(''):'')+
       (conclusions[note.answer]?'<blockquote>'+conclusions[note.answer][1]+'</blockquote>':'')+
-      (note.answer===2?'<button class="text-btn" onclick="FlameUI.draft(\'verifyCase\')">把待核实的问题带入正文 ↗</button>':'')+'</section>';
+      (note.answer===2?'<button class="text-btn" onclick="FlameUI.draft(\'verifyCase\')">带入正文草稿 ↗</button>':'')+'</section>';
   }
   function updateCase(change){
     if(caseBlocked()){showToast('请先结束当前操作并确认此页面可写，再记入调查手记','info');return;}
@@ -50,7 +49,7 @@ var JourneyNotes = (() => {
     if(typeof PracticeCore==='undefined')return '';
     const {methods}=PracticeCore;
     const log=GameState.player.breathPractice||[],esc=TavernCore.escapeHtml;
-    return '<section class="res-proposal"><div><h3>静修课 · 稳住一个周天</h3><p>引得气来，却未必留得住。选一种方法，只改变一个条件，再看散气发生在哪里。</p>'+
+    return '<section class="res-proposal"><div><h3>静修</h3>'+
       log.slice(-3).map(r=>'<p><strong>'+esc(r.method)+'</strong> · '+esc(r.observation)+'</p>').join('')+
       Object.entries(methods).filter(([id])=>id!=='verify'||log.length).map(([id,[title]])=>'<button class="res-text-button" onclick="JourneyNotes.practice(\''+id+'\')">'+title+' ↗</button>').join('')+'</div></section>';
   }
@@ -61,8 +60,7 @@ var JourneyNotes = (() => {
     if(id==='verify'&&!GameState.player.breathPractice?.length)return;
     const log=GameState.player.breathPractice||[];
     const text='【静修课 · '+methods[id][0]+'】\n'+methods[id][1]+
-      (log.length?'\n上次正文观察：'+log.at(-1).observation:'')+
-      '\n请按实际境界、功法、地点与伤势描写一次可观察的结果。说明气息在哪一段稳定或散去，以及下次可验证什么。';
+      (id==='verify'?'\n上次正文观察：'+log.at(-1).observation:'');
     if(typeof ResidenceUI!=='undefined')return ResidenceUI.draft(text);
     if(typeof SceneDialogue!=='undefined')return SceneDialogue.draft(text,'residence');
   }

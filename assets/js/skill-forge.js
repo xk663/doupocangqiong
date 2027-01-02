@@ -30,7 +30,7 @@ var SkillForge=(function(){
    }
    proposal.player=SkillLibrary.accept(player,chat.id,skills,block?.body,1);
    chat.playerState=TavernCore.clone(proposal.player);
-   notices.push('新招已制作，前往修行概要 → 技能试招并启用');
+   notices.push('新招已制作，可在功法与斗技中试招');
   }catch{notices.push('技能谱未通过核对，正文已保留，可在斗技阁重新制作');}
  }
  function cancel(){if(job){job.abort();job=null;refresh();}}
@@ -116,7 +116,7 @@ var SkillForge=(function(){
     if(task&&typeof getTavernReplayStamp==='function'&&current.replayStamp===getTavernReplayStamp())current.replayStamp=getTavernReplayStamp(next,current);
     return {chat:current,player:next};
    },{refreshMemory:false,signal:controller.signal,validate:check});
-   if(saved)showToast('技能稿已保存，请在斗技阁试招并启用','success');
+   if(saved)showToast('技能稿已保存，可在演武场试招','success');
   }catch(error){
    if(job===controller)showToast(controller.signal.aborted?'制作超时，未自动重试':'技能制作未完成，原招和正文已保留。可手动重试。','info');
   }finally{clearTimeout(timer);if(job===controller){job=null;refresh();}}
@@ -145,10 +145,11 @@ var SkillForge=(function(){
  function node(tag,text){const el=document.createElement(tag);if(text)el.textContent=text;return el;}
  function render(body){
   const panel=node('section');panel.className='skill-forge summary-section';
-  panel.append(node('h4','斗技阁'),node('p','查看本次人生的习得原句。草稿可离线试招，启用后只用于下一场战斗。'));
+  panel.append(node('h4','演武场'));
   const chat=active(),player=GameState.player;
   const list=rows(player,chat);
-  const pending=BattleCore.auditSkills(player,chat);
+  const methods=new Set((player.skills||[]).filter(s=>['功','功法'].includes(s?.type)).map(s=>s.name));
+  const pending=BattleCore.auditSkills(player,chat).filter(row=>row.evidence||!methods.has(row.name));
   const button=(host,text,action,disabled=false)=>{
    const el=node('button',text);el.type='button';el.disabled=disabled;
    el.onclick=async()=>{try{await action();}catch(error){showToast(error.message,'info');}};host.append(el);return el;
@@ -159,12 +160,14 @@ var SkillForge=(function(){
    host.append(cases);button(host,'试招',()=>BattleBridge.rehearse({...settings(),preferredSkill:compiled.id},compiled,cases.value));
   }
   if(job)button(panel,'取消制作',cancel);
-  if(!list.length)panel.append(node('p','尚无可用斗技。正文明确习得后可在此核对；也可先试练示例。'));
   const demo=node('div');demo.className='skill-forge-actions';panel.append(demo);
-  demo.append(node('span','样例 · 回澜三叠掌'));trial(BattlePractice.example(),demo);
+  demo.append(node('span','示范招式 · 回澜三叠掌'));trial(BattlePractice.example(),demo);
   if(pending.length){
-   const audit=node('details');audit.append(node('summary','待核对与可补录 · '+pending.length+' 项'));
-   for(const row of pending)audit.append(node('p',row.name+' · '+(row.reason||'可补录')+(row.evidence?' · '+row.evidence:'')+(row.other?' / '+row.other.evidence:'')));
+   const audit=node('details');audit.append(node('summary','核对招式 · '+pending.length+' 项'));
+   for(const row of pending){
+    const reason=row.reason?.replace('缺少可核实的正文习得原句','习得经过待核实').replace('正文未明确','待核实 · ');
+    audit.append(node('p',[row.name,reason||'可补录',row.evidence,row.other?.evidence].filter(Boolean).join(' · ')));
+   }
    if(pending.some(row=>row.ready))button(audit,'核对历史技能',async()=>{if(await BattleBridge.auditSkills())renderSummarySkills(body);});
    panel.append(audit);
   }
@@ -189,10 +192,10 @@ var SkillForge=(function(){
    const {skill,entry,reason,aligned,form}=row;
    const group=node('details');
    group.open=!!(aligned&&entry.draft);
-   group.append(node('summary',[skill.name,skill.grade+'阶',aligned&&entry.active?'已启用 · v'+entry.revision:'基础版',aligned&&entry.draft?'待试招':'',aligned&&entry.locked?'已锁定':''].filter(Boolean).join(' · ')));
+   group.append(node('summary',[skill.name,skill.grade+'阶',aligned&&entry.active?'已启用':'基础招式',aligned&&entry.draft?'待试招':'',aligned&&entry.locked?'已锁定':''].filter(Boolean).join(' · ')));
    if(skill.evidence)group.append(node('blockquote',skill.evidence));
    const index=chat?.messages.findIndex(message=>message.id===skill.messageId);
-   if(index>=0)button(group,'回到第 '+(index+1)+' 楼',async()=>{
+   if(index>=0)button(group,'查看原文',async()=>{
     if(typeof SummaryUI==='undefined')await FeatureRuntime.ensureView('summary');
     SummaryUI.source(skill.messageId);
    });
@@ -225,7 +228,7 @@ var SkillForge=(function(){
    }
    group.append(controls);panel.append(group);
   }
-  body.prepend(panel);
+  body.append(panel);
  }
  return {capture,settle,afterCommit,cancel,rows,request,materials,render,isBusy:()=>!!job};
 })();

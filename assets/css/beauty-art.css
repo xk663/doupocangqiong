@@ -2,9 +2,11 @@
 .beauty-atlas [hidden]{display:none!important}
 .beauty-atlas :is(.beauty-gallery,.beauty-reader){max-width:1560px;margin-inline:auto;container-type:inline-size}
 .beauty-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin:0 0 24px}
-.beauty-heading{display:flex;align-items:center;gap:16px;margin-right:auto}
-.beauty-heading h1{font:600 clamp(28px,2.7vw,40px)/1.4 var(--font-serif);color:var(--ink-strong);letter-spacing:5px}
-.beauty-heading span,.beauty-dossier header span{font:14px/1.4 var(--font-serif);color:var(--gold-ink);border-left:1px solid var(--line-strong);padding-left:16px;white-space:nowrap}
+.beauty-heading{margin-right:auto}
+/* The active tab labels the list visually. Retain the heading for screen readers. */
+.beauty-heading h1{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.beauty-heading span,.beauty-dossier header span{font:14px/1.4 var(--font-serif);color:var(--gold-ink);white-space:nowrap}
+.beauty-dossier header span{border-left:1px solid var(--line-strong);padding-left:16px}
 .beauty-search,.beauty-toolbar>.journal-guide,.beauty-nav button{background:var(--paper-2);border:1px solid var(--line);border-radius:8px;color:var(--ink);margin:0;padding:0}
 .beauty-search{display:flex;align-items:center;gap:9px;width:clamp(175px,20vw,270px);min-width:0;padding-inline:14px;color:var(--ink-muted)}
 .beauty-search svg{width:17px;flex:none;stroke:currentColor;stroke-width:1.7;fill:none;stroke-linecap:round}
@@ -110,8 +112,7 @@
 @container (max-width:760px){
  .beauty-list{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
  .beauty-toolbar{gap:10px;margin-bottom:16px}
- .beauty-heading{flex:1 0 100%}
- .beauty-search{flex:1 1 100px;width:auto}
+ .beauty-search{flex:1 1 175px;width:auto}
  .beauty-profile{grid-template-columns:minmax(0,1fr)}
  .beauty-cover{position:relative;max-width:none;aspect-ratio:auto;height:clamp(205px,62cqw,365px)}
  .beauty-cover .beauty-portrait>img{object-position:center 11%}
@@ -126,9 +127,8 @@
 @container (max-width:530px){
  .beauty-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
  .beauty-toolbar{gap:9px}
- .beauty-heading{justify-content:space-between}
- .beauty-heading span{border:0;padding:0;font-size:13px}
- .beauty-search{flex-basis:100%;padding-inline:10px}
+ .beauty-heading span{font-size:13px}
+ .beauty-search{flex-basis:calc(100% - 90px);padding-inline:10px}
  .beauty-toolbar>.journal-guide:not([open]){flex:1 1 auto}
  .beauty-toolbar>.journal-guide>summary{padding-inline:11px;font-size:13px;gap:7px}
  .beauty-nav{gap:6px;margin-bottom:12px}
@@ -147,6 +147,9 @@
  .beauty-list .portrait-card::after{inset:4px}
  .beauty-atlas :is(input:not([type=checkbox]),select,textarea){font-size:16px}
 }
+@container (max-width:320px){
+ .beauty-toolbar:not(:has(.beauty-search)) .beauty-heading{flex-basis:100%}
+}
 @container (max-width:270px){
  .beauty-list{gap:8px}
  .beauty-list .portrait-card{aspect-ratio:7/11}
@@ -154,7 +157,6 @@
  .beauty-identity>span{display:inline-block}
  .portrait-card .beauty-open{background:linear-gradient(0deg,#090a11fa,#0b0b12e8 32%,transparent 58%);padding:9px}
  .beauty-nav button{padding-inline:6px}
- .beauty-heading h1{font-size:24px}
  .beauty-dossier .beauty-order button{font-size:12px;padding-inline:5px}
 }
 @media(max-width:480px){#beauty-art-viewer header{padding:10px 14px}#beauty-art-viewer strong{font-size:18px}#beauty-art-viewer small{font-size:11px;max-width:240px}}

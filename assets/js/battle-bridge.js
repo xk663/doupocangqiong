@@ -82,15 +82,15 @@ function deliver(type,b,play=false){
 function mount(b,play){
  token=crypto.randomUUID();
  overlay=document.createElement('dialog');overlay.className='battle-overlay';
- overlay.setAttribute('aria-label',practice?'演武场':'本地战斗');
+ overlay.setAttribute('aria-label',practice?'演武场':'战斗');
  overlay.oncancel=e=>{e.preventDefault();close();};
  const bar=document.createElement('div');bar.className='battle-modal-bar';
  const title=document.createElement('strong');
- title.textContent=practice?'演武场 · 隔离试招':b.state.player.name+' · '+b.enemyName;
+ title.textContent=practice?'演武场 · 试招':b.state.player.name+' · '+b.enemyName;
  const exit=document.createElement('button');
  exit.textContent=practice?'退出试招':'收起 · 进度已保存';exit.onclick=close;
  bar.append(title,exit);
- frame=document.createElement('iframe');frame.title=practice?'演武场试招':'本地回合制战斗';
+ frame=document.createElement('iframe');frame.title=practice?'演武场试招':'回合制战斗';
  frame.src='assets/battle/index.html';
  const session=token;
  frame.addEventListener('load',()=>{

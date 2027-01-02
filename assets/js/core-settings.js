@@ -1,6 +1,6 @@
 var CoreSettings = (function () {
   'use strict';
-  const pages = {connection:['模型连接','连接'],rules:['修炼与正文规则','规则'],reading:['阅读主题','阅读'],backup:['配置备份','备份']};
+  const pages = {connection:['模型连接','连接'],rules:['正文规则','规则'],reading:['阅读主题','阅读'],backup:['配置备份','备份']};
   let root, editor, dialog;
   const esc = value => TavernCore.escapeHtml(value ?? '');
   const find = selector => root.querySelector(selector);
@@ -44,40 +44,6 @@ var CoreSettings = (function () {
     show('connection');
   }
 
-  function mountCultivation(column) {
-    const title = '<h4 id="core-cultivation-title">境界怎么提升？</h4>';
-    if (GameState.phase !== 'game') {
-      column.innerHTML = `${title}<p>创角后，可在修行概要选择修炼方式。</p>`;
-      return;
-    }
-    const {mode,cost,realm,progress,nextGain} = CultivationCore.status(GameState.player, Economy);
-    const next = !realm.supported ? esc(realm.reason) : nextGain > 0
-      ? `本段 ${progress} / ${cost.threshold} · 修炼一次 +${nextGain}`
-      : `进展已满，可突破至${esc(realm.next)}。`;
-    column.innerHTML = `<header>${title}<strong>当前人生 · ${mode === 'rules' ? '规则修炼' : '自由叙事'}</strong></header>
-      <dl>
-        <dt>自由叙事</dt><dd>按故事记录境界。想专心聊天看剧情，选这个就好。</dd>
-        <dt>规则修炼</dt><dd>完成乌坦城委托并在任务页领取历练。在修行概要点「修炼两小时」，进展满 ${cost.threshold} 后手动突破。只在正文里写「我突破了」不会升级。
-          <div class="core-training-cost"><span>每次消耗 ${cost.gold} 金币、${cost.xp} 历练和 ${cost.hours} 个游戏小时</span><strong>${next}</strong></div>
-          单次进展受天赋、经脉和特质影响。仅限斗之气一至九段，最高可突破至斗者一星。</dd>
-      </dl>
-      <footer><p>切换不会改变境界、资源或本地战斗设置。</p><button class="core-primary" type="button">去修行概要切换</button></footer>`;
-    const button = column.querySelector('button');
-    const current = () => root?.contains(button) && root.dataset.page === 'rules' && GameState.phase === 'game';
-    button.onclick = async () => {
-      button.disabled = true;
-      try {
-        await FeatureRuntime.ensureView('summary');
-      } catch (error) {
-        if (current()) showToast(error.message,'error');
-        return;
-      } finally { button.disabled = false; }
-      if (!current()) return;
-      closeSettings();
-      ProgressionRuntime.openSummary();
-    };
-  }
-
   function show(page) {
     if (root.dataset.page === 'connection') ApiSettings.cancelQueries();
     editor = null;
@@ -101,6 +67,9 @@ var CoreSettings = (function () {
       showToast('规则保存失败，原设置仍然生效，请重试。','error');
       return false;
     }
+    if (key === 'semantic' && 'enabled' in changes && GameState.phase === 'game' && !tavernState.isLoading) {
+      renderTavernMessages();
+    }
     showToast('规则已保存到本机','success');
     return true;
   }
@@ -108,17 +77,14 @@ var CoreSettings = (function () {
   function listRules(focusKey) {
     editor = null;
     const host = find('[data-section="rules"]');
-    host.innerHTML = '<section id="core-cultivation" aria-labelledby="core-cultivation-title"></section>' +
-      Object.entries(PROTOCOL_DEFAULTS).filter(([key]) => key !== 'battleTrigger').map(([key,definition]) => {
+    host.innerHTML = Object.entries(PROTOCOL_DEFAULTS).map(([key,definition]) => {
       const state = getProtocolState(key);
-      const managed = key === 'autoBattle' && typeof BattleCore !== 'undefined' && BattleCore.settings(GameState.settings.battle).enabled;
-      const toggle = definition.alwaysOn ? '始终启用' : managed ? '由本地战斗接管' :
+      const toggle = definition.alwaysOn ? '始终启用' :
         `<label class="core-check"><input type="checkbox" data-enable="${key}" aria-label="启用${definition.name}" ${state.enabled?'checked':''}><span>${state.enabled?'已启用':'已停用'}</span></label>`;
       return `<article class="core-row"><div><h4>${definition.name}</h4><p>${definition.desc}</p>
-        <small>${state.custom?'自定义内容':typeof state.customContent === 'string'?'默认内容 · 已保留自定义副本':'默认内容'}</small></div>
+        ${state.custom?'<small>自定义内容</small>':typeof state.customContent === 'string'?'<small>已保留自定义副本</small>':''}</div>
         <div class="core-actions">${toggle}<button data-rule="${key}" aria-label="查看与编辑${definition.name}">查看与编辑</button></div></article>`;
     }).join('');
-    mountCultivation(host.querySelector('#core-cultivation'));
     host.onchange = event => {
       const toggle = event.target, key = toggle.dataset.enable;
       if (!key) return;

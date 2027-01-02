@@ -5,7 +5,12 @@
  const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
  const unique=a=>[...new Set(a)];
  function hash(text){let h=2166136261;for(const c of String(text)){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}return h>>>0;}
- function rank(realm){const names=['斗之气','斗者','斗师','大斗师','斗灵','斗王','斗皇','斗宗','斗尊','半圣','斗圣','斗帝'];for(let i=names.length-1;i>=0;i--)if(String(realm).includes(names[i]))return i;return 0;}
+ const realmNames=['斗之气','斗者','斗师','大斗师','斗灵','斗王','斗皇','斗宗','斗尊','半圣','斗圣','斗帝'];
+ function rank(realm){
+  const label=String(realm).replace(/[·・\s]/g,'');
+  for(let i=realmNames.length-1;i>=0;i--)if(label.includes(realmNames[i]))return i;
+  return 0;
+ }
  function node(data,id){return data.nodes.find(n=>n.id===id);}
  function rootOf(data,id){const n=node(data,id);return n?.root||n?.id;}
  function inferLocation(data,player,world){

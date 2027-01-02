@@ -47,6 +47,26 @@ test('task totals remain cumulative when only the last 30 settlement details are
   const list=Wutan.tasks(ctx.player);assert.equal(list.counts.completed,32);assert.equal(list.completed.length,30);
 });
 
+test('the page keeps a cumulative outcome even after its last detail leaves the shared history',()=>{
+  let ctx=move(move(move(fixture(),'accept'),'prepare','quick'),'resolve','press');
+  ctx=move(ctx,'close');
+  for(let i=0;i<30;i++){
+    ctx=move(ctx,'accept');
+    ctx=move(ctx,'prepare',ctx.player.wutanJourney.round===3?'witness':'patient');
+    ctx=move(move(ctx,'resolve',ctx.player.wutanJourney.round>3?'mediate':'verify'),'claim');
+  }
+  const list=Wutan.tasks(ctx.player);
+  assert.deepEqual(list.counts,{active:0,completed:30,failed:1});
+  assert.equal(list.failed.length,0);
+  const h=harness(ctx);
+  h.c.DoupoPanels.quests();
+  const html=h.nodes['game-view-quests'].innerHTML;
+  assert.match(html,/已失败<span>1<\/span>/);
+  assert.match(html,/已完成<span>30<\/span>/);
+  assert.doesNotMatch(html,/最近 0 条|本次办理失败/);
+  assert.equal((html.match(/data-quest-source="wutan-journey"/g)||[]).length,30);
+});
+
 function harness(initial=fixture()) {
   const nodes={'game-view-quests':{innerHTML:''},'summary-body':{innerHTML:''},'tavern-input':{value:'已有草稿，请保留'}},navigations=[];
   const c={WutanJourneyCore:Wutan,SummaryCore:Summary,StoryQuests:Story,TavernCore:Tavern,escapeHtml:Tavern.escapeHtml,

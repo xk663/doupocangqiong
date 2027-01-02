@@ -26,6 +26,27 @@ function fixture() {
   };
   return {input,deps};
 }
+test('the built turn accepts narrative ranks but never grants them from controls or malformed updates',async()=>{
+  const {input,deps}=fixture();
+  const summary=require('../assets/js/summary-core.js');
+  const cultivation=require('../assets/js/cultivation-core.js');
+  const player={...input.before.player,realm:'斗者',soulRealm:'凡境'};
+  const before={...input.before,player};
+  const body='你突破至斗师。你的灵魂境界已稳固在灵境。';
+  const settle=full=>applyTurnEffects({...input,full,before},{...deps,summary,cultivation});
+  const ok=await settle(body);
+  assert.deepEqual([ok.player.realm,ok.player.soulRealm],['斗师','灵境']);
+  assert.deepEqual(ok.chat.playerState,ok.player);
+  assert.equal(ok.player.summaryLedger.facts.length,2);
+  for(const full of [body+'<summary_updates>bad</summary_updates>',body+'<summary_updates>[',
+    '休息。<branches>'+body+'</branches>','休息。<sum>'+body+'</sum>']){
+    const next=await settle(full);
+    assert.deepEqual([next.player.realm,next.player.soulRealm],['斗者','凡境'],full);
+    assert.equal(next.player.summaryLedger,undefined);
+  }
+  assert.equal(player.realm,'斗者');
+});
+
 test('settlement leaves frozen inputs untouched and publishes only the candidate',async()=>{
   const {input,deps}=fixture();
   const {chat,player,openWorldState,notices}=await applyTurnEffects(input,deps);

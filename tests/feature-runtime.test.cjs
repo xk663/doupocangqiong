@@ -52,7 +52,7 @@ test('built-in paths register without a settings screen, storage writes, or eage
 });
 
 for (const [view,id] of Object.entries({worldmap:'world',studio:'residence',beauties:'atlas',flames:'atlas',
-  summary:'progression',quests:'progression'})) {
+  quests:'progression'})) {
   test(view+' works as the first opened panel with legacy disabled settings', async()=>{
     const h=harness({featureModules:switches(false),featureModulesUpdatedAt:99999});
     const before=copy(h.state);
@@ -72,15 +72,29 @@ for (const [view,id] of Object.entries({worldmap:'world',studio:'residence',beau
   });
 }
 
-test('summary and quests share progression assets even when opened concurrently',async()=>{
+test('summary opens independently of quests and the retired training panel',async()=>{
+  const h=harness({featureModules:switches(false)});
+  const before=copy(h.state);
+  assert.equal(h.api.forView('summary'),null);
+  const opening=h.api.ensureView('summary');
+  await h.drain();assert.equal(await opening,null);
+  assert.deepEqual(h.paths(),['assets/css/summary-dashboard.css','assets/js/summary-ui.js']);
+  await h.api.ensureView('summary');
+  assert.equal(h.paths().length,2);
+  assert.equal(h.loader.loaded('progression'),false);
+  assert.deepEqual(h.state,before);assert.equal(h.saveCount(),0);
+});
+
+test('summary and quests can open concurrently without loading training assets',async()=>{
   const h=harness();
   const opening=Promise.all(['summary','quests'].map(view=>h.api.ensureView(view)));
-  await h.drain();assert.deepEqual(await opening,['progression','progression']);
+  await h.drain();assert.deepEqual(await opening,[null,'progression']);
   const paths=h.paths();assert.equal(paths.length,new Set(paths).size);
-  for(const path of ['cultivation-ui','wutan-journey-ui','progression-runtime','summary-ui']) {
+  for(const path of ['wutan-journey-ui','progression-runtime','summary-ui']) {
     assert.ok(paths.includes('assets/js/'+path+'.js'));
   }
-  assert.ok(paths.indexOf('assets/js/cultivation-ui.js')<paths.indexOf('assets/js/progression-runtime.js'));
+  assert.equal(paths.some(path=>/cultivation/.test(path)),false);
+  assert.ok(paths.indexOf('assets/js/wutan-journey-ui.js')<paths.indexOf('assets/js/progression-runtime.js'));
   assert.equal(h.saveCount(),0);
 });
 

@@ -18,8 +18,27 @@ test('NPC-only conflicts and reasoning blocks cannot create player battle facts'
  const evidence='斗者一星的蒙面劫掠者向路人发起挑战。';assert.equal(B.apply(player(),{encounter:{...data.encounter,evidence}},evidence,'m',true).offer,null);
  assert.equal(B.apply(player(),data,'## thinking\n'+learned+encounter+'\n## maintext\n你继续赶路。','m',true).offer,null);
 });
-test('legacy battle protocols are mutually exclusive with the local battle mode',()=>{
- const s={GameState:{settings:{battle:{enabled:true}}},BattleCore:B,PROTOCOL_DEFAULTS:{battleTrigger:{},autoBattle:{},statusBar:{}},getProtocolState:key=>({enabled:true,content:key}),resolveProtocolVariables:x=>x};vm.createContext(s);vm.runInContext(html.match(/function buildProtocolSystemPrompt\([^]*?\n\}/)[0],s);assert.equal(s.buildProtocolSystemPrompt(),'statusBar');s.GameState.settings.battle.enabled=false;assert.equal(s.buildProtocolSystemPrompt(),'autoBattle\n\nstatusBar');
+test('narrative combat and local battle prompts are mutually exclusive, including old saves',()=>{
+ const modules=require('../assets/js/turn-modules.js').standard;
+ const settings={battle:{enabled:true},protocols:{
+   battleTrigger:{enabled:true,custom:true,content:'旧触发'},autoBattle:{enabled:true,custom:true,content:'旧推演'}
+ }};
+ const s={GameState:{settings},TavernCore:T,WorldState:{location:'乌坦城',weather:'晴'},
+   getSeason:()=>'秋',getCurrentTimeString:()=>'1年9月15日 08:00',getTimeFormatRule:()=>'',getTimeFormatExample:()=>''};
+ vm.runInNewContext(html.slice(html.indexOf('var PROTOCOL_DEFAULTS ='),html.indexOf('function renderSettingsCore(')),s);
+ function prompt() {
+   const {parts,afterFormat}=modules.context({player:player()},{battle:B,battleSettings:settings.battle});
+   return [s.buildProtocolSystemPrompt(),...parts,...afterFormat].join('\n');
+ }
+ const local=prompt();
+ assert.match(local,/【场景】/);
+ assert.match(local,/【本地战斗模式】.*<battle_updates>/);
+ assert.doesNotMatch(local,/【交手】|旧触发|旧推演|<card>/);
+ settings.battle.enabled=false;
+ const story=prompt();
+ assert.match(story,/【场景】/);
+ assert.match(story,/【交手】.*越阶/);
+ assert.doesNotMatch(story,/本地战斗模式|<battle_updates>|旧触发|旧推演|<card>/);
 });
 test('only actual learned skills enter battle, no prototype skills after reload or action',()=>{
  const a=B.apply(player(),data,learned+encounter,'m',true),b=B.begin(a.offer,a.player);assert.deepEqual(b.state.player.skills.map(s=>s.name),['震山掌']);const reload=JSON.parse(JSON.stringify(b));E.migrate(reload.state);assert.equal(reload.state.player.skills.length,1);B.validate(reload);const next=B.transition(reload,{type:'guard'},()=>.5);assert.equal(next.revision,1);assert.equal(reload.revision,0);assert.ok(next.state.meter.enemy>=0);

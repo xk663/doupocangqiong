@@ -22,7 +22,7 @@
     16:'独用记载有限，火性与护持要求未知。先向见过施火的人求证。',
     17:'多见于合火记录，单独炼化的负担未知。先查分离前的火性。',
     18:'风眼随龙卷迁移，先辨风势与火路，从上次目击处接近可能扑空或遇险。',
-    19:'莲台可能已空。先辨清本源，再分别防范近火灼伤、经脉受损和入体后失控。',
+    19:'先辨清本源，再分别防范近火灼伤、经脉受损和入体后失控。',
     20:'毒瘴和星火都有剧毒。隔热不能替代防毒，接近前先查隔毒与解毒手段。',
     21:'黑白双炎一生一灭。先查能否分辨并约束阴火，不能指望阳火抵消伤害。',
     22:'全盛时的火性未知。先辨别遗迹中的残焰与完整火种，不能据兽影推算威力。',
@@ -69,8 +69,8 @@
     const method = core.method(player);
     if (method.learned && !skills.some(name=>/^《?焚[决诀]》?$/.test(name))) skills.push('焚诀');
     const checks = [
-      text(player.realm) ? line('斗气境界', player.realm, '衡量运气负担，不能单凭境界判定成败。') : pending('斗气境界','尚无实力记录。'),
-      text(player.soulRealm) ? line('灵魂境界', player.soulRealm, '境界不代表眼下魂力完好。') : pending('灵魂境界','尚无灵魂境界记录。'),
+      text(player.realm) ? line('斗气境界', player.realm, '留意运气时的负担。') : pending('斗气境界','尚无实力记录。'),
+      text(player.soulRealm) ? line('灵魂境界', player.soulRealm, '检查魂力损耗。') : pending('灵魂境界','尚无灵魂境界记录。'),
       skills.length ? line('已学法门', '已有记录', skills.join('、')) : pending('已学法门','未记录已学法门，行囊中的秘籍不计入。')
     ];
     if (flame.rank === 19) {
@@ -89,7 +89,7 @@
       const injured = /伤|损|虚弱|虚浮|不稳|疲|衰|亏|中毒|体弱|痛|枯竭|堵塞|断裂|紊乱|异常|反噬/.test(burden);
       return line(name, injured ? '有负担' : '已有记录', value, injured ? 'danger' : 'known');
     };
-    checks.push(status('肉身', part => !soul.test(part) && !channels.test(part), '核实伤势和体力，不能把没有记录当作无伤。'),
+    checks.push(status('肉身', part => !soul.test(part) && !channels.test(part), '检查伤势和体力。'),
       status('经脉', part => channels.test(part), '确认运气是否通畅，能否承受引火入体。'),
       status('灵魂状态', part => soul.test(part), '先查心神、魂力有无损耗。'));
     return checks;
@@ -100,8 +100,8 @@
     const items = related.filter(item => text(item.name) === name).map(core.supply).filter(item => item.physical);
     const total = items.reduce((sum,item) => sum + (item.usable ? item.qty : 0), 0);
     const sealed = items.some(item => item.sealed && item.qty > 0);
-    const excluded = related.length > items.length ? '同名线索或非实物未计入。' : '';
-    const detail = purpose + excluded + (sealed ? '封存的材料须先解封，暂不计入可用数量。' : '');
+    const excluded = related.length > items.length ? '另有同名线索或丹方。' : '';
+    const detail = purpose + excluded + (sealed ? '封存的材料须先解封。' : '');
     if (total) return line(name, `持有 ×${total}`, detail);
     const alternative = proof.find(part => new RegExp(`(?:已|确认).{1,28}(?:代替|替代)了?${name}|${name}已由.{1,24}替代`).test(part));
     if (alternative) return line(name, '已有替代方案', purpose + '记录：' + alternative);
@@ -166,7 +166,7 @@
     return ids.map(id => ({id, label:intents[id][0]}));
   }
 
-  function assess(flame, player, world = {}, record = core.state(player.flameChronicle).records[flame.rank]) {
+  function assess(flame, player, world = {}, record = core.state(player.flameChronicle).records[flame.rank], {knownOnly=false} = {}) {
     const {rank, name} = flame, stage = record?.stage || 'unknown';
     const events = core.eventsFor(flame, record?.events || []).filter(event => event.usable)
       .map(event => ({...event, ...core.eventFact(flame, event, player.name)}));
@@ -190,12 +190,23 @@
     const supplement = later.findLast(event => ['seen','confirmed'].includes(event.source) &&
       event.evidence.startsWith(player.name+'为炼化'+name) && !/传闻|计划|打算|听说|如果|假如/.test(event.evidence));
     const scene = access && (!supplement?.place || place.some(value => value.includes(supplement.place))) ? supplement || contact : null;
-    const checks = [...character(player, flame), ...protection(player, rank, scene, place)];
+    let checks = [...character(player, flame), ...protection(player, rank, scene, place)];
+    if (knownOnly && rank === 19) {
+      const facts = [...events.map(event => event.evidence), ...list(player.inventory).map(item => item?.name),
+        ...list(player.skills).map(skill => skill?.name || skill)].join('\n');
+      const method = core.method(player);
+      if (!method.inherited && !method.learned && !method.manual && !/焚[诀决]/.test(facts)) {
+        checks = checks.map(c => c.name === '焚诀' ? pending('引火功法','打听能引导异火的功法。') : c);
+      }
+      const visible = checks.filter(c => !Object.hasOwn(lotusSupplies,c.name) || facts.includes(c.name) || c.status==='已有替代方案');
+      if (visible.length < checks.length) visible.push(pending('护持材料','打听如何护住经脉、容纳火种。'));
+      checks = visible;
+    }
     const remedies = {炼化环境:'先撤离，再寻找能隔绝火势的地方。', 护法:'先联系能及时中止炼化的人。'};
     const warnings = checks.filter(check => check.tone === 'danger').map(check =>
       check.detail+'，'+(remedies[check.name] || '先调养并复查'+check.name+'。'));
     const gaps = checks.filter(check => check.tone === 'gap').map(check => check.name);
-    if (gaps.length) warnings.push('参考路线缺少'+gaps.join('、')+'，先补足或确认替代办法。');
+    if (gaps.length) warnings.push('还缺'+gaps.join('、')+'，先补足或确认替代办法。');
     const missing = checks.filter(check => check.tone === 'unknown').map(check => check.name);
     if (stage !== 'owned') {
       if (rank === 1) missing.unshift('榜首名号与传承依据');
@@ -208,8 +219,15 @@
     return {...model, actions:actions(model)};
   }
 
-  function draft(model, id) {
+  function draft(model, id, playerText=false) {
     if (!model.actions.some(action => action.id === id) || !intents[id][1]) return '';
+    if(playerText){
+      const wish={verify:'打听这道火的来历和如今的去向',trace:'从上次失去火种的地方追查下落',
+        retry:'查清上次受阻的原因，再做准备',tend:'检查经脉与魂力，先养好伤',materials:'打听所缺材料的出处和价钱',
+        guard:'找人护法，约好失控时如何救援',site:'在附近找一处能隔绝火势、又能及时撤离的地方',
+        method:'请教如何安全地封存这道火',seal:'先检查容器，再试着暂时封住火种',attempt:'确认火种和护持都妥当后，冒险尝试炼化'};
+      return '【'+model.name+'】我想'+wish[id]+'。';
+    }
     const evidence = model.history.at(-1)?.evidence;
     const facts = model.checks.filter(check => check.tone !== 'unknown').map(check =>
       check.name+'：'+(check.status === '已有记录' || check.status === '已有替代方案' || check.tone === 'danger' ? check.detail : check.status));

@@ -65,7 +65,6 @@ function game(mode='rules'){
   createChatMessage:(role,content)=>({id:webcrypto.randomUUID(),role,content}),
   StreamParser:TavernCore.streamParser,
   callLLMStream:async(messages,options)=>{requests.push({messages:copy(messages),options});return reply;},
-  CultivationUI:{configure(){}}
  };
  require('./helpers/game-services.cjs')(s);
  vm.runInContext(fs.readFileSync(path.join(__dirname,'../assets/js/save-manager.js'),'utf8'),s);
@@ -87,13 +86,14 @@ function modelUpgrade(){
 }
 function deferred(){let resolve;const promise=new Promise(done=>{resolve=done;});return {promise,resolve};}
 
-test('the real request contains cultivation authority and the already-settled Wutan commission facts',async()=>{
+test('requests include settled commission facts without a mode or an upgrade requirement',async()=>{
  const h=game(),{s}=h;
  await s.runTavernTurn('询问接下来的修行安排',false);
  assert.equal(h.requests.length,1);
  const sent=h.requests[0].messages.map(message=>message.content).join('\n');
- assert.match(sent,/修炼模式：规则修炼/);
- assert.match(sent,/境界、历练、修炼进展只由本地委托、修炼与突破按钮结算/);
+ assert.doesNotMatch(sent,/修炼模式|规则修炼|自由叙事|修炼与突破按钮|本段进展/);
+ assert.match(sent,/【委托历练】6 点/);
+ assert.ok(sent.includes(SummaryCore.protocol));
  assert.match(sent,/乌坦行旅已结算事实.*声望1；完成1单/);
  assert.match(sent,/药箱错签.*已结清/);
  assert.match(sent,/金币 \+10，历练 \+6/);
@@ -101,9 +101,26 @@ test('the real request contains cultivation authority and the already-settled Wu
  assert.equal(s.getActiveChat().messages.at(-1).role,'assistant');
 });
 
-test('rules-mode turns reject model realm jumps but still record evidenced injuries',async()=>{
+test('only the generated talent entry in a legacy opening is updated for the model',async()=>{
+ const {s,requests}=game();
+ s.TALENTS=require('../assets/js/doupo-content.js').TALENTS;
+ const old='先天道体：修炼速度+30%';
+ const opening='【角色档案】\r\n姓名：测试旅人\r\n天赋词条：天火亲和；'+old+'\r\n自定义身世：'+old;
+ const history=[s.createChatMessage('system',opening),s.createChatMessage('user',opening),s.createChatMessage('assistant','旧事重提。')];
+ const saved=copy(history);
+ s.getActiveChat().messages.push(...history);
+ await s.runTavernTurn('谈谈我的天赋。',false);
+ assert.equal(requests.length,1);
+ const sent=requests[0].messages;
+ const expected=opening.replace(old,'先天道体：天生亲和天地斗气，吐纳时更容易引气入体。');
+ assert.ok(sent.some(m=>m.role==='system' && m.content.includes(expected)));
+ assert.ok(sent.some(m=>m.role==='user' && m.content===opening));
+ assert.deepEqual(copy(s.getActiveChat().messages.slice(0,3)),saved);
+});
+
+test('legacy flags do not let unsupported realm claims through, but evidenced injuries still settle',async()=>{
  const h=game(),{s}=h,before=progressionState(s);
- h.setReply(modelUpgrade());
+ h.setReply(modelUpgrade().replace('你的斗气境界已经达到斗圣。','你想要试着突破。'));
  await s.runTavernTurn('查看当前境界与伤势',false);
  assert.equal(s.getActiveChat().messages.length,2);
  assert.equal(s.GameState.player.realm,'斗之气·一段');
@@ -112,7 +129,7 @@ test('rules-mode turns reject model realm jumps but still record evidenced injur
  assert.equal(s.GameState.player.summaryLedger.facts.some(row=>row.field==='realm'),false);
  assert.equal(h.records.get('tavernSettings:main').playerState.condition,'右臂轻伤');
  assert.equal(h.records.get('tavernSettings:main').playerState.realm,'斗之气·一段');
- assert.match(h.notices.find(row=>row.type==='info').msg,/境界由修炼面板结算/);
+ assert.match(h.notices.find(row=>row.type==='info').msg,/部分概要状态缺少明确依据/);
 });
 
 test('old switches do not remove rules from chat or alter ledgers without evidence',async()=>{
@@ -124,7 +141,7 @@ test('old switches do not remove rules from chat or alter ledgers without eviden
  s.GameState.player.residence={version:1,places:{saved:{note:'旧宅'}}};
  s.GameState.player.flameChronicle={version:1,records:{19:{stage:'rumor',events:[]}}};
  const records=JSON.stringify([s.GameState.player.residence,s.GameState.player.flameChronicle]);
- h.setReply(modelUpgrade()+'<residence_updates>[]</residence_updates><flame_updates>[]</flame_updates>');
+ h.setReply(modelUpgrade().replace('你的斗气境界已经达到斗圣。','你的斗气境界尚未达到斗圣。')+'<residence_updates>[]</residence_updates><flame_updates>[]</flame_updates>');
  await s.runTavernTurn('继续正文',false);
  assert.equal(h.requests.length,1);assert.equal(s.getActiveChat().messages.length,2);
  assert.equal(progressionState(s),before);
@@ -220,18 +237,20 @@ test('an old failed action can replay after loading map data without creating ne
  assert.equal(Object.hasOwn(h.records.get('tavernSettings:main').playerState,'exploration'),false);
 });
 
-test('free narration retains evidenced realm changes and leaves rule rewards untouched',async()=>{
- const h=game('free'),{s}=h;
+for(const mode of ['rules','free'])test('evidenced realm changes preserve rewards for old '+mode+' records',async()=>{
+ const h=game(mode),{s}=h;
  const xp=s.GameState.player.cultivation.xp,journey=JSON.stringify(s.GameState.player.wutanJourney),gold=s.Economy.gold;
  h.setReply(modelUpgrade());
  await s.runTavernTurn('查看当前境界与伤势',false);
  assert.equal(s.GameState.player.realm,'斗圣');
  assert.equal(s.GameState.player.condition,'右臂轻伤');
- assert.equal(s.GameState.player.cultivation.mode,'free');
+ assert.equal(s.GameState.player.cultivation.mode,mode);
+ assert.equal(h.records.get('tavernSettings:main').playerState.realm,'斗圣');
+ assert.equal(s.GameState.player.summaryLedger.facts.filter(row=>row.field==='realm').length,1);
  assert.equal(s.GameState.player.cultivation.xp,xp);
  assert.equal(JSON.stringify(s.GameState.player.wutanJourney),journey);
  assert.equal(s.Economy.gold,gold);
- assert.match(h.requests[0].messages.map(message=>message.content).join('\n'),/修炼模式：自由叙事/);
+ assert.doesNotMatch(h.requests[0].messages.map(message=>message.content).join('\n'),/修炼模式|规则修炼|自由叙事/);
 });
 
 test('narrative turns and regeneration cannot duplicate an already claimed commission reward',async()=>{
@@ -242,7 +261,8 @@ test('narrative turns and regeneration cannot duplicate an already claimed commi
  await s.regenerateLastTavern();
  assert.equal(h.requests.length,3);
  assert.equal(s.getActiveChat().messages.length,2);
- assert.equal(progressionState(s),before);
+ assert.deepEqual(JSON.parse(progressionState(s)),{...JSON.parse(before),realm:'斗圣'});
+ assert.equal(s.GameState.player.summaryLedger.facts.filter(row=>row.field==='realm').length,1);
  assert.equal(s.GameState.player.cultivation.awards.length,1);
  assert.equal(s.GameState.player.cultivation.xp,6);
  assert.equal(s.GameState.player.wutanJourney.completed,1);
